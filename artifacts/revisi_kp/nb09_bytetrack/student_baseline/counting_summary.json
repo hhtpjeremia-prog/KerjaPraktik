@@ -1,0 +1,40 @@
+{
+  "model_key": "student_baseline",
+  "model_label": "Student Baseline (YOLO11n)",
+  "counted_splits": [
+    "test"
+  ],
+  "line_crossings_counted": 135,
+  "line_crossings_all_videos": 483,
+  "videos_counted": 2,
+  "videos_found": 5,
+  "frames_processed": 33895,
+  "tracks_total": 6860,
+  "raw_detections": 506073,
+  "mean_inference_fps": 61.43,
+  "mean_ms_per_frame": 17.17,
+  "selected_thresholds": {
+    "Standar": 0.25,
+    "TidakStandar": 0.25
+  },
+  "class_counts": {
+    "Standar": 278802,
+    "TidakStandar": 101021
+  },
+  "counting_totals": {
+    "test": 135,
+    "all_videos": 483,
+    "by_split": {
+      "train": 207,
+      "test": 135,
+      "val": 141
+    },
+    "by_camera": {
+      "bogor-kab-bappenda1": 156,
+      "bogor-kab-bappenda2": 80,
+      "bogor-kab-bappenda3": 51,
+      "bogor-kab-pdam2": 55,
+      "bogor-kab-pemda2": 141
+    }
+  }
+}

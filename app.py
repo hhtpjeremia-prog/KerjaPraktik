@@ -2,7 +2,6 @@
 
 import base64
 import html
-import importlib
 import json
 import os
 import sys
@@ -18,32 +17,25 @@ PROJECT_ROOT = APP_ROOT
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
-import data as _data_mod
-
-if getattr(_data_mod, "ROLE_INDEPENDENT_TEST", None) != "Lokasi Uji Model":
-    _data_mod = importlib.reload(_data_mod)
-
 from data import (
     CLASS_NAMES,
     NOT_AVAILABLE_LABEL,
-    ROLE_INDEPENDENT_TEST,
     STATE_EMPTY,
     STATE_ERROR,
     STATE_PARTIAL,
     CountingSnapshot,
-    build_all_cameras_crossing_table,
-    camera_display_name,
+    build_camera_status_table,
     format_count,
-    format_exact_count,
     load_counting_snapshot,
     resolve_nb06_root,
 )
 from media_server import LocalVideoServer
+from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
+from revisi_kp_view import render_revisi_kp_dashboard
 
-PAGE_TITLE = "Pendeteksi Objek Lampu Kendaraan Tidak Standar — CCTV Kab. Bogor"
-
-SCOPE_ALL_LOCATIONS = "Semua Lokasi (5 Titik CCTV)"
-SCOPE_TEST_LOCATIONS = "Lokasi Uji Model (2 Titik CCTV)"
+PAGE_TITLE = "Hasil Hitung Kendaraan — CCTV Kab. Bogor"
+APPROACH_NEWSTYLE = "Metode One-Shot Pseudo-Labeling"
+APPROACH_REVISI_KP = "Metode Offline Distillation"
 
 CLASS_LABELS = {
     "MobilStandar": "Mobil standar",
@@ -61,14 +53,58 @@ SNAPSHOT_ARTIFACTS = (
     "event_clip_manifest.json",
 )
 
+MAX_CROP_FILE_BYTES = 128 * 1024
+MAX_TOTAL_CROP_BYTES = 4 * 1024 * 1024
+
 STYLE_BLOCK = """
 <style>
 [data-testid="stMetricValue"] {
   font-variant-numeric: tabular-nums;
 }
 [data-testid="stMetricLabel"] p {
-  font-size: 0.82rem;
-  letter-spacing: 0.01em;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+}
+.st-key-btn_approach_newstyle button,
+.st-key-btn_approach_revisi_kp button {
+  border-radius: 8px;
+  font-weight: 600;
+  min-height: 2.8rem;
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.st-key-btn_approach_newstyle button:hover,
+.st-key-btn_approach_revisi_kp button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+.st-key-btn_approach_newstyle button:active,
+.st-key-btn_approach_revisi_kp button:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+.st-key-btn_approach_newstyle button[kind="secondary"]:hover,
+.st-key-btn_approach_revisi_kp button[kind="secondary"]:hover,
+.st-key-btn_approach_newstyle button[data-testid="stBaseButton-secondary"]:hover,
+.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-secondary"]:hover {
+  background-color: #F4F6F5;
+  border-color: #1F7A4D;
+  color: #1A1D1B;
+}
+.st-key-btn_approach_newstyle button[kind="primary"],
+.st-key-btn_approach_revisi_kp button[kind="primary"],
+.st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"],
+.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"] {
+  background-color: #1F7A4D;
+  border-color: #1F7A4D;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(31, 122, 77, 0.24);
+}
+.st-key-btn_approach_newstyle button[kind="primary"]:hover,
+.st-key-btn_approach_revisi_kp button[kind="primary"]:hover,
+.st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"]:hover,
+.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"]:hover {
+  background-color: #19643F;
+  border-color: #19643F;
 }
 </style>
 """
@@ -91,64 +127,75 @@ def resolve_video_base_url() -> str | None:
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide")
     st.markdown(STYLE_BLOCK, unsafe_allow_html=True)
+    if "pipeline_approach" not in st.session_state or st.session_state.pipeline_approach not in (
+        APPROACH_NEWSTYLE,
+        APPROACH_REVISI_KP,
+    ):
+        st.session_state.pipeline_approach = APPROACH_NEWSTYLE
+    approach = st.session_state.pipeline_approach
+
+    nav_cols = st.columns(2, gap="small")
+    with nav_cols[0]:
+        if st.button(
+            APPROACH_NEWSTYLE,
+            key="btn_approach_newstyle",
+            type="primary" if approach == APPROACH_NEWSTYLE else "secondary",
+            width="stretch",
+        ):
+            if approach != APPROACH_NEWSTYLE:
+                st.session_state.pipeline_approach = APPROACH_NEWSTYLE
+                st.rerun()
+    with nav_cols[1]:
+        if st.button(
+            APPROACH_REVISI_KP,
+            key="btn_approach_revisi_kp",
+            type="primary" if approach == APPROACH_REVISI_KP else "secondary",
+            width="stretch",
+        ):
+            if approach != APPROACH_REVISI_KP:
+                st.session_state.pipeline_approach = APPROACH_REVISI_KP
+                st.rerun()
+
     video_base_url = resolve_video_base_url()
-    st.sidebar.caption("CCTV Kabupaten Bogor · 5 Lokasi Pantau")
+    if approach == APPROACH_REVISI_KP:
+        st.sidebar.caption(f"Sumber artefak: `{resolve_revisi_kp_root().name}`")
+        st.sidebar.caption(
+            "Mode video: Cloud Streaming (HTTPS)"
+            if video_base_url
+            else "Mode video: Lokal (HTTP 206 Byte-Range)"
+        )
+        render_revisi_kp_dashboard(
+            video_base_url,
+            get_local_video_server=get_local_video_server,
+            build_remote_video_url=_build_remote_video_url,
+        )
+        return
+    st.sidebar.caption(f"Sumber artefak: `{resolve_nb06_root().name}`")
     st.sidebar.caption(
-        "Mode pemutaran video: Streaming Cloud (HTTPS)"
+        "Mode video: Cloud Streaming (HTTPS)"
         if video_base_url
-        else "Mode pemutaran video: Lokal (HTTP 206)"
+        else "Mode video: Lokal (HTTP 206 Byte-Range)"
     )
     snapshot = load_cached_counting_snapshot()
     render_header(snapshot.summary)
     if not render_state_notice(snapshot):
         return
-    render_smoke_notice(snapshot.summary)
-
-    all_cameras_frame = build_all_cameras_crossing_table(
-        snapshot.timeline_frame,
-        snapshot.summary.get("counted_splits", []),
-        snapshot.overlay_manifest,
-    )
-
-    tab_overview, tab_locations = st.tabs(
-        ["Pemantauan Umum", "Performa Model pada Data Uji"]
-    )
-
-    with tab_overview:
-        selected_scope = st.radio(
-            "Pilih cakupan lokasi",
-            [SCOPE_ALL_LOCATIONS, SCOPE_TEST_LOCATIONS],
-            horizontal=True,
-            key="overview_scope",
-        )
-        only_test_locations = selected_scope == SCOPE_TEST_LOCATIONS
-        if only_test_locations:
-            st.caption(
-                "Menampilkan khusus 2 titik yang dipakai buat menguji performa model (**Bappenda 2** dan **PDAM 2**) — "
-                "keduanya tidak ikut saat training, jadi hasilnya menggambarkan performa model di lokasi baru."
-            )
-        else:
-            st.caption(
-                "Menampilkan gabungan hasil deteksi dari 5 titik CCTV Kabupaten Bogor. "
-                "Pindah ke **Lokasi Uji Model** kalau mau fokus ke 2 titik yang dipakai buat menguji model."
-            )
-        render_totals(all_cameras_frame, only_test_locations=only_test_locations)
+    tab_monitor, tab_perf = st.tabs(["Pemantauan Umum", "Performa Model pada Data Uji"])
+    with tab_monitor:
+        render_smoke_notice(snapshot.summary)
+        render_totals(snapshot)
         st.divider()
-        render_playback(snapshot, all_cameras_frame, only_test_locations=only_test_locations)
+        render_playback(snapshot)
         st.divider()
-        render_event_footage(snapshot, all_cameras_frame, only_test_locations=only_test_locations)
+        render_event_footage(snapshot)
         st.divider()
-        render_camera_section(all_cameras_frame, only_test_locations=only_test_locations)
-
-    with tab_locations:
-        render_test_locations_overview(all_cameras_frame)
+        render_camera_section(snapshot)
         st.divider()
+        render_contract_section(snapshot.summary)
+    with tab_perf:
         render_model_validation(snapshot)
         st.divider()
-        render_contract_section(snapshot.summary, snapshot.camera_table)
         render_quality_section(snapshot.summary)
-
-    st.divider()
     render_footer()
 
 
@@ -180,60 +227,81 @@ def load_cached_counting_snapshot() -> CountingSnapshot:
 
 
 def render_header(summary: dict | None) -> None:
-    del summary
     st.title(PAGE_TITLE)
+    unit_note = "Counting utama = kendaraan tidak standar yang melintasi counting line; setiap vehicle track dihitung sekali per video."
+    if summary is None:
+        st.caption(unit_note)
+        return
+    counted_splits = ", ".join(summary.get("counted_splits", []))
     st.caption(
-        "Deteksi otomatis kendaraan berlampu tidak standar di 5 titik CCTV Kabupaten Bogor. "
-        "Tiap kendaraan dihitung sekali saat melintasi garis hitung kuning."
+        f"{unit_note} Split dihitung: {counted_splits}. "
+        f"Filter minimal {format_count(summary.get('min_track_hits'))} kemunculan hanya berlaku "
+        "untuk menyaring track singkat dan audit temporal. Bbox-per-frame tersedia sebagai metrik pendamping."
     )
 
 
 def render_state_notice(snapshot: CountingSnapshot) -> bool:
     if snapshot.state == STATE_EMPTY:
         st.warning(
-            "Belum ada hasil pemantauan. Dashboard membutuhkan `counting_summary.json` dan "
-            "`counting_by_video.csv`; keduanya belum ditemukan."
+            "Belum ada hasil model. Dashboard membaca `output/nb06/counting_summary.json` dan "
+            "`output/nb06/counting_by_video.csv`; keduanya belum ada."
+        )
+        st.markdown(
+            "Jalankan pipeline hingga tahap tracking dan counting selesai, lalu muat ulang halaman ini. "
+            "Urutan lengkap ada di `README.md`."
         )
         return False
     if snapshot.state == STATE_PARTIAL:
         missing_list = ", ".join(f"`{name}`" for name in snapshot.missing_artifacts)
-        st.warning(f"Data pemantauan belum lengkap — berkas berikut belum ada: {missing_list}.")
+        st.warning(f"Artefak NB06 belum lengkap — belum ada: {missing_list}. Jalankan ulang NB06.")
         return False
     if snapshot.state == STATE_ERROR:
-        st.error(f"Data pemantauan ada tetapi tidak dapat dibaca: {snapshot.error_message}")
+        st.error(f"Artefak NB06 ada tetapi tidak bisa dibaca: {snapshot.error_message}")
         return False
     return True
 
 
 def render_smoke_notice(summary: dict) -> None:
     if summary.get("smoke_mode"):
-        st.info("Mode simulasi: angka di halaman ini berasal dari data contoh, bukan rekaman asli.")
+        st.info("Mode SMOKE: angka di halaman ini berasal dari data sintetis, bukan hasil riset.")
 
 
-def render_totals(all_cameras_frame: pd.DataFrame, *, only_test_locations: bool) -> None:
-    active_frame = (
-        all_cameras_frame[all_cameras_frame["is_test_location"]]
-        if only_test_locations
-        else all_cameras_frame
+def render_totals(snapshot: CountingSnapshot) -> None:
+    summary = snapshot.summary
+    counting_totals = summary["counting_totals"]
+    official_video_count = (
+        int(snapshot.per_video_frame["video_stem"].nunique())
+        if snapshot.per_video_frame is not None and not snapshot.per_video_frame.empty
+        else summary.get("videos_counted")
     )
-    total_crossings = int(active_frame["crossings_counted"].sum()) if not active_frame.empty else 0
-    mobil_crossings = int(active_frame["mobil_crossings"].sum()) if not active_frame.empty else 0
-    motor_crossings = int(active_frame["motor_crossings"].sum()) if not active_frame.empty else 0
-    locations_count = int(len(active_frame))
-
     total_columns = st.columns(4)
     total_columns[0].metric(
-        "Total Kendaraan Tidak Standar", format_exact_count(total_crossings), border=True
+        "Track tidak standar crossing", format_count(summary.get("line_crossings_counted")), border=True
     )
     total_columns[1].metric(
-        "Mobil Tidak Standar", format_exact_count(mobil_crossings), border=True
+        "Mobil tidak standar crossing",
+        format_count(counting_totals.get("jumlah_kendaraan_mobil_tidak_standar_melintasi_garis")),
+        border=True,
     )
     total_columns[2].metric(
-        "Motor Tidak Standar", format_exact_count(motor_crossings), border=True
+        "Motor tidak standar crossing",
+        format_count(counting_totals.get("jumlah_kendaraan_motor_tidak_standar_melintasi_garis")),
+        border=True,
     )
     total_columns[3].metric(
-        "Titik CCTV Dipantau", format_exact_count(locations_count), border=True
+        "Video diproses", format_count(official_video_count), border=True
     )
+    total_overlay_videos = len(snapshot.overlay_manifest) if snapshot.overlay_manifest else summary.get("videos_found")
+    if (
+        isinstance(official_video_count, int)
+        and isinstance(total_overlay_videos, int)
+        and total_overlay_videos > official_video_count
+    ):
+        st.caption(
+            f"Total crossing resmi berasal dari {official_video_count} video split test; "
+            f"{total_overlay_videos - official_video_count} video split train/val lainnya tetap tersedia "
+            "pada pemutar playback di bawah untuk inspeksi presentasi."
+        )
 
 
 def _resolve_project_path(raw_path: object) -> Path | None:
@@ -256,8 +324,19 @@ def _resolve_project_path(raw_path: object) -> Path | None:
     return in_app
 
 
+def _pick_nonempty_value(*values: object) -> str | None:
+    for val in values:
+        if pd.notna(val):
+            text = str(val).strip()
+            if text:
+                return text
+    return None
+
+
 def _build_remote_video_url(base_url: str, relpath: object) -> str | None:
-    text = str(relpath or "").strip().replace("\\", "/").lstrip("/")
+    if relpath is None or pd.isna(relpath):
+        return None
+    text = str(relpath).strip().replace("\\", "/").lstrip("/")
     if not text or text.lower() == "nan":
         return None
     if text.startswith("overlays_browser/"):
@@ -266,41 +345,54 @@ def _build_remote_video_url(base_url: str, relpath: object) -> str | None:
     return f"{base_url}/{encoded}"
 
 
-@st.cache_data(show_spinner=False)
-def _load_video_crop_data_uris(
-    nb06_root_str: str,
-    crop_entries: tuple[tuple[int, str, str], ...],
-) -> dict[int, dict[str, str]]:
-    """Muat foto crop (dengan & tanpa highlight) untuk satu video menjadi data URI ringan (~1 KB/foto)."""
-    del nb06_root_str
-    result: dict[int, dict[str, str]] = {}
-    for vehicle_id, mask_raw, plain_raw in crop_entries:
-        entry: dict[str, str] = {}
-        for key, raw_val in (("mask", mask_raw), ("raw", plain_raw)):
-            crop_path = _resolve_project_path(raw_val)
-            if crop_path is not None and crop_path.exists():
-                try:
-                    encoded = base64.b64encode(crop_path.read_bytes()).decode("ascii")
-                    mime = "image/png" if crop_path.suffix.lower() == ".png" else "image/jpeg"
-                    entry[key] = f"data:{mime};base64,{encoded}"
-                except OSError:
-                    continue
-        if entry:
-            result[vehicle_id] = entry
-    return result
+def _encode_crop_data_uri(
+    path: Path | None,
+    *,
+    max_file_bytes: int = MAX_CROP_FILE_BYTES,
+) -> tuple[str, int]:
+    if path is None or not path.is_file():
+        return "", 0
+    suffix = path.suffix.lower()
+    if suffix not in {".png", ".webp", ".jpg", ".jpeg"}:
+        return "", 0
+    mime = "image/png" if suffix == ".png" else ("image/webp" if suffix == ".webp" else "image/jpeg")
+    try:
+        file_size = path.stat().st_size
+        if file_size <= 0 or file_size > max_file_bytes:
+            return "", 0
+        raw_bytes = path.read_bytes()
+    except OSError:
+        return "", 0
+    encoded = base64.b64encode(raw_bytes).decode("ascii")
+    return f"data:{mime};base64,{encoded}", len(raw_bytes)
 
 
 def _serialize_timeline_events(
     video_timeline: pd.DataFrame,
     fps: float,
-    crop_data_uris: dict[int, dict[str, str]] | None = None,
+    *,
+    event_clip_manifest: list[dict] | None = None,
+    video_stem: str = "",
 ) -> list[dict]:
     if video_timeline.empty:
         return []
+    crop_by_vehicle: dict[int, tuple[str, str]] = {}
+    if event_clip_manifest:
+        for item in event_clip_manifest:
+            item_stem = str(item.get("video_stem", ""))
+            if video_stem and item_stem and item_stem != video_stem:
+                continue
+            vid = item.get("vehicle_id")
+            if vid is None:
+                continue
+            raw_with = _pick_nonempty_value(item.get("crop_path_with_mask")) or ""
+            raw_without = _pick_nonempty_value(item.get("crop_path_without_mask"), item.get("crop_path")) or ""
+            crop_by_vehicle[int(vid)] = (raw_with, raw_without)
+
     frame_column = "crossing_frame" if "crossing_frame" in video_timeline.columns else "frame_index"
     ordered = video_timeline.sort_values([frame_column, "vehicle_id"])
-    crop_lookup = crop_data_uris or {}
     events = []
+    total_crop_bytes = 0
     for _, row in ordered.iterrows():
         frame_index = int(row[frame_column])
         if "timestamp_seconds" in row and pd.notna(row["timestamp_seconds"]):
@@ -309,7 +401,19 @@ def _serialize_timeline_events(
             timestamp_seconds = frame_index / max(fps, 1e-6)
         class_name = str(row["class_name"])
         vehicle_id = int(row["vehicle_id"]) if "vehicle_id" in row and pd.notna(row["vehicle_id"]) else 0
-        crops = crop_lookup.get(vehicle_id, {})
+        raw_with, raw_without = crop_by_vehicle.get(vehicle_id, ("", ""))
+        crop_with_uri = ""
+        if raw_with and total_crop_bytes < MAX_TOTAL_CROP_BYTES:
+            uri, byte_len = _encode_crop_data_uri(_resolve_project_path(raw_with))
+            if uri and total_crop_bytes + byte_len <= MAX_TOTAL_CROP_BYTES:
+                crop_with_uri = uri
+                total_crop_bytes += byte_len
+        crop_without_uri = ""
+        if raw_without and total_crop_bytes < MAX_TOTAL_CROP_BYTES:
+            uri, byte_len = _encode_crop_data_uri(_resolve_project_path(raw_without))
+            if uri and total_crop_bytes + byte_len <= MAX_TOTAL_CROP_BYTES:
+                crop_without_uri = uri
+                total_crop_bytes += byte_len
         events.append({
             "vehicle_id": vehicle_id,
             "track_id": int(row["track_id"]) if "track_id" in row and pd.notna(row["track_id"]) else 0,
@@ -319,8 +423,8 @@ def _serialize_timeline_events(
             "ts": round(timestamp_seconds, 3),
             "direction": str(row.get("crossing_direction", "down")),
             "score": round(float(row.get("score", 0.0)) * 100.0, 1),
-            "cropMask": crops.get("mask", ""),
-            "cropRaw": crops.get("raw", ""),
+            "cropWithMask": crop_with_uri,
+            "cropWithoutMask": crop_without_uri,
         })
     return events
 
@@ -330,7 +434,6 @@ def build_realtime_playback_html(
     video_url_with_mask: str | None,
     video_url_without_mask: str | None,
     camera_id: str,
-    camera_label: str,
     video_stem: str,
     fps: float,
     duration_seconds: float,
@@ -340,19 +443,18 @@ def build_realtime_playback_html(
         "urlWithMask": video_url_with_mask or "",
         "urlWithoutMask": video_url_without_mask or "",
         "cameraId": camera_id,
-        "cameraLabel": camera_label,
         "videoStem": video_stem,
         "fps": fps,
         "duration": duration_seconds,
         "events": events,
     }
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-    safe_camera = html.escape(camera_label)
+    safe_camera = html.escape(format_camera_label(camera_id))
     has_pair = bool(video_url_with_mask and video_url_without_mask)
     toggle_markup = (
-        '<div class="seg-toggle" role="group" aria-label="Tampilan highlight lampu">'
-        '<button type="button" id="btnMaskOn" class="seg-btn active">Dengan highlight</button>'
-        '<button type="button" id="btnMaskOff" class="seg-btn">Tanpa highlight</button>'
+        '<div class="seg-toggle" role="group" aria-label="Tampilan segmentasi">'
+        '<button type="button" id="btnMaskOn" class="seg-btn active">Mask tampil</button>'
+        '<button type="button" id="btnMaskOff" class="seg-btn">Mask disembunyikan</button>'
         "</div>"
         if has_pair
         else ""
@@ -628,175 +730,41 @@ def build_realtime_playback_html(
     color: var(--muted);
     margin-top: 8px;
   }}
-  .id-crop-btn {{
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border: 1px solid #BBD8C8;
+  tbody tr.selected {{
+    outline: 1.5px solid var(--accent);
     background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 11.5px;
-    padding: 2px 7px;
-    border-radius: 5px;
-    cursor: pointer;
-    font-variant-numeric: tabular-nums;
-    transition: background-color 120ms ease, color 120ms ease;
   }}
-  .id-crop-btn:hover {{
-    background: var(--accent);
-    color: #FFFFFF;
-    border-color: var(--accent);
-  }}
-  .banner-crop-btn {{
-    border: 1px solid var(--accent);
-    background: #FFFFFF;
-    color: var(--accent);
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 5px;
-    cursor: pointer;
-    white-space: nowrap;
-  }}
-  .banner-crop-btn:hover {{
-    background: var(--accent);
-    color: #FFFFFF;
-  }}
-  .crop-modal-backdrop {{
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 20, 0.56);
+  .crop-preview {{
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 10px;
     display: none;
     align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 50;
+    gap: 12px;
   }}
-  .crop-modal-backdrop.open {{
+  .crop-preview.visible {{
     display: flex;
   }}
-  .crop-modal {{
-    background: #FFFFFF;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    width: min(560px, 100%);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
-    overflow: hidden;
-  }}
-  .crop-modal-header {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-  }}
-  .crop-modal-title {{
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text);
-  }}
-  .crop-modal-close {{
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-  }}
-  .crop-modal-close:hover {{
-    background: #E2E7E4;
-    color: var(--text);
-  }}
-  .crop-modal-body {{
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 16px;
-    padding: 16px;
-    align-items: start;
-  }}
-  @media (max-width: 540px) {{
-    .crop-modal-body {{ grid-template-columns: 1fr; }}
-  }}
-  .crop-img-box {{
-    background: #141715;
-    border-radius: 8px;
-    min-height: 220px;
-    max-height: 270px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    padding: 8px;
-  }}
-  .crop-img-box img {{
-    width: 100%;
-    height: 240px;
+  .crop-thumb {{
+    width: 96px;
+    height: 72px;
     object-fit: contain;
+    background: #111312;
+    border: 1px solid var(--border);
     border-radius: 4px;
-    image-rendering: auto;
-  }}
-  .crop-img-empty {{
-    color: #CBD4CF;
-    font-size: 12px;
-    text-align: center;
-    padding: 16px;
+    flex-shrink: 0;
   }}
   .crop-meta {{
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 12.5px;
-  }}
-  .crop-meta-row {{
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    border-bottom: 1px solid #EEF2F0;
-    padding-bottom: 5px;
-  }}
-  .crop-meta-label {{
-    color: var(--muted);
-  }}
-  .crop-meta-val {{
-    color: var(--text);
-    font-weight: 600;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }}
-  .crop-modal-footer {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 16px 14px;
-    border-top: 1px solid var(--border);
-    flex-wrap: wrap;
-  }}
-  .modal-actions {{
-    display: flex;
-    gap: 8px;
-  }}
-  .modal-btn {{
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 6px 11px;
     font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
+    color: var(--text);
+    line-height: 1.45;
   }}
-  .modal-btn.primary {{
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #FFFFFF;
-  }}
-  .modal-btn:hover {{
-    filter: brightness(0.96);
+  .crop-meta-sub {{
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }}
 </style>
 </head>
@@ -805,7 +773,7 @@ def build_realtime_playback_html(
   <div class="panel">
     <div class="toolbar">
       <div>
-        <div class="title-block">Pemutar CCTV sinkron — {safe_camera}</div>
+        <div class="title-block">Pemutar overlay sinkron — {safe_camera}</div>
         <div class="meta-line" id="videoClock">Detik 0.0 / {duration_seconds:.1f} · Frame 0</div>
       </div>
       <div class="controls-row">
@@ -820,20 +788,20 @@ def build_realtime_playback_html(
     </div>
     <video id="overlayVideo" controls playsinline preload="metadata" crossorigin="anonymous"></video>
     <div class="progress-wrap">
-      <span id="statusText">Siap diputar — angka otomatis bertambah saat kendaraan melewati garis kuning.</span>
-      <span id="eventTotalLabel">Total video: {len(events)} kendaraan</span>
+      <span id="statusText">Siap diputar — angka counting akan bertambah otomatis saat kendaraan melewati garis kuning.</span>
+      <span id="eventTotalLabel">Total video: {len(events)} crossing</span>
     </div>
     <div class="legend">
-      <span class="legend-item"><span class="swatch" style="background:#FF0000;"></span>Kotak merah = lampu tidak standar</span>
+      <span class="legend-item"><span class="swatch" style="background:#FF0000;"></span>BBox merah = lampu tidak standar</span>
       <span class="legend-item"><span class="swatch" style="background:#D4A100;"></span>Garis kuning = garis hitung virtual</span>
-      <span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #5A635E;"></span>Tanpa kotak = lampu standar</span>
+      <span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #5A635E;"></span>Tanpa bbox = standar / tidak ditampilkan</span>
     </div>
   </div>
 
   <div class="panel">
     <div class="metrics-grid">
       <div class="metric-card" id="cardTotal">
-        <div class="metric-label">Total melintas</div>
+        <div class="metric-label">Total crossing</div>
         <div class="metric-value" id="valTotal">0</div>
         <div class="metric-sub" id="subTotal">dari {len(events)}</div>
       </div>
@@ -851,7 +819,7 @@ def build_realtime_playback_html(
 
     <div class="status-strip">
       <span id="directionSummary">Arah: turun 0 · naik 0</span>
-      <span id="nextEventHint">Berikutnya: —</span>
+      <span id="nextEventHint">Event berikutnya: —</span>
     </div>
 
     <div class="live-banner" id="liveBanner">
@@ -862,7 +830,7 @@ def build_realtime_playback_html(
       <span class="feed-title">Log pelintasan garis</span>
       <div class="feed-tabs">
         <button type="button" id="tabPassed" class="feed-tab active">Sudah lewat</button>
-        <button type="button" id="tabAll" class="feed-tab">Semua</button>
+        <button type="button" id="tabAll" class="feed-tab">Semua event</button>
       </div>
     </div>
 
@@ -872,48 +840,16 @@ def build_realtime_playback_html(
           <tr>
             <th>#</th>
             <th>Detik</th>
-            <th>ID (Foto)</th>
-            <th>Kategori</th>
-            <th>Yakin</th>
+            <th>ID</th>
+            <th>Kelas</th>
+            <th>Conf</th>
           </tr>
         </thead>
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik <strong>ID kendaraan</strong> untuk menjeda video dan langsung melihat foto crop. Klik kolom lain untuk melompat ke detik melintas.</div>
-  </div>
-</div>
-
-<div class="crop-modal-backdrop" id="cropModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cropModalTitle">
-  <div class="crop-modal">
-    <div class="crop-modal-header">
-      <span class="crop-modal-title" id="cropModalTitle">Foto Kendaraan</span>
-      <button type="button" class="crop-modal-close" id="cropModalClose" aria-label="Tutup">&times;</button>
-    </div>
-    <div class="crop-modal-body">
-      <div class="crop-img-box" id="cropImgBox">
-        <img id="cropModalImg" alt="Foto crop kendaraan" />
-        <div class="crop-img-empty" id="cropImgEmpty" style="display:none;">Foto crop tidak tersedia untuk kendaraan ini.</div>
-      </div>
-      <div class="crop-meta">
-        <div class="crop-meta-row"><span class="crop-meta-label">ID Kendaraan</span><span class="crop-meta-val" id="metaVehicleId">—</span></div>
-        <div class="crop-meta-row"><span class="crop-meta-label">Kategori</span><span class="crop-meta-val" id="metaClass">—</span></div>
-        <div class="crop-meta-row"><span class="crop-meta-label">Lokasi CCTV</span><span class="crop-meta-val" id="metaCamera">{safe_camera}</span></div>
-        <div class="crop-meta-row"><span class="crop-meta-label">Waktu Melintas</span><span class="crop-meta-val" id="metaTime">—</span></div>
-        <div class="crop-meta-row"><span class="crop-meta-label">Arah Melintas</span><span class="crop-meta-val" id="metaDir">—</span></div>
-        <div class="crop-meta-row"><span class="crop-meta-label">Tingkat Keyakinan</span><span class="crop-meta-val" id="metaConf">—</span></div>
-      </div>
-    </div>
-    <div class="crop-modal-footer">
-      <div class="seg-toggle" id="modalMaskToggle" role="group" aria-label="Mode foto crop">
-        <button type="button" id="modalBtnMask" class="seg-btn active">Dengan highlight</button>
-        <button type="button" id="modalBtnRaw" class="seg-btn">Foto asli</button>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="modal-btn primary" id="modalJumpPlay">Lompat &amp; Putar</button>
-        <button type="button" class="modal-btn" id="modalDismiss">Tutup (Tetap Jeda)</button>
-      </div>
-    </div>
+    <div class="jump-hint">Klik baris mana saja pada log untuk melompat ke momen crossing dan melihat preview crop.</div>
+    <div class="crop-preview" id="cropPreview"></div>
   </div>
 </div>
 
@@ -936,110 +872,15 @@ const btnMaskOn = document.getElementById("btnMaskOn");
 const btnMaskOff = document.getElementById("btnMaskOff");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
-
-const cropModalBackdrop = document.getElementById("cropModalBackdrop");
-const cropModalTitle = document.getElementById("cropModalTitle");
-const cropModalImg = document.getElementById("cropModalImg");
-const cropImgEmpty = document.getElementById("cropImgEmpty");
-const metaVehicleId = document.getElementById("metaVehicleId");
-const metaClass = document.getElementById("metaClass");
-const metaTime = document.getElementById("metaTime");
-const metaDir = document.getElementById("metaDir");
-const metaConf = document.getElementById("metaConf");
-const modalBtnMask = document.getElementById("modalBtnMask");
-const modalBtnRaw = document.getElementById("modalBtnRaw");
-const modalMaskToggle = document.getElementById("modalMaskToggle");
-const cropModalClose = document.getElementById("cropModalClose");
-const modalDismiss = document.getElementById("modalDismiss");
-const modalJumpPlay = document.getElementById("modalJumpPlay");
-
-const CAM_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+const cropPreview = document.getElementById("cropPreview");
 
 const events = DATA.events || [];
 let feedMode = "passed";
 let lastCountedIndex = -1;
 let lastRenderedSignature = "";
 let pulseTimeout = null;
-let activeModalEvent = null;
-let modalShowMask = true;
-
-function formatClock(sec) {{
-  const total = Math.max(0, Math.floor(sec));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-}}
-
-function renderModalImage() {{
-  if (!activeModalEvent) return;
-  const hasMask = Boolean(activeModalEvent.cropMask);
-  const hasRaw = Boolean(activeModalEvent.cropRaw);
-  modalMaskToggle.style.display = (hasMask && hasRaw) ? "inline-flex" : "none";
-  const src = modalShowMask
-    ? (activeModalEvent.cropMask || activeModalEvent.cropRaw)
-    : (activeModalEvent.cropRaw || activeModalEvent.cropMask);
-  modalBtnMask.classList.toggle("active", modalShowMask);
-  modalBtnRaw.classList.toggle("active", !modalShowMask);
-  if (src) {{
-    cropModalImg.src = src;
-    cropModalImg.style.display = "block";
-    cropImgEmpty.style.display = "none";
-  }} else {{
-    cropModalImg.removeAttribute("src");
-    cropModalImg.style.display = "none";
-    cropImgEmpty.style.display = "block";
-  }}
-}}
-
-function openCropModal(ev) {{
-  if (!ev) return;
-  // Jeda video otomatis saat pengguna membuka foto crop ID kendaraan
-  if (!video.paused) {{
-    video.pause();
-  }}
-  activeModalEvent = ev;
-  modalShowMask = !(btnMaskOff && btnMaskOff.classList.contains("active"));
-  cropModalTitle.textContent = "Foto Kendaraan — ID " + ev.vehicle_id;
-  metaVehicleId.textContent = "ID " + ev.vehicle_id;
-  metaClass.textContent = ev.class_label;
-  metaTime.textContent = formatClock(ev.ts) + " (" + ev.ts.toFixed(1) + " dtk)";
-  metaDir.textContent = ev.direction === "up" ? "Menuju atas" : "Menuju bawah";
-  metaConf.textContent = ev.score.toFixed(1) + "%";
-  renderModalImage();
-  cropModalBackdrop.classList.add("open");
-}}
-
-function closeCropModal() {{
-  cropModalBackdrop.classList.remove("open");
-  activeModalEvent = null;
-}}
-
-modalBtnMask.addEventListener("click", () => {{
-  modalShowMask = true;
-  renderModalImage();
-}});
-modalBtnRaw.addEventListener("click", () => {{
-  modalShowMask = false;
-  renderModalImage();
-}});
-cropModalClose.addEventListener("click", closeCropModal);
-modalDismiss.addEventListener("click", closeCropModal);
-cropModalBackdrop.addEventListener("click", (e) => {{
-  if (e.target === cropModalBackdrop) closeCropModal();
-}});
-document.addEventListener("keydown", (e) => {{
-  if (e.key === "Escape" && cropModalBackdrop.classList.contains("open")) {{
-    closeCropModal();
-  }}
-}});
-modalJumpPlay.addEventListener("click", () => {{
-  if (!activeModalEvent) return;
-  const targetTime = Math.max(0, activeModalEvent.ts - 0.6);
-  closeCropModal();
-  video.currentTime = targetTime;
-  video.play().catch(() => {{}});
-  updateDisplay(true);
-}});
+let maskEnabled = Boolean(DATA.urlWithMask);
+let selectedEvent = null;
 
 function setVideoSource(url, preserveTime) {{
   if (!url) return;
@@ -1064,15 +905,19 @@ function setVideoSource(url, preserveTime) {{
 if (btnMaskOn && btnMaskOff) {{
   btnMaskOn.addEventListener("click", () => {{
     if (btnMaskOn.classList.contains("active")) return;
+    maskEnabled = true;
     btnMaskOn.classList.add("active");
     btnMaskOff.classList.remove("active");
     setVideoSource(DATA.urlWithMask, true);
+    renderCropPreview(selectedEvent);
   }});
   btnMaskOff.addEventListener("click", () => {{
     if (btnMaskOff.classList.contains("active")) return;
+    maskEnabled = false;
     btnMaskOff.classList.add("active");
     btnMaskOn.classList.remove("active");
     setVideoSource(DATA.urlWithoutMask, true);
+    renderCropPreview(selectedEvent);
   }});
 }}
 
@@ -1120,13 +965,66 @@ function triggerPulse(className) {{
   }}, 550);
 }}
 
+function setBannerSpans(...texts) {{
+  liveBanner.textContent = "";
+  for (const text of texts) {{
+    const span = document.createElement("span");
+    span.textContent = text;
+    liveBanner.appendChild(span);
+  }}
+}}
+
+function renderCropPreview(ev) {{
+  cropPreview.textContent = "";
+  if (!ev) {{
+    cropPreview.classList.remove("visible");
+    return;
+  }}
+  cropPreview.classList.add("visible");
+  const cropUri = maskEnabled
+    ? (ev.cropWithMask || ev.cropWithoutMask || "")
+    : (ev.cropWithoutMask || ev.cropWithMask || "");
+  const hasCrop = typeof cropUri === "string" && cropUri.startsWith("data:image/");
+  if (hasCrop) {{
+    const img = document.createElement("img");
+    img.className = "crop-thumb";
+    img.alt = "Crop ID " + ev.vehicle_id;
+    img.src = cropUri;
+    cropPreview.appendChild(img);
+  }}
+  const info = document.createElement("div");
+  info.className = "crop-meta";
+  const title = document.createElement("div");
+  title.style.fontWeight = "600";
+  title.textContent = "ID " + ev.vehicle_id + " · " + ev.class_label;
+  const sub = document.createElement("div");
+  sub.className = "crop-meta-sub";
+  sub.textContent = "Detik " + ev.ts.toFixed(1) + " (frame " + ev.frame + ") · Arah " + ev.direction + " · Conf " + ev.score.toFixed(1) + "%";
+  info.appendChild(title);
+  info.appendChild(sub);
+  if (!hasCrop) {{
+    const missing = document.createElement("div");
+    missing.className = "crop-meta-sub";
+    missing.textContent = "Gambar crop tidak tersedia untuk ID ini.";
+    info.appendChild(missing);
+  }}
+  cropPreview.appendChild(info);
+}}
+
 function renderFeed(passedCount, currentTime) {{
   const sourceList = feedMode === "passed"
     ? events.slice(0, passedCount).map((e, idx) => ({{ ...e, seq: idx + 1 }})).reverse()
     : events.map((e, idx) => ({{ ...e, seq: idx + 1 }}));
 
   if (sourceList.length === 0) {{
-    feedBody.innerHTML = '<tr><td colspan="5" class="empty-row">Belum ada kendaraan melewati garis hingga detik ini.</td></tr>';
+    const emptyTr = document.createElement("tr");
+    const emptyTd = document.createElement("td");
+    emptyTd.colSpan = 5;
+    emptyTd.className = "empty-row";
+    emptyTd.textContent = "Belum ada kendaraan melewati garis hingga detik ini.";
+    emptyTr.appendChild(emptyTd);
+    feedBody.textContent = "";
+    feedBody.appendChild(emptyTr);
     return;
   }}
 
@@ -1134,32 +1032,32 @@ function renderFeed(passedCount, currentTime) {{
   const fragment = document.createDocumentFragment();
   for (const ev of visibleRows) {{
     const tr = document.createElement("tr");
-    if (ev.ts <= currentTime + 0.02 && currentTime - ev.ts <= 2.5) {{
+    if (selectedEvent && selectedEvent.seq === ev.seq) {{
+      tr.className = "selected";
+    }} else if (ev.ts <= currentTime + 0.02 && currentTime - ev.ts <= 2.5) {{
       tr.className = "recent";
     }}
-    tr.innerHTML =
-      "<td>" + ev.seq + "</td>" +
-      "<td>" + ev.ts.toFixed(1) + " dtk</td>" +
-      '<td><button type="button" class="id-crop-btn" title="Klik untuk menjeda video &amp; melihat foto crop">' +
-        "ID " + ev.vehicle_id + " " + CAM_SVG +
-      "</button></td>" +
-      "<td>" + ev.class_label + "</td>" +
-      "<td>" + ev.score.toFixed(1) + "%</td>";
-
-    const idBtn = tr.querySelector(".id-crop-btn");
-    idBtn.addEventListener("click", (e) => {{
-      e.stopPropagation();
-      openCropModal(ev);
-    }});
-
+    const cells = [
+      String(ev.seq),
+      ev.ts.toFixed(1) + " dtk",
+      "ID " + ev.vehicle_id,
+      String(ev.class_label),
+      ev.score.toFixed(1) + "%",
+    ];
+    for (const cellText of cells) {{
+      const td = document.createElement("td");
+      td.textContent = cellText;
+      tr.appendChild(td);
+    }}
     tr.addEventListener("click", () => {{
-      const targetTime = Math.max(0, ev.ts - 0.6);
-      video.currentTime = targetTime;
+      selectedEvent = ev;
+      renderCropPreview(ev);
+      video.currentTime = ev.ts;
       updateDisplay(true);
     }});
     fragment.appendChild(tr);
   }}
-  feedBody.innerHTML = "";
+  feedBody.textContent = "";
   feedBody.appendChild(fragment);
 }}
 
@@ -1190,24 +1088,28 @@ function updateDisplay(forceFeed) {{
     const nxt = events[passedCount];
     nextEventHint.textContent = "Berikutnya: " + nxt.ts.toFixed(1) + " dtk (ID " + nxt.vehicle_id + ")";
   }} else {{
-    nextEventHint.textContent = "Seluruh data video selesai";
+    nextEventHint.textContent = "Seluruh event video selesai";
   }}
 
   if (passedCount > 0) {{
     const latest = events[passedCount - 1];
     const age = now - latest.ts;
-    liveBanner.className = (age >= -0.05 && age <= 2.5) ? "live-banner active" : "live-banner";
-    const prefix = (age >= -0.05 && age <= 2.5) ? "Baru terhitung" : "Terakhir melintas";
-    liveBanner.innerHTML =
-      "<span>" + prefix + ": ID " + latest.vehicle_id + " · " + latest.class_label + " (" + latest.ts.toFixed(1) + " dtk)</span>" +
-      '<button type="button" class="banner-crop-btn" id="bannerViewCrop">Lihat foto</button>';
-    const bannerBtn = document.getElementById("bannerViewCrop");
-    if (bannerBtn) {{
-      bannerBtn.addEventListener("click", () => openCropModal(latest));
+    if (age >= -0.05 && age <= 2.5) {{
+      liveBanner.className = "live-banner active";
+      setBannerSpans(
+        "Baru terhitung: ID " + latest.vehicle_id + " · " + latest.class_label,
+        latest.ts.toFixed(1) + " dtk · conf " + latest.score.toFixed(1) + "%"
+      );
+    }} else {{
+      liveBanner.className = "live-banner";
+      setBannerSpans(
+        "Terakhir melintas: ID " + latest.vehicle_id + " · " + latest.class_label,
+        latest.ts.toFixed(1) + " dtk"
+      );
     }}
   }} else {{
     liveBanner.className = "live-banner";
-    liveBanner.innerHTML = "<span>Menunggu kendaraan melewati garis hitung...</span>";
+    setBannerSpans("Menunggu kendaraan melewati garis hitung...");
   }}
 
   if (passedCount > lastCountedIndex && lastCountedIndex >= 0 && passedCount - lastCountedIndex <= 3) {{
@@ -1222,14 +1124,35 @@ function updateDisplay(forceFeed) {{
   }}
 }}
 
-function tick() {{
-  updateDisplay(false);
-  if (!video.paused && !video.ended) {{
-    requestAnimationFrame(tick);
+let rafId = null;
+
+function stopLoop() {{
+  if (rafId !== null) {{
+    cancelAnimationFrame(rafId);
+    rafId = null;
   }}
 }}
 
-video.addEventListener("play", () => requestAnimationFrame(tick));
+function tick() {{
+  rafId = null;
+  updateDisplay(false);
+  if (!video.paused && !video.ended) {{
+    rafId = requestAnimationFrame(tick);
+  }}
+}}
+
+video.addEventListener("play", () => {{
+  stopLoop();
+  rafId = requestAnimationFrame(tick);
+}});
+video.addEventListener("pause", () => {{
+  stopLoop();
+  updateDisplay(false);
+}});
+video.addEventListener("ended", () => {{
+  stopLoop();
+  updateDisplay(false);
+}});
 video.addEventListener("timeupdate", () => updateDisplay(false));
 video.addEventListener("seeked", () => updateDisplay(true));
 
@@ -1241,129 +1164,120 @@ updateDisplay(true);
 """
 
 
-def render_playback(
-    snapshot: CountingSnapshot,
-    all_cameras_frame: pd.DataFrame,
-    *,
-    only_test_locations: bool,
-) -> None:
-    st.subheader("Pemutar rekaman CCTV & penghitung otomatis")
+def render_playback(snapshot: CountingSnapshot) -> None:
+    st.subheader("Playback real-time dan counting timeline")
     if not snapshot.overlay_manifest or snapshot.timeline_frame is None:
-        st.info("Rekaman video pemantauan belum tersedia.")
+        st.info(
+            "Playback interaktif tersedia setelah NB06 selesai dengan artefak "
+            "`overlay_manifest.json` dan `counting_timeline.csv`."
+        )
         return
     manifest_frame = pd.DataFrame(snapshot.overlay_manifest)
-    allowed_cameras = set(
-        all_cameras_frame.loc[all_cameras_frame["is_test_location"], "camera_id"].tolist()
-        if only_test_locations
-        else all_cameras_frame["camera_id"].tolist()
+    counted_splits = set(snapshot.summary.get("counted_splits", []))
+    counted_cameras = sorted(
+        manifest_frame.loc[manifest_frame["split"].isin(counted_splits), "camera_id"].unique().tolist()
     )
-    manifest_frame = manifest_frame[manifest_frame["camera_id"].isin(allowed_cameras)].copy()
-    if manifest_frame.empty:
-        st.info("Tidak ada rekaman video untuk cakupan lokasi yang dipilih.")
-        return
-
-    test_camera_ids = set(
-        all_cameras_frame.loc[all_cameras_frame["is_test_location"], "camera_id"].tolist()
+    other_cameras = sorted(
+        set(manifest_frame["camera_id"].unique().tolist()) - set(counted_cameras)
     )
-    available_cameras = sorted(manifest_frame["camera_id"].unique().tolist())
-    # Urutkan lokasi uji independen di atas agar mudah diinspeksi
-    ordered_cameras = [c for c in available_cameras if c in test_camera_ids] + [
-        c for c in available_cameras if c not in test_camera_ids
-    ]
-
-    def _format_camera_option(cam_id: str) -> str:
-        name = camera_display_name(cam_id)
-        badge = "Lokasi Uji Model" if cam_id in test_camera_ids else "Lokasi Pantau Reguler"
-        return f"{name} — {badge}"
-
-    selector_cols = st.columns([1.2, 1.3], gap="medium")
+    camera_options = ["Semua titik", *counted_cameras, *other_cameras]
+    default_camera_index = 1 if counted_cameras else 0
+    selector_cols = st.columns([1, 1.4], gap="medium")
     selected_camera = selector_cols[0].selectbox(
-        "Pilih lokasi CCTV",
-        ordered_cameras,
-        format_func=_format_camera_option,
-        key=f"playback_camera_{'test' if only_test_locations else 'all'}",
+        "Titik CCTV",
+        camera_options,
+        index=default_camera_index,
+        format_func=lambda c: "Semua titik" if c == "Semua titik" else format_camera_label(str(c)),
+        key="playback_camera",
     )
-    filtered_manifest = manifest_frame[manifest_frame["camera_id"] == selected_camera]
+    filtered_manifest = (
+        manifest_frame
+        if selected_camera == "Semua titik"
+        else manifest_frame[manifest_frame["camera_id"] == selected_camera]
+    )
     if filtered_manifest.empty:
-        st.info("Tidak ada video rekaman untuk lokasi ini.")
+        st.info("Tidak ada video overlay untuk titik ini.")
         return
     selected_video = selector_cols[1].selectbox(
-        "Rekaman video",
-        filtered_manifest["video_stem"].tolist(),
-        key=f"playback_video_{'test' if only_test_locations else 'all'}",
+        "Video overlay", filtered_manifest["video_stem"].tolist(), key="playback_video"
     )
     video_row = filtered_manifest[filtered_manifest["video_stem"] == selected_video].iloc[0]
     video_timeline = snapshot.timeline_frame[
         snapshot.timeline_frame["video_stem"] == selected_video
     ].copy()
     if video_timeline.empty:
-        st.warning("Belum ada kendaraan yang tercatat melintas pada video ini.")
+        st.warning("Belum ada event tracking pada video ini.")
+    elif video_row["split"] not in counted_splits:
+        st.info(
+            f"Video ini berasal dari split `{video_row['split']}`. Counting yang tampil adalah "
+            "mode presentasi/inspeksi, bukan angka resmi evaluasi test."
+        )
 
     video_base_url = resolve_video_base_url()
     if video_base_url:
-        rel_with = video_row.get("video_relpath_with_mask") or video_row.get("overlay_path_with_mask")
-        rel_without = video_row.get("video_relpath_without_mask") or video_row.get("overlay_path_without_mask")
+        rel_with = _pick_nonempty_value(
+            video_row.get("video_relpath_with_mask"),
+            video_row.get("overlay_path_with_mask"),
+        )
+        rel_without = _pick_nonempty_value(
+            video_row.get("video_relpath_without_mask"),
+            video_row.get("overlay_path_without_mask"),
+        )
         url_with_mask = _build_remote_video_url(video_base_url, rel_with)
         url_without_mask = _build_remote_video_url(video_base_url, rel_without)
         if not url_with_mask and not url_without_mask:
-            st.warning("Tautan video streaming untuk lokasi ini belum tersedia.")
+            st.warning("Manifest video tidak memuat path relatif untuk mode cloud streaming.")
             return
     else:
         with_mask_path = _resolve_project_path(
-            video_row.get("overlay_path_with_mask") or video_row.get("overlay_path")
+            _pick_nonempty_value(
+                video_row.get("overlay_path_with_mask"),
+                video_row.get("overlay_path"),
+            )
         )
-        without_mask_path = _resolve_project_path(video_row.get("overlay_path_without_mask"))
+        without_mask_path = _resolve_project_path(
+            _pick_nonempty_value(video_row.get("overlay_path_without_mask"))
+        )
         with_mask_exists = with_mask_path is not None and with_mask_path.exists()
         without_mask_exists = without_mask_path is not None and without_mask_path.exists()
 
         if not with_mask_exists and not without_mask_exists:
             st.info(
-                "Rekaman video belum terhubung. Tambahkan `VIDEO_BASE_URL` pada pengaturan secrets "
-                "atau pastikan file video lokal tersedia."
+                "Video overlay belum terhubung. Untuk deployment Streamlit Cloud, tambahkan "
+                "`VIDEO_BASE_URL` di **App Settings → Secrets** yang mengarah ke HuggingFace Dataset "
+                "berisi 10 file MP4 `overlays_browser/` (lihat `README.md`)."
             )
             return
 
         media_server = get_local_video_server()
         url_with_mask = media_server.register(with_mask_path) if with_mask_exists else None
         url_without_mask = media_server.register(without_mask_path) if without_mask_exists else None
-
-    # Siapkan pasangan foto crop (dengan & tanpa highlight) khusus untuk video yang sedang dipilih
-    crop_entries_list: list[tuple[int, str, str]] = []
-    if snapshot.event_clip_manifest:
-        for item in snapshot.event_clip_manifest:
-            if str(item.get("camera_id", "")) == str(video_row["camera_id"]) and str(
-                item.get("video_stem", "")
-            ) == str(selected_video):
-                vid = int(item.get("vehicle_id", 0))
-                mask_p = str(item.get("crop_path_with_mask") or "").strip()
-                raw_p = str(item.get("crop_path_without_mask") or item.get("crop_path") or "").strip()
-                crop_entries_list.append((vid, mask_p, raw_p))
-    crop_data_uris = _load_video_crop_data_uris(
-        str(resolve_nb06_root().resolve()),
-        tuple(crop_entries_list),
-    )
-
     fps = float(video_row.get("fps", 25.0))
     duration_seconds = float(video_row.get("duration_seconds", 0.0))
-    events = _serialize_timeline_events(video_timeline, fps, crop_data_uris)
+    events = _serialize_timeline_events(
+        video_timeline,
+        fps,
+        event_clip_manifest=snapshot.event_clip_manifest,
+        video_stem=str(selected_video),
+    )
 
     player_html = build_realtime_playback_html(
         video_url_with_mask=url_with_mask,
         video_url_without_mask=url_without_mask,
         camera_id=str(video_row["camera_id"]),
-        camera_label=camera_display_name(str(video_row["camera_id"])),
         video_stem=str(selected_video),
         fps=fps,
         duration_seconds=duration_seconds,
         events=events,
     )
     if hasattr(st, "iframe"):
-        st.iframe(player_html, height=640)
+        st.iframe(player_html, height=710)
     else:
-        components.html(player_html, height=640, scrolling=False)
+        components.html(player_html, height=710, scrolling=False)
     st.caption(
-        "Detik video otomatis sinkron sama daftar kendaraan yang lewat garis kuning. "
-        "Klik **ID kendaraan** di log kalau mau jeda video dan langsung lihat foto crop-nya."
+        "Pemutar ini menyinkronkan posisi detik video secara real-time dengan artefak pelintasan garis "
+        "(`counting_timeline.csv`). Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "
+        "klasifikasi maupun jumlah kendaraan."
     )
 
 
@@ -1540,256 +1454,145 @@ def render_model_validation(snapshot: CountingSnapshot) -> None:
         )
 
 
-def render_event_footage(
-    snapshot: CountingSnapshot,
-    all_cameras_frame: pd.DataFrame,
-    *,
-    only_test_locations: bool,
-) -> None:
-    st.subheader("Galeri foto kendaraan")
-    st.caption(
-        "Kumpulan foto crop kendaraan berlampu tidak standar. Mau cek kendaraan tertentu? "
-        "Ketik langsung ID-nya di kotak pencarian di bawah."
-    )
+def render_event_footage(snapshot: CountingSnapshot) -> None:
+    st.subheader("Galeri crop event")
+    st.caption("Setiap item hanya menampilkan crop bbox kendaraan agar event mudah dibandingkan.")
     if not snapshot.event_clip_manifest:
-        st.info("Galeri foto kendaraan belum tersedia.")
+        st.info(
+            "Event belum tersedia. Jalankan tahap tracking/counting versi terbaru untuk membuat "
+            "`event_clip_manifest.json` dan folder `event_crops/`."
+        )
         return
     clips = pd.DataFrame(snapshot.event_clip_manifest)
     nonstandard_classes = {"MobilTidakStandar", "MotorTidakStandar"}
     clips = clips[clips["class_name"].isin(nonstandard_classes)].copy()
-    allowed_cameras = set(
-        all_cameras_frame.loc[all_cameras_frame["is_test_location"], "camera_id"].tolist()
-        if only_test_locations
-        else all_cameras_frame["camera_id"].tolist()
+    filter_cols = st.columns(2, gap="medium")
+    class_filter = filter_cols[0].selectbox(
+        "Kelas event", ["Semua tidak standar", "Mobil tidak standar", "Motor tidak standar"], key="clip_class"
     )
-    clips = clips[clips["camera_id"].isin(allowed_cameras)].copy()
-    if clips.empty:
-        st.info("Belum ada foto kendaraan di cakupan lokasi ini.")
-        return
-
-    filter_cols = st.columns([1.2, 1, 1], gap="medium")
-    search_query = filter_cols[0].text_input(
-        "Cari ID kendaraan",
-        placeholder="Ketik ID, misal 9521 atau 10...",
-        key="clip_id_search",
+    camera_filter = filter_cols[1].selectbox(
+        "Titik CCTV",
+        ["Semua titik", *sorted(clips["camera_id"].unique().tolist())],
+        format_func=lambda c: "Semua titik" if c == "Semua titik" else format_camera_label(str(c)),
+        key="clip_camera",
     )
-    class_filter = filter_cols[1].selectbox(
-        "Kategori kendaraan",
-        ["Semua tidak standar", "Mobil tidak standar", "Motor tidak standar"],
-        key="clip_class",
-    )
-    camera_options = ["Semua lokasi", *sorted(clips["camera_id"].unique().tolist())]
-    camera_filter = filter_cols[2].selectbox(
-        "Lokasi CCTV",
-        camera_options,
-        format_func=lambda cid: cid if cid == "Semua lokasi" else camera_display_name(cid),
-        key=f"clip_camera_{'test' if only_test_locations else 'all'}",
-    )
-
     filtered = clips.copy()
     if class_filter == "Mobil tidak standar":
         filtered = filtered[filtered["class_name"].str.startswith("Mobil")]
     elif class_filter == "Motor tidak standar":
         filtered = filtered[filtered["class_name"].str.startswith("Motor")]
-    if camera_filter != "Semua lokasi":
+    if camera_filter != "Semua titik":
         filtered = filtered[filtered["camera_id"] == camera_filter]
-
-    cleaned_query = search_query.strip().lower().replace("id", "").replace("#", "").strip()
-    is_searching = bool(cleaned_query)
-    if is_searching:
-        vid_series = filtered["vehicle_id"].astype(str).str.strip()
-        exact_mask = vid_series == cleaned_query
-        partial_mask = vid_series.str.contains(cleaned_query, regex=False)
-        filtered = filtered[partial_mask].copy()
-        if not filtered.empty:
-            filtered["_exact"] = filtered["vehicle_id"].astype(str).str.strip() == cleaned_query
-            filtered = filtered.sort_values(["_exact", "vehicle_id"], ascending=[False, True]).drop(columns=["_exact"])
-
     if filtered.empty:
-        if is_searching:
-            st.info(f"ID `{search_query.strip()}` nggak ketemu di filter saat ini. Coba cek lokasi atau kategori lain.")
-        else:
-            st.info("Nggak ada foto kendaraan yang cocok dengan filter tersebut.")
+        st.info("Tidak ada footage untuk filter tersebut.")
         return
     filtered = filtered.reset_index(drop=True)
-    if is_searching:
-        st.caption(f"Ketemu **{format_exact_count(len(filtered))}** foto kendaraan yang cocok dengan pencarian `{search_query.strip()}`.")
-    else:
-        st.caption(f"Total **{format_exact_count(len(filtered))}** foto kendaraan sesuai filter.")
-    render_event_gallery(filtered, is_searching=is_searching)
+    st.caption(f"{len(filtered)} event cocok dengan filter.")
+    render_event_gallery(filtered)
 
 
-def render_event_gallery(filtered: pd.DataFrame, *, is_searching: bool = False) -> None:
+def render_event_gallery(filtered: pd.DataFrame) -> None:
+    gallery_tab, grid_tab = st.tabs(["Detail event", "Grid 8 × 8"])
     mask_columns_available = False
     if "crop_path_with_mask" in filtered.columns and "crop_path_without_mask" in filtered.columns:
         crop_values = filtered[["crop_path_with_mask", "crop_path_without_mask"]].fillna("").astype(str)
         mask_columns_available = bool(crop_values.apply(lambda column: column.str.strip().ne("").any()).all())
     if mask_columns_available:
         mask_view = st.radio(
-            "Tampilan foto",
-            ["Dengan highlight", "Foto asli"],
-            horizontal=True,
-            key="gallery_mask_view",
+            "Tampilan segmentasi crop", ["Mask tampil", "Mask disembunyikan"],
+            horizontal=True, key="gallery_mask_view",
         )
-        crop_column = "crop_path_with_mask" if mask_view == "Dengan highlight" else "crop_path_without_mask"
+        crop_column = "crop_path_with_mask" if mask_view == "Mask tampil" else "crop_path_without_mask"
+        st.caption("Pilihan ini hanya mengubah tampilan crop; hasil klasifikasi dan hitungan tetap sama.")
     else:
         crop_column = "crop_path"
-
-    def _resolve_crop_path(item: pd.Series) -> Path | None:
-        item_value = item.get(crop_column, "")
-        if pd.isna(item_value) or not str(item_value).strip():
-            item_value = item.get("crop_path", "") if crop_column == "crop_path_without_mask" else ""
-        return _resolve_project_path(item_value)
-
-    # Tampilan adaptif: kalau hasil pencarian ID sedikit (1-4 kendaraan), tampilkan kartu proporsional (4 kolom) + detail
-    if is_searching and len(filtered) <= 4:
-        card_cols = st.columns(4, gap="medium")
-        for col, (_, item) in zip(card_cols, filtered.iterrows()):
-            item_path = _resolve_crop_path(item)
-            class_name = str(item["class_name"])
-            ts_sec = float(item.get("timestamp_seconds", 0.0))
-            mins, secs = divmod(int(max(0, ts_sec)), 60)
-            with col:
-                with st.container(border=True):
+        st.info("Pasangan crop dengan dan tanpa mask akan tersedia setelah artefak galeri dibangun.")
+    with gallery_tab:
+        if "gallery_index" not in st.session_state or st.session_state.gallery_index >= len(filtered):
+            st.session_state.gallery_index = 0
+        selected_index = st.session_state.gallery_index
+        selected_clip = filtered.iloc[selected_index]
+        crop_value = selected_clip.get(crop_column, "")
+        if pd.isna(crop_value) or not str(crop_value).strip():
+            crop_value = selected_clip.get("crop_path", "") if crop_column == "crop_path_without_mask" else ""
+        crop_path = _resolve_project_path(crop_value)
+        image_column, detail_column = st.columns([1.25, 1], gap="large")
+        with image_column:
+            if crop_path is not None and crop_path.exists():
+                st.image(
+                    str(crop_path),
+                    caption=f"ID {selected_clip['vehicle_id']} · {CLASS_LABELS.get(selected_clip['class_name'], selected_clip['class_name'])}",
+                    width="stretch",
+                )
+            else:
+                st.warning(f"Crop belum ditemukan: `{crop_path}`.")
+        with detail_column:
+            class_name = str(selected_clip["class_name"])
+            vehicle_type = "Mobil" if class_name.startswith("Mobil") else "Motor"
+            st.markdown(f"### {CLASS_LABELS.get(class_name, class_name)}")
+            st.write(f"**ID kendaraan:** {selected_clip['vehicle_id']}")
+            st.write(f"**Jenis kendaraan:** {vehicle_type}")
+            st.write(f"**CCTV:** {format_camera_label(str(selected_clip['camera_id']))}")
+            st.write(f"**Menit:** {float(selected_clip.get('timestamp_seconds', 0)) / 60:.2f}")
+            st.write(f"**Frame:** {selected_clip['first_frame']}–{selected_clip['last_frame']}")
+            st.write(f"**Confidence rata-rata:** {float(selected_clip['mean_score']) * 100:.1f}%")
+            previous_column, next_column = st.columns(2)
+            if previous_column.button("← Sebelumnya", disabled=selected_index == 0, width="stretch"):
+                st.session_state.gallery_index = max(0, selected_index - 1)
+                st.rerun()
+            if next_column.button("Berikutnya →", disabled=selected_index == len(filtered) - 1, width="stretch"):
+                st.session_state.gallery_index = min(len(filtered) - 1, selected_index + 1)
+                st.rerun()
+    with grid_tab:
+        page_count = max(1, (len(filtered) - 1) // 64 + 1)
+        page = st.number_input("Halaman grid", min_value=1, max_value=page_count, value=1, step=1, key="gallery_page")
+        page_frame = filtered.iloc[(page - 1) * 64: page * 64]
+        st.caption(f"Menampilkan {len(page_frame)} crop pada halaman {page}/{page_count}.")
+        for start in range(0, len(page_frame), 8):
+            columns = st.columns(8, gap="small")
+            for column, (_, item) in zip(columns, page_frame.iloc[start:start + 8].iterrows()):
+                item_value = item.get(crop_column, "")
+                if pd.isna(item_value) or not str(item_value).strip():
+                    item_value = item.get("crop_path", "") if crop_column == "crop_path_without_mask" else ""
+                item_path = _resolve_project_path(item_value)
+                with column:
                     if item_path is not None and item_path.exists():
-                        st.image(str(item_path), width="stretch")
-                    else:
-                        st.warning("Foto belum ditemukan.")
-                    st.markdown(f"**ID {item['vehicle_id']}** · {CLASS_LABELS.get(class_name, class_name)}")
-                    st.caption(
-                        f"Lokasi: **{camera_display_name(str(item['camera_id']))}**  \n"
-                        f"Waktu: **{mins:02d}:{secs:02d}** ({ts_sec:.1f} dtk) · "
-                        f"Keyakinan: **{float(item.get('mean_score', 0.0)) * 100:.1f}%**"
-                    )
+                        st.image(
+                            str(item_path),
+                            caption=f"ID {item['vehicle_id']}\n{CLASS_LABELS.get(item['class_name'], item['class_name'])}",
+                            width="stretch",
+                        )
+
+
+def render_camera_section(snapshot: CountingSnapshot) -> None:
+    st.subheader("Per titik CCTV")
+    status_frame = build_camera_status_table(
+        snapshot.camera_table, snapshot.summary.get("counted_splits", [])
+    )
+    st.dataframe(camera_display_frame(status_frame), hide_index=True, width="stretch")
+    st.caption(
+        "Titik CCTV di luar split hitung tetap ditampilkan agar cakupan dashboard tidak "
+        "tampak lebih luas dari yang benar-benar dihitung pada evaluasi test."
+    )
+    if snapshot.camera_table is None:
         return
-
-    page_count = max(1, (len(filtered) - 1) // 64 + 1)
-    if "gallery_page" in st.session_state and st.session_state.gallery_page > page_count:
-        st.session_state.gallery_page = 1
-    page = st.number_input(
-        "Halaman grid",
-        min_value=1,
-        max_value=page_count,
-        value=1,
-        step=1,
-        key="gallery_page",
-    )
-    page_frame = filtered.iloc[(page - 1) * 64: page * 64]
-    st.caption(f"Menampilkan {len(page_frame)} foto pada halaman {page}/{page_count}.")
-    for start in range(0, len(page_frame), 8):
-        columns = st.columns(8, gap="small")
-        for column, (_, item) in zip(columns, page_frame.iloc[start:start + 8].iterrows()):
-            item_path = _resolve_crop_path(item)
-            with column:
-                if item_path is not None and item_path.exists():
-                    st.image(
-                        str(item_path),
-                        caption=f"ID {item['vehicle_id']}\n{CLASS_LABELS.get(item['class_name'], item['class_name'])}",
-                        width="stretch",
-                    )
+    with st.expander("Rincian per kelas untuk tiap titik CCTV"):
+        st.dataframe(class_display_frame(snapshot.camera_table), hide_index=True, width="stretch")
+        st.caption("Rincian kelas adalah bbox deteksi per frame; angka utama adalah track tidak standar yang melintasi garis.")
 
 
-def render_camera_section(all_cameras_frame: pd.DataFrame, *, only_test_locations: bool) -> None:
-    st.subheader("Ringkasan per titik CCTV")
-    active_frame = (
-        all_cameras_frame[all_cameras_frame["is_test_location"]].copy()
-        if only_test_locations
-        else all_cameras_frame.copy()
-    )
-    rows = []
-    for _, row in active_frame.iterrows():
-        rows.append(
-            {
-                "Lokasi CCTV": row["display_name"],
-                "Peran Lokasi": row["role_label"],
-                "Video": format_exact_count(row["videos_counted"]),
-                "Total Kendaraan": format_exact_count(row["crossings_counted"]),
-                "Mobil Tidak Standar": format_exact_count(row["mobil_crossings"]),
-                "Motor Tidak Standar": format_exact_count(row["motor_crossings"]),
-            }
-        )
-    scope_label = (
-        f"Total ({len(active_frame)} Lokasi Uji Model)"
-        if only_test_locations
-        else f"Total Gabungan ({len(active_frame)} Lokasi)"
-    )
-    rows.append(
+def camera_display_frame(status_frame: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(
         {
-            "Lokasi CCTV": scope_label,
-            "Peran Lokasi": "—",
-            "Video": format_exact_count(int(active_frame["videos_counted"].sum())),
-            "Total Kendaraan": format_exact_count(int(active_frame["crossings_counted"].sum())),
-            "Mobil Tidak Standar": format_exact_count(int(active_frame["mobil_crossings"].sum())),
-            "Motor Tidak Standar": format_exact_count(int(active_frame["motor_crossings"].sum())),
+            "Titik CCTV": status_frame["camera_id"].map(format_camera_label),
+            "Split": status_frame["split"],
+            "Status": status_frame["status"],
+            "Video": formatted_column(status_frame, "videos_counted"),
+            "Kendaraan crossing": formatted_column(status_frame, "crossings_counted"),
+            "Mobil tidak standar crossing": formatted_column(status_frame, "jumlah_kendaraan_mobil_tidak_standar_melintasi_garis"),
+            "Motor tidak standar crossing": formatted_column(status_frame, "jumlah_kendaraan_motor_tidak_standar_melintasi_garis"),
         }
     )
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    st.caption(
-        "Semua lokasi sudah masuk ke rekap di atas. Kalau mau tahu titik mana saja yang dipakai buat "
-        "menguji model beserta grafik performanya, cek tab **Performa Model pada Data Uji** di bagian atas."
-    )
-
-
-def render_test_locations_overview(all_cameras_frame: pd.DataFrame) -> None:
-    st.subheader("Lokasi yang Dipakai untuk Menguji Performa Model")
-    test_frame = all_cameras_frame[all_cameras_frame["is_test_location"]]
-    other_frame = all_cameras_frame[~all_cameras_frame["is_test_location"]]
-
-    test_names = " dan ".join(f"**{name}**" for name in test_frame["display_name"].tolist())
-    other_names = ", ".join(f"**{name}**" for name in other_frame["display_name"].tolist())
-
-    st.info(
-        f"Dari 5 titik CCTV yang dipantau, ada 2 titik yang khusus dipakai untuk menguji performa model — "
-        f"yaitu {test_names}. Kedua lokasi ini memang **tidak dipakai saat training**, jadi hasilnya benar-benar "
-        f"menggambarkan performa model di kondisi baru. Sementara 3 titik lainnya ({other_names}) "
-        f"ikut dipakai buat melatih dan menyetel model."
-    )
-
-    compare_cols = st.columns(3)
-    compare_cols[0].metric(
-        "Total Semua Lokasi (5 Titik)",
-        format_exact_count(int(all_cameras_frame["crossings_counted"].sum())),
-        help=(
-            f"Mobil: {format_exact_count(int(all_cameras_frame['mobil_crossings'].sum()))} · "
-            f"Motor: {format_exact_count(int(all_cameras_frame['motor_crossings'].sum()))}"
-        ),
-        border=True,
-    )
-    compare_cols[1].metric(
-        "Lokasi Uji Model (2 Titik)",
-        format_exact_count(int(test_frame["crossings_counted"].sum())),
-        help=(
-            f"Mobil: {format_exact_count(int(test_frame['mobil_crossings'].sum()))} · "
-            f"Motor: {format_exact_count(int(test_frame['motor_crossings'].sum()))}"
-        ),
-        border=True,
-    )
-    compare_cols[2].metric(
-        "Lokasi Training & Penyetelan (3 Titik)",
-        format_exact_count(int(other_frame["crossings_counted"].sum())),
-        help=(
-            f"Mobil: {format_exact_count(int(other_frame['mobil_crossings'].sum()))} · "
-            f"Motor: {format_exact_count(int(other_frame['motor_crossings'].sum()))}"
-        ),
-        border=True,
-    )
-
-    detail_rows = []
-    # Tampilkan Lokasi Uji Model terlebih dahulu agar langsung menonjol
-    ordered = pd.concat([test_frame, other_frame], ignore_index=True)
-    for _, row in ordered.iterrows():
-        detail_rows.append(
-            {
-                "Lokasi CCTV": row["display_name"],
-                "Kode Kamera": row["camera_id"],
-                "Peran": ROLE_INDEPENDENT_TEST if row["is_test_location"] else "Lokasi Training / Penyetelan",
-                "Total Kendaraan": format_exact_count(row["crossings_counted"]),
-                "Mobil": format_exact_count(row["mobil_crossings"]),
-                "Motor": format_exact_count(row["motor_crossings"]),
-                "Keterangan": row["role_detail"],
-            }
-        )
-    st.dataframe(pd.DataFrame(detail_rows), hide_index=True, width="stretch")
 
 
 def class_display_frame(camera_table: pd.DataFrame) -> pd.DataFrame:
@@ -1797,9 +1600,7 @@ def class_display_frame(camera_table: pd.DataFrame) -> pd.DataFrame:
         CLASS_LABELS[class_name]: formatted_column(camera_table, class_name)
         for class_name in CLASS_NAMES
     }
-    return pd.DataFrame(
-        {"Lokasi CCTV": [camera_display_name(str(c)) for c in camera_table["camera_id"]], **class_columns}
-    )
+    return pd.DataFrame({"Titik CCTV": camera_table["camera_id"].map(format_camera_label), **class_columns})
 
 
 def formatted_column(frame: pd.DataFrame, column_name: str) -> list[str]:
@@ -1808,39 +1609,36 @@ def formatted_column(frame: pd.DataFrame, column_name: str) -> list[str]:
     return [format_count(value) for value in frame[column_name]]
 
 
-def render_contract_section(summary: dict, camera_table: pd.DataFrame | None = None) -> None:
+def render_contract_section(summary: dict) -> None:
     counting_totals = summary["counting_totals"]
-    st.subheader("Rekap khusus 2 Lokasi Uji Model")
-    st.caption("Tiap kendaraan dihitung sekali waktu melewati garis hitung kuning; arah melintasnya ikut dicatat.")
+    st.subheader("Kendaraan tidak standar melintasi garis")
+    st.caption("Satu track dihitung sekali saat center bbox melewati garis hitung; arah crossing ikut dicatat.")
     st.dataframe(
         pd.DataFrame({
-            "Kategori": ["Mobil tidak standar", "Motor tidak standar"],
-            "Jumlah (2 Lokasi Uji)": [
-                format_exact_count(counting_totals.get("jumlah_kendaraan_mobil_tidak_standar_melintasi_garis", 0)),
-                format_exact_count(counting_totals.get("jumlah_kendaraan_motor_tidak_standar_melintasi_garis", 0)),
+            "Keluaran": ["Mobil tidak standar", "Motor tidak standar"],
+            "Jumlah": [
+                format_count(counting_totals.get("jumlah_kendaraan_mobil_tidak_standar_melintasi_garis", 0)),
+                format_count(counting_totals.get("jumlah_kendaraan_motor_tidak_standar_melintasi_garis", 0)),
             ],
         }),
         hide_index=True,
         width="stretch",
     )
-    if camera_table is not None and not camera_table.empty:
-        with st.expander("Rincian deteksi per kategori di 2 lokasi uji"):
-            st.dataframe(class_display_frame(camera_table), hide_index=True, width="stretch")
-            st.caption("Angka di tabel ini adalah total kemunculan per frame video sebagai bahan cek ulang.")
 
 
 def render_quality_section(summary: dict) -> None:
-    with st.expander("Rincian teknis proses penyaringan & penghitungan"):
+    with st.expander("Cara angka ini dihasilkan"):
         quality_rows = [
             ("Frame diproses", format_count(summary.get("frames_processed"))),
             ("Deteksi mentah", format_count(summary.get("raw_detections"))),
-            ("Deteksi tanpa jejak", format_count(summary.get("untracked_detections"))),
+            ("Deteksi tanpa track", format_count(summary.get("untracked_detections"))),
             ("Deteksi lolos ambang", format_count(summary.get("thresholded_detections"))),
-            ("Jejak awal pelacakan", format_count(summary.get("tracks_total"))),
+            ("Track mentah ByteTrack", format_count(summary.get("tracks_total"))),
             ("Fragmen disambung", format_count(summary.get("fragments_stitched"))),
             ("Kendaraan setelah penyambungan", format_count(summary.get("vehicles_total"))),
-            ("Kendaraan melintasi garis (2 lokasi uji)", format_exact_count(summary.get("line_crossings_counted"))),
-            ("Video lokasi uji", format_exact_count(summary.get("videos_counted"))),
+            ("Crossing line utama", format_count(summary.get("line_crossings_counted"))),
+            ("BBox event per frame (audit)", format_count(summary.get("bbox_per_frame_nonstandard_detections"))),
+            ("Video ditemukan", format_count(summary.get("videos_found"))),
         ]
         st.dataframe(
             pd.DataFrame(quality_rows, columns=["Tahap", "Nilai"]),
@@ -1856,7 +1654,7 @@ def render_threshold_table(selected_thresholds: dict) -> None:
     st.dataframe(
         pd.DataFrame(
             [
-                {"Kategori": CLASS_LABELS.get(class_name, class_name), "Ambang": threshold}
+                {"Kelas": CLASS_LABELS.get(class_name, class_name), "Ambang": threshold}
                 for class_name, threshold in selected_thresholds.items()
             ]
         ),
@@ -1867,7 +1665,8 @@ def render_threshold_table(selected_thresholds: dict) -> None:
 
 def render_footer() -> None:
     st.caption(
-        "Dashboard Pemantauan Lampu Kendaraan Tidak Standar — Dinas Komunikasi dan Informatika Kabupaten Bogor."
+        "Sumber: `output/nb06/counting_summary.json` dan `output/nb06/counting_by_video.csv`. "
+        "Angka resmi hanya berasal dari tahap tracking dan counting video kontinu."
     )
 
 

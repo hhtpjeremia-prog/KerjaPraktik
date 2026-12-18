@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sys
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,13 +14,21 @@ CHUNK_SIZE = 256 * 1024
 RANGE_PATTERN = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
+class _QuietThreadingHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 class LocalVideoServer:
     """Sajikan file MP4 lokal dengan dukungan HTTP 206 Partial Content untuk seeking mulus."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._paths_by_token: dict[str, Path] = {}
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._build_handler())
+        self._server = _QuietThreadingHTTPServer(("127.0.0.1", 0), self._build_handler())
         self._server.daemon_threads = True
         self.port = int(self._server.server_address[1])
         self._thread = threading.Thread(

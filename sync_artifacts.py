@@ -3,6 +3,7 @@ dan ubah semua path absolut Windows menjadi path relatif POSIX untuk Linux Strea
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 from pathlib import Path
@@ -11,6 +12,17 @@ DEPLOY_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = DEPLOY_ROOT.parent
 SRC_OUTPUT = PROJECT_ROOT / "output"
 DST_ARTIFACTS = DEPLOY_ROOT / "artifacts"
+DEFAULT_REVISI_KP_ROOT = Path(r"C:\Users\Public\LocalProjects\Revisi-KP")
+REVISI_KP_MODELS = ("teacher_v3", "student_baseline", "student_distilled")
+REVISI_KP_CURVE_SUBPATHS = (
+    Path("student_baseline_shared_hitl_v2_yolo11n_cosine_full60_v1")
+    / "shared_hitl_v2_supervised_cosine_full60"
+    / "results.csv",
+    Path("student_distilled_shared_hitl_v2_yolo11n_fullkd_cosine_full60_v1")
+    / "shared_hitl_v2_offline_dino_kd_full1191_cosine_full60"
+    / "results.csv",
+    Path("teacher_dino_v3") / "train_progress.jsonl",
+)
 
 
 def _copy_file(src: Path, dst: Path) -> None:
@@ -53,7 +65,112 @@ def _extract_crop_relpath(raw: str | None) -> str | None:
     return None
 
 
-def main() -> None:
+def _extract_revisi_kp_crop_relpath(raw: str | None, model_key: str) -> str | None:
+    if not raw:
+        return None
+    norm = str(raw).replace("\\", "/")
+    marker = "event_crops/"
+    idx = norm.lower().find(marker)
+    filename = norm[idx + len(marker) :] if idx != -1 else Path(norm).name
+    if not filename:
+        return None
+    return f"artifacts/revisi_kp/nb09_bytetrack/{model_key}/event_crops/{filename}"
+
+
+def sync_revisi_kp_artifacts(revisi_kp_root: Path = DEFAULT_REVISI_KP_ROOT) -> None:
+    """Salin artefak ringan Revisi-KP (~1 MB) ke deploy_streamlit/artifacts/revisi_kp/ tanpa MP4."""
+    src_outputs = revisi_kp_root / "outputs"
+    if not src_outputs.is_dir():
+        print(f"[SKIP] folder Revisi-KP outputs tidak ditemukan: {src_outputs}")
+        return
+
+    rk_dst = DST_ARTIFACTS / "revisi_kp"
+    bt_src = src_outputs / "nb09_bytetrack"
+    bt_dst = rk_dst / "nb09_bytetrack"
+    bt_dst.mkdir(parents=True, exist_ok=True)
+
+    _copy_file(bt_src / "comparison_summary.json", bt_dst / "comparison_summary.json")
+
+    total_rk_crops = 0
+    for model_key in REVISI_KP_MODELS:
+        model_src = bt_src / model_key
+        model_dst = bt_dst / model_key
+        model_dst.mkdir(parents=True, exist_ok=True)
+
+        for fname in (
+            "counting_summary.json",
+            "counting_by_video.csv",
+            "counting_timeline.csv",
+        ):
+            _copy_file(model_src / fname, model_dst / fname)
+
+        overlay_src = model_src / "overlay_manifest.json"
+        if overlay_src.is_file():
+            items = json.loads(overlay_src.read_text(encoding="utf-8"))
+            cleaned_overlays = []
+            for item in items:
+                camera_id = str(item["camera_id"])
+                video_relpath = f"revisi_kp/{model_key}/{camera_id}_overlay.mp4"
+                standar_disk_path = (
+                    model_src / "overlays" / f"{camera_id}_overlay_with_standar.mp4"
+                )
+                has_standar = (
+                    bool(str(item.get("overlay_path_with_standar") or "").strip())
+                    or standar_disk_path.is_file()
+                )
+                entry = {
+                    **item,
+                    "video_relpath": video_relpath,
+                    "overlay_path": f"outputs/nb09_bytetrack/{model_key}/overlays/{camera_id}_overlay.mp4",
+                }
+                if has_standar:
+                    entry["video_relpath_with_standar"] = (
+                        f"revisi_kp/{model_key}/{camera_id}_overlay_with_standar.mp4"
+                    )
+                    entry["overlay_path_with_standar"] = (
+                        f"outputs/nb09_bytetrack/{model_key}/overlays/{camera_id}_overlay_with_standar.mp4"
+                    )
+                else:
+                    entry.pop("video_relpath_with_standar", None)
+                    entry.pop("overlay_path_with_standar", None)
+                cleaned_overlays.append(entry)
+            (model_dst / "overlay_manifest.json").write_text(
+                json.dumps(cleaned_overlays, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+
+        event_src = model_src / "event_clip_manifest.json"
+        if event_src.is_file():
+            events = json.loads(event_src.read_text(encoding="utf-8"))
+            cleaned_events = []
+            for ev in events:
+                cleaned_events.append(
+                    {
+                        **ev,
+                        "crop_path": _extract_revisi_kp_crop_relpath(ev.get("crop_path"), model_key),
+                    }
+                )
+            (model_dst / "event_clip_manifest.json").write_text(
+                json.dumps(cleaned_events, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+
+        total_rk_crops += _copy_tree(model_src / "event_crops", model_dst / "event_crops")
+
+    ablation_src = src_outputs / "ablation"
+    ablation_dst = rk_dst / "ablation"
+    if ablation_src.is_dir():
+        for csv_path in sorted(ablation_src.rglob("*.csv")):
+            rel_csv = csv_path.relative_to(ablation_src)
+            _copy_file(csv_path, ablation_dst / rel_csv)
+
+    for rel_curve in REVISI_KP_CURVE_SUBPATHS:
+        _copy_file(src_outputs / rel_curve, rk_dst / rel_curve)
+
+    rk_bytes = sum(p.stat().st_size for p in rk_dst.rglob("*") if p.is_file())
+    print(f"Copied Revisi-KP crops: {total_rk_crops}")
+    print(f"Total deploy_streamlit/artifacts/revisi_kp size: {rk_bytes / (1024 * 1024):.2f} MB")
+
+
+def sync_newstyle_artifacts() -> None:
     nb06_src = SRC_OUTPUT / "nb06"
     nb06_dst = DST_ARTIFACTS / "nb06"
     nb06_dst.mkdir(parents=True, exist_ok=True)
@@ -157,6 +274,19 @@ def main() -> None:
     total_bytes = sum(p.stat().st_size for p in DST_ARTIFACTS.rglob("*") if p.is_file())
     print(f"Copied crops: {n1} + {n2}")
     print(f"Total deploy_streamlit/artifacts size: {total_bytes / (1024 * 1024):.2f} MB")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Sinkronkan artefak ringan NewStyle & Revisi-KP.")
+    parser.add_argument(
+        "--revisi-kp-root",
+        type=Path,
+        default=DEFAULT_REVISI_KP_ROOT,
+        help="Path root proyek Revisi-KP lokal.",
+    )
+    args = parser.parse_args()
+    sync_newstyle_artifacts()
+    sync_revisi_kp_artifacts(args.revisi_kp_root)
 
 
 if __name__ == "__main__":

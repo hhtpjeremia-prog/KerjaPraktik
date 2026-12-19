@@ -2,6 +2,7 @@
 
 import base64
 import html
+import importlib
 import json
 import os
 import sys
@@ -16,6 +17,31 @@ APP_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = APP_ROOT
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
+
+
+def _reload_stale_local_modules() -> None:
+    """Reload local modules on Streamlit hot-reload when their .py files changed on disk."""
+    mtimes: dict[str, float] = sys.__dict__.setdefault("_kp_local_module_mtimes", {})
+    reloaded_deps = False
+    for mod_name in ("data", "media_server", "revisi_kp_data", "revisi_kp_view"):
+        mod_path = APP_ROOT / f"{mod_name}.py"
+        try:
+            current_mtime = mod_path.stat().st_mtime
+        except OSError:
+            continue
+        existing = sys.modules.get(mod_name)
+        must_reload = existing is not None and (
+            mtimes.get(mod_name) != current_mtime
+            or (mod_name == "revisi_kp_view" and reloaded_deps)
+        )
+        if must_reload:
+            importlib.reload(existing)
+            if mod_name in ("media_server", "revisi_kp_data"):
+                reloaded_deps = True
+        mtimes[mod_name] = current_mtime
+
+
+_reload_stale_local_modules()
 
 from data import (
     CLASS_NAMES,
@@ -881,6 +907,42 @@ def build_realtime_playback_html(
   .modal-btn:hover {{
     filter: brightness(0.96);
   }}
+  .video-fallback {{
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid #F5C2C7;
+    background: #FFF5F5;
+    color: #842029;
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }}
+  .video-fallback.stalled {{
+    border-color: #FDE68A;
+    background: #FFFBEB;
+    color: #92400E;
+  }}
+  .video-fallback-actions {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }}
+  .video-fallback-btn {{
+    display: inline-block;
+    border: 1px solid currentColor;
+    background: #FFFFFF;
+    color: inherit;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }}
 </style>
 </head>
 <body>
@@ -902,6 +964,13 @@ def build_realtime_playback_html(
       </div>
     </div>
     <video id="overlayVideo" controls playsinline preload="metadata" crossorigin="anonymous"></video>
+    <div id="videoFallback" class="video-fallback" style="display:none;" role="status">
+      <span id="videoFallbackMsg"></span>
+      <div class="video-fallback-actions">
+        <button type="button" id="videoRetryBtn" class="video-fallback-btn">Muat ulang</button>
+        <a id="videoFallbackLink" class="video-fallback-btn" target="_blank" rel="noopener noreferrer" style="display:none;">Buka / Unduh Video Langsung</a>
+      </div>
+    </div>
     <div class="progress-wrap">
       <span id="statusText">Siap diputar — angka counting akan bertambah otomatis saat kendaraan melewati garis kuning.</span>
       <span id="eventTotalLabel">Total video: {len(events)} crossing</span>
@@ -1019,6 +1088,10 @@ const btnMaskOn = document.getElementById("btnMaskOn");
 const btnMaskOff = document.getElementById("btnMaskOff");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
+const videoFallback = document.getElementById("videoFallback");
+const videoFallbackMsg = document.getElementById("videoFallbackMsg");
+const videoRetryBtn = document.getElementById("videoRetryBtn");
+const videoFallbackLink = document.getElementById("videoFallbackLink");
 
 const cropModalBackdrop = document.getElementById("cropModalBackdrop");
 const cropModalTitle = document.getElementById("cropModalTitle");
@@ -1046,6 +1119,49 @@ let selectedEvent = null;
 let initialSeekApplied = false;
 let activeModalEvent = null;
 let modalShowMask = true;
+let currentVideoUrl = "";
+let stallTimer = null;
+
+function clearStallTimer() {{
+  if (stallTimer !== null) {{
+    clearTimeout(stallTimer);
+    stallTimer = null;
+  }}
+}}
+
+function showVideoFallback(message, isError) {{
+  if (!videoFallback || !videoFallbackMsg) return;
+  videoFallbackMsg.textContent = message;
+  videoFallback.classList.toggle("stalled", !isError);
+  videoFallback.style.display = "flex";
+  if (videoFallbackLink) {{
+    const lowerUrl = String(currentVideoUrl || "").toLowerCase();
+    const isRemote = lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://");
+    if (isRemote) {{
+      videoFallbackLink.href = currentVideoUrl;
+      videoFallbackLink.style.display = "inline-block";
+    }} else {{
+      videoFallbackLink.removeAttribute("href");
+      videoFallbackLink.style.display = "none";
+    }}
+  }}
+}}
+
+function hideVideoFallback() {{
+  clearStallTimer();
+  if (videoFallback) {{
+    videoFallback.style.display = "none";
+  }}
+}}
+
+function armStallTimer() {{
+  clearStallTimer();
+  stallTimer = setTimeout(() => {{
+    if (video.readyState < 2 && !video.error) {{
+      showVideoFallback("Koneksi ke server video lambat/tersendat. Menunggu buffer atau buka video langsung.", false);
+    }}
+  }}, 12000);
+}}
 
 function formatClock(sec) {{
   const total = Math.max(0, Math.floor(sec));
@@ -1124,6 +1240,9 @@ modalJumpPlay.addEventListener("click", () => {{
 
 function setVideoSource(url, preserveTime) {{
   if (!url) return;
+  currentVideoUrl = url;
+  hideVideoFallback();
+  armStallTimer();
   const savedTime = preserveTime ? video.currentTime : 0;
   const wasPlaying = preserveTime && !video.paused && !video.ended;
   const savedRate = parseFloat(speedSelect.value || "1");
@@ -1373,6 +1492,26 @@ video.addEventListener("ended", () => {{
 }});
 video.addEventListener("timeupdate", () => updateDisplay(false));
 video.addEventListener("seeked", () => updateDisplay(true));
+video.addEventListener("loadeddata", hideVideoFallback);
+video.addEventListener("canplay", hideVideoFallback);
+video.addEventListener("playing", hideVideoFallback);
+video.addEventListener("waiting", armStallTimer);
+video.addEventListener("stalled", () => {{
+  if (video.readyState < 3) {{
+    showVideoFallback("Jaringan ke server video tersendat. Anda dapat menunggu atau membuka video langsung.", false);
+  }}
+}});
+video.addEventListener("error", () => {{
+  clearStallTimer();
+  showVideoFallback("Video gagal dimuat (jaringan terputus/CORS atau format tidak didukung).", true);
+}});
+if (videoRetryBtn) {{
+  videoRetryBtn.addEventListener("click", () => {{
+    if (currentVideoUrl) {{
+      setVideoSource(currentVideoUrl, true);
+    }}
+  }});
+}}
 
 setVideoSource(DATA.urlWithMask || DATA.urlWithoutMask, false);
 updateDisplay(true);
@@ -1492,6 +1631,13 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         st.iframe(player_html, height=710)
     else:
         components.html(player_html, height=710, scrolling=False)
+    fallback_remote_url = url_with_mask or url_without_mask
+    if (
+        video_base_url
+        and isinstance(fallback_remote_url, str)
+        and fallback_remote_url.startswith(("http://", "https://"))
+    ):
+        st.link_button("Buka / Unduh Video Langsung", fallback_remote_url)
     st.caption(
         "Pemutar ini menyinkronkan posisi detik video secara real-time dengan artefak pelintasan garis "
         "(`counting_timeline.csv`). Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "

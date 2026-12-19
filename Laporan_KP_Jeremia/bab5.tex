@@ -1,0 +1,26 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab V  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PENUTUP}
+
+\section{Kesimpulan}
+Berdasarkan pelaksanaan Kerja Praktek pada Bidang Persandian dan Statistik Dinas Komunikasi dan Informatika Kabupaten Bogor serta pengembangan tugas khusus sistem \textit{Computer Vision}, dapat ditarik beberapa kesimpulan sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Pelaksanaan Kerja Praktek memberikan pengalaman langsung dalam menerapkan konsep \textit{storytelling about data} pada lingkungan pemerintahan daerah. Pengujian hipotesis statistika pada data survei area publik yang dikemas ke dalam pengindeksan ala KPI dan divisualisasikan sebagai \textit{heatmap} berhasil menyederhanakan penyampaian temuan signifikan bagi rekan kerja saat pemaparan.
+    \item Pipeline delapan tahap---meliputi akuisisi, \textit{cleaning} (ROI, penyetaraan piksel $640 \times 640$, sampling, dan deduplikasi), anotasi (\textit{Foundation Model} Grounding DINO dan SAM 2 bersama gerbang \textit{Human-in-the-Loop}), EDA fotometri HSV, \textit{modelling Student}, evaluasi, pelacakan ByteTrack, serta dasbor---berhasil diimplementasikan secara terstruktur. Distilasi \textit{Teacher} memperluas data latih lebih dari $6\times$ menjadi 12.795 objek tanpa mencemari split validasi maupun uji tahanan lintas kamera.
+    \item Analisis EDA membuktikan bahwa meskipun median \textit{bright ratio} ($V \ge 240$) dan saturasi lampu tidak standar lebih tinggi dibanding lampu standar, tumpang-tindih sebaran antar-kelas menuntut fusi fitur yang lebih kaya. Kombinasi detektor \textit{Student} YOLO11n (input penuh $640\times 640$, konvolusi 2D dan aktivasi SiLU; $\mathrm{mAP@50}=0{,}3878$ pada validasi), klasterisasi \textit{e-means} ($k^*=4$, $\Delta\mathrm{BIC}=-21{,}75$), dan klasifier ResNet-18 Multi-Modal Fusion (77 fitur \textit{mask-aware} SAM 2) mencapai akurasi 67,27\%, Macro-$F_1$ 60,38\%, Brier RMSE 0,2992, dan \textit{recall} \texttt{PantulanCahaya} 93,12\% pada 2.982 objek \textit{holdout test}.
+    \item Integrasi ByteTrack, penyambungan fragmen, dan deteksi pelintasan garis virtual berpita histeresis mencatat 753 pelintasan kendaraan berlampu tidak standar (244 mobil dan 509 motor) pada dua titik uji resmi dalam 10 menit rekaman malam, yang seluruhnya tersaji secara interaktif pada dasbor \textit{real-time playback} tersinkronisasi detik demi detik.
+\end{enumerate}
+
+\section{Saran}
+Berdasarkan temuan empiris, pengamatan infrastruktur lapangan, dan evaluasi keterbatasan pengawasan kualitas data, penulis menyampaikan beberapa saran berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Pelaksanaan survei lapangan untuk validasi fenomena lampu tidak standar. Instansi terkait (Diskominfo bersama Dinas Perhubungan dan kepolisian setempat) disarankan mengadakan survei publik secara sistematis untuk memvalidasi apakah tingginya frekuensi kendaraan berlampu tidak standar yang teramati pada CCTV memang telah meluas dan dirasakan mengganggu keselamatan pengendara di Kabupaten Bogor.
+    \item Pemeliharaan infrastruktur CCTV dan penataan vegetasi. Pengurusan fisik titik kamera CCTV ATCS perlu lebih diperhatikan melalui jadwal perawatan berkala, khususnya pemangkasan tajuk pohon yang saat ini menghalangi sebagian ruas jalan pada kamera Simpang Bappenda 3, agar bidang pandang kamera optimal bagi operator maupun sistem analitika.
+    \item Survei dan audit kondisi lampu penerangan jalan umum (PJU). Perlu dilakukan survei kecukupan dan kualitas lampu penerangan jalan umum di ruas jalan utama. Ketika kendaraan menggunakan lampu silau di lingkungan jalan dengan PJU redup atau padam, kontras pencahayaan meningkat drastis sehingga pengendara dari arah berlawanan sangat dirugikan dan berisiko mengalami kehilangan jarak pandang sesaat.
+    \item Penguatan tata kelola dan pengawasan kualitas data pada penelitian lanjutan. Pengembangan sistem berikutnya disarankan mencakup empat perbaikan berikut:
+    \begin{enumerate}[label=\alph*., leftmargin=0.7cm, noitemsep]
+        \item melengkapi deduplikasi \textit{dHash} dengan verifikasi kemiripan struktural berbasis SSIM (\ref{eq:ssim});
+        \item menerapkan audit \textit{Human-in-the-Loop} bertarget dan penyeimbangan kelas \texttt{Standar} pada \textit{pseudo-label} hasil distilasi \textit{Teacher};
+        \item melibatkan minimal dua anotator disertai pengujian reliabilitas antar-penilai menggunakan koefisien \textit{Cohen's Kappa} ($\kappa$);
+        \item mengeksplorasi akselerasi inferensi (TensorRT/GPU) serta klasifikasi multi-\textit{frame} apabila sistem hendak ditingkatkan menuju pemantauan daring \textit{live streaming} RTSP.
+    \end{enumerate}
+\end{enumerate}

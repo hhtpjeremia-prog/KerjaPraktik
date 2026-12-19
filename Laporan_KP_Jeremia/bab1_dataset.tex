@@ -1,0 +1,37 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab I  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PENDAHULUAN}
+
+\section{Latar Belakang}
+Kamera pengawas lalu lintas menyediakan rekaman visual yang dapat digunakan untuk menyusun data pengamatan kendaraan secara lebih terstruktur. Pada kondisi malam hari, lampu kendaraan tampak sebagai objek kecil dengan kontras tinggi terhadap jalan dan lingkungan sekitarnya. Pendaran, pantulan pada permukaan jalan, oklusi, perbedaan sudut pandang kamera, serta perubahan intensitas cahaya menyulitkan identifikasi hanya dengan melihat citra secara sekilas. Karena itu, pengembangan sistem deteksi yang baik memerlukan dataset beranotasi yang menggambarkan variasi kondisi nyata di lapangan.
+
+Dataset untuk deteksi objek memuat citra dan lokasi objek dalam bentuk \textit{bounding box}, sebagaimana konvensi penyusunan dataset deteksi objek modern \cite{lin2014coco}. Untuk kebutuhan penelitian ini, objek yang ditandai adalah lampu depan kendaraan yang secara umum memiliki ketentuan teknis pencahayaan pada jalan raya \cite{pp2012kendaraan}. Anotasi dikelompokkan menjadi dua kelas operasional, yaitu \texttt{Standar} dan \texttt{TidakStandar}. Kelas tersebut menyatukan anotasi awal kendaraan bermotor berdasarkan kondisi visual lampunya; laporan ini tidak mengembangkan model deteksi atau menyimpulkan kepatuhan hukum kendaraan terhadap regulasi.
+
+Penyusunan dataset menghadapi dua kendala utama. Pertama, rekaman CCTV berisi banyak \textit{frame} berulang karena posisi kamera tetap, sedangkan kejadian lalu lintas yang penting dapat muncul hanya sesaat. Kedua, anotasi setiap kotak secara manual membutuhkan waktu. Pipeline ini mengatasi keduanya melalui kombinasi sampling temporal yang dapat direproduksi, penyaringan kemiripan citra, kurasi manual untuk mempertahankan kejadian terpilih, dan proposal anotasi dari \textit{foundation model} yang kemudian ditinjau manusia. Kemiripan struktural citra sebagai salah satu dasar pembandingan dirumuskan melalui SSIM \cite{wang2004ssim}, sedangkan proposal objek awal menggunakan Grounding DINO \cite{liu2024grounding}.
+
+Tujuan laporan ini dibatasi pada proses hingga terbentuk dataset citra beranotasi. Pembahasan mencakup akuisisi rekaman, penetapan \textit{Region of Interest} (ROI), sampling dan deduplikasi \textit{frame}, anotasi bertahap dengan bantuan model dan koreksi manusia, pembagian data berbasis kamera, serta ekspor format \textit{bounding box} yang kompatibel dengan YOLO \cite{jocher2024yolo11}.
+
+\section{Tujuan Kerja Praktek}
+\subsection{Tujuan Umum}
+Tujuan umum Kerja Praktek ini adalah menerapkan metode pengolahan citra dan pengelolaan data pada permasalahan pemantauan lalu lintas malam hari di Dinas Komunikasi dan Informatika Kabupaten Bogor.
+
+\subsection{Tujuan Khusus}
+Tujuan khusus pekerjaan yang dibahas dalam laporan ini adalah:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item menyusun alur akuisisi dan pembersihan citra CCTV yang dapat ditelusuri;
+    \item menyusun anotasi \textit{bounding box} awal lampu kendaraan secara manual;
+    \item memanfaatkan model \textit{Grounding DINO} untuk memperbanyak \textit{frame} teranotasi dari \textit{frame} yang belum teranotasi;
+    \item melakukan koreksi manual terhadap hasil anotasi model \textit{Grounding DINO};
+    \item menetapkan pemisahan data \textit{train}, validasi, dan \textit{test} berdasarkan identitas kamera; dan
+    \item menghasilkan dataset dua kelas dalam format yang didukung model YOLO (citra \textit{frame} dan koordinat label \texttt{.txt}) beserta dokumentasi visual setiap tahap anotasi.
+\end{enumerate}
+
+\section{Manfaat}
+Manfaat pekerjaan ini adalah sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Bagi instansi}, menyediakan contoh pemanfaatan rekaman CCTV sebagai data visual terstruktur untuk analisis lanjutan.
+    \item \textbf{Bagi Departemen Matematika}, mendokumentasikan penerapan geometri citra, metrik kemiripan, sampling, dan tata kelola data pada kasus nyata.
+    \item \textbf{Bagi mahasiswa}, melatih penyusunan dataset yang dapat diperiksa kembali, termasuk pencatatan sumber anotasi, pembagian data, dan keterbatasan proses.
+\end{enumerate}
+
+\section{Ruang Lingkup}
+Ruang lingkup laporan berhenti pada dataset final sebanyak 1.790 \textit{frame} dengan anotasi dua kelas. Pelatihan dan evaluasi model, distilasi, pelacakan kendaraan, penghitungan, dan pengembangan dasbor tidak dibahas sebagai hasil pekerjaan dalam laporan ini. Pembagian \textit{test} dijaga sebagai data \textit{Ground Truth} manual yang tidak dicampur dengan data hasil koreksi \textit{Human-in-the-Loop} (HITL).

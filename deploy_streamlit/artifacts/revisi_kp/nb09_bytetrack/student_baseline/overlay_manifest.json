@@ -1,0 +1,97 @@
+[
+  {
+    "camera_id": "bogor-kab-bappenda1",
+    "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+    "split": "train",
+    "overlay_path": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda1_overlay.mp4",
+    "overlay_path_with_standar": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda1_overlay_with_standar.mp4",
+    "overlay_h264": true,
+    "fps": 12.5,
+    "duration_seconds": 600.018,
+    "counting_line": {
+      "y": 414.72,
+      "x1": 131.42,
+      "x2": 518.14,
+      "y_ratio": 0.72,
+      "hysteresis": 8.64
+    },
+    "video_relpath": "revisi_kp/student_baseline/bogor-kab-bappenda1_overlay.mp4",
+    "video_relpath_with_standar": "revisi_kp/student_baseline/bogor-kab-bappenda1_overlay_with_standar.mp4"
+  },
+  {
+    "camera_id": "bogor-kab-bappenda2",
+    "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+    "split": "test",
+    "overlay_path": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda2_overlay.mp4",
+    "overlay_path_with_standar": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda2_overlay_with_standar.mp4",
+    "overlay_h264": true,
+    "fps": 12.5,
+    "duration_seconds": 600.016,
+    "counting_line": {
+      "y": 345.6,
+      "x1": 137.47,
+      "x2": 534.01,
+      "y_ratio": 0.72,
+      "hysteresis": 7.2
+    },
+    "video_relpath": "revisi_kp/student_baseline/bogor-kab-bappenda2_overlay.mp4",
+    "video_relpath_with_standar": "revisi_kp/student_baseline/bogor-kab-bappenda2_overlay_with_standar.mp4"
+  },
+  {
+    "camera_id": "bogor-kab-bappenda3",
+    "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+    "split": "train",
+    "overlay_path": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda3_overlay.mp4",
+    "overlay_path_with_standar": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-bappenda3_overlay_with_standar.mp4",
+    "overlay_h264": true,
+    "fps": 12.5,
+    "duration_seconds": 600.015,
+    "counting_line": {
+      "y": 345.6,
+      "x1": 113.65,
+      "x2": 386.37,
+      "y_ratio": 0.72,
+      "hysteresis": 7.2
+    },
+    "video_relpath": "revisi_kp/student_baseline/bogor-kab-bappenda3_overlay.mp4",
+    "video_relpath_with_standar": "revisi_kp/student_baseline/bogor-kab-bappenda3_overlay_with_standar.mp4"
+  },
+  {
+    "camera_id": "bogor-kab-pdam2",
+    "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+    "split": "test",
+    "overlay_path": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-pdam2_overlay.mp4",
+    "overlay_path_with_standar": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-pdam2_overlay_with_standar.mp4",
+    "overlay_h264": true,
+    "fps": 12.458,
+    "duration_seconds": 600.0,
+    "counting_line": {
+      "y": 259.2,
+      "x1": 73.3,
+      "x2": 615.91,
+      "y_ratio": 0.72,
+      "hysteresis": 5.4
+    },
+    "video_relpath": "revisi_kp/student_baseline/bogor-kab-pdam2_overlay.mp4",
+    "video_relpath_with_standar": "revisi_kp/student_baseline/bogor-kab-pdam2_overlay_with_standar.mp4"
+  },
+  {
+    "camera_id": "bogor-kab-pemda2",
+    "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+    "split": "val",
+    "overlay_path": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-pemda2_overlay.mp4",
+    "overlay_path_with_standar": "outputs/nb09_bytetrack/student_baseline/overlays/bogor-kab-pemda2_overlay_with_standar.mp4",
+    "overlay_h264": true,
+    "fps": 12.5,
+    "duration_seconds": 313.602,
+    "counting_line": {
+      "y": 345.6,
+      "x1": 16.46,
+      "x2": 483.17,
+      "y_ratio": 0.72,
+      "hysteresis": 7.2
+    },
+    "video_relpath": "revisi_kp/student_baseline/bogor-kab-pemda2_overlay.mp4",
+    "video_relpath_with_standar": "revisi_kp/student_baseline/bogor-kab-pemda2_overlay_with_standar.mp4"
+  }
+]

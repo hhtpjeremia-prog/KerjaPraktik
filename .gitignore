@@ -1,0 +1,79 @@
+# === Python & Virtual Environments ===
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# === IDE & OS ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# === Secrets ===
+.env
+.env.*
+*.key
+*.pem
+.streamlit/secrets.toml
+deploy_streamlit/.streamlit/secrets.toml
+
+# === Scratch & Archive ===
+archive/
+tmp/
+_tmp_*/
+*.log
+Laporan_KP_Jeremia/tmp_check_logbook*.py
+
+# === LaTeX Build Intermediates ===
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.toc
+*.synctex.gz
+
+# === Model Weights & Heavy Artifacts ===
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.bin
+*.mp4
+*.avi
+*.mkv
+
+# === Datasets & Pipeline Outputs (Generated / Stored Locally; junctions & heavy outputs) ===
+/data/
+/data/raw/
+/data/gold/
+/output/
+/outputs/
+pseudo-labelingMethods/output/
+pseudo-labelingMethods/data
+Knowledge-DistillationMethods/outputs/
+Knowledge-DistillationMethods/data
+/runs/
+notebooks/runs/
+
+# === Heavy Report Binary Caches & Old Slide Versions (kept locally, excluded from GitHub) ===
+Laporan_KP_Jeremia/datasets/
+Laporan_KP_Jeremia/Dokumentasi/
+Laporan_KP_Jeremia/review_annotasi_02/
+Laporan_KP_Jeremia/presentasi/Slide-Deck*.pptx
+Laporan_KP_Jeremia/presentasi/Slide-Deck-v[0-9].pdf
+Laporan_KP_Jeremia/presentasi/Slide-Deck-v1[0-9].pdf
+Laporan_KP_Jeremia/presentasi/Slide-Deck-v2[0-1].pdf
+Laporan_KP_Jeremia/presentasi/_tmp_*/

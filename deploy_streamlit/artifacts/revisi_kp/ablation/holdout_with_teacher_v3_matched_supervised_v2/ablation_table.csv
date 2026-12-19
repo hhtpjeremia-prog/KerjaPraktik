@@ -1,0 +1,7 @@
+model_name,train_data,test_mAP50,test_precision_macro,test_recall_macro,test_f1_macro,ap50_Standar,ap50_TidakStandar,fp_on_reflection,reflection_trigger_rate,model_size_mb,fps,ms_per_frame
+Teacher v1 (Grounding DINO-tiny),Gold 195f,0.3,0.4425,0.4194,0.421,0.0925,0.5075,35,0.0422,657.89,3.86,258.8
+Teacher v2 (Grounding DINO-tiny),Gold + HITL,0.4341,0.5792,0.5923,0.5657,0.4021,0.466,44,0.0531,657.89,3.91,255.63
+Teacher v3 (Grounding DINO-tiny),Gold + HITL v1/v2,0.4518,0.6371,0.562,0.5532,0.5156,0.388,27,0.0326,657.89,3.9,256.65
+Student Kontrol (YOLO11n),Gold + HITL,0.3992,0.5567,0.4956,0.4958,0.4163,0.3822,98,0.1182,5.24,80.65,12.4
+"Student Baseline Matched (Gold+HITL+D_U2, supervised)",Gold + HITL v1/v2 + Auto-Pseudo D_U2,0.3961,0.5245,0.5296,0.4799,0.4664,0.3257,59,0.0712,5.24,85.92,11.64
+Distilled Student Final (YOLO11n),Gold + HITL + Auto-Pseudo D_U2 + DINO KD,0.4167,0.5747,0.5439,0.5325,0.4073,0.4261,41,0.0495,5.24,83.1,12.03

@@ -1,0 +1,237 @@
+\documentclass{files/KP-ITS}
+\makeatletter
+\def\cleardoublepage{\clearpage%
+	\if@twoside
+	\ifodd\c@page\else
+	\vspace*{\fill}
+	\hfill
+	\begin{center}
+		\emph{ }
+	\end{center}
+	\vspace{\fill}
+	\thispagestyle{empty}
+	\newpage
+	\if@twocolumn\hbox{}\newpage\fi
+	\fi
+	\fi
+}
+\makeatother
+
+\newtheorem{defn}{Definisi}[section]
+\newtheorem{teo}[defn]{Teorema}
+\newtheorem{thm}{Teorema}[section]
+\newtheorem{lemma}[defn]{Lemma}
+\newtheorem{lemmas}[thm]{Lemma}
+\newtheorem{cor}[defn]{Akibat}
+\theoremstyle{definition}
+\newtheorem{con}[defn]{Contoh}
+\theoremstyle{plain}
+\newtheorem{prop}[defn]{Proposisi}
+\renewcommand{\proofname}{Bukti}
+\renewcommand{\thethm}{\arabic{chapter}.\arabic{thm}}
+\renewcommand{\thedefn}{\arabic{chapter}.\arabic{defn}}
+
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\setlength{\parindent}{1cm}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhf{}
+\cfoot{\thepage}
+
+\usepackage[labelsep=quad]{caption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
+
+\definecolor{itsblue}{RGB}{0,103,172}
+\definecolor{emeraldaccent}{RGB}{31,122,77}
+\definecolor{softgrey}{RGB}{244,246,245}
+\definecolor{slateborder}{RGB}{90,99,94}
+\definecolor{amberbox}{RGB}{217,119,6}
+
+\hypersetup{
+    colorlinks,
+    linkcolor={black},
+    citecolor={black},
+    urlcolor={blue}
+}
+
+% Halaman pembatas resmi ITS (tidak dihitung dalam penomoran halaman; menjaga bab tetap di halaman ganjil)
+\newcommand{\PembatasHalaman}{%
+    \cleardoublepage
+    \thispagestyle{empty}%
+    \AddToShipoutPictureBG*{%
+        \AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/Pembatas TA.jpg}}%
+    }%
+    \null
+    \clearpage
+    \thispagestyle{empty}%
+    \null
+    \clearpage
+    \addtocounter{page}{-2}%
+}
+
+\begin{document}
+
+\input{files/KP-data}
+\BagianAwal
+\Cover
+\LembarJudul
+\TitlePage
+
+\LembarPengesahanI
+\ApprovalSheetI
+\LembarPengesahanII
+\ApprovalSheetII
+
+\LembarOrisinalitas
+\OriginalitySheet
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Kata Pengantar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\KataPengantar
+Puji syukur kehadirat Tuhan Yang Maha Esa atas berkat, rahmat, dan karunia-Nya sehingga penulis dapat menyelesaikan laporan Kerja Praktek dengan judul:
+\begin{center}
+``\MakeUppercase{Pendeteksi Objek Lampu Kendaraan yang Tidak Standard dengan Metode Distilation Pseudo-Labeling}''
+\end{center}
+sebagai salah satu persyaratan akademis dalam menyelesaikan mata kuliah Kerja Praktek pada Program Studi Sarjana Departemen Matematika, Fakultas Sains dan Analitika Data, Institut Teknologi Sepuluh Nopember Surabaya. Kerja Praktek ini dilaksanakan di Dinas Komunikasi dan Informatika Kabupaten Bogor pada Bidang Persandian dan Statistik mulai tanggal 13 Juli sampai dengan 31 Agustus 2026.
+
+Pelaksanaan Kerja Praktek dan penyusunan laporan ini dapat diselesaikan dengan baik berkat bantuan, arahan, dan dukungan dari berbagai pihak. Oleh karena itu, penulis menyampaikan terima kasih kepada:
+\begin{enumerate}[noitemsep]
+    \item Orang tua dan keluarga penulis yang senantiasa memberikan doa, dukungan moral, serta semangat selama masa perkuliahan dan pelaksanaan Kerja Praktek.
+    \item Bapak Dr. Didik Khusnul Arif, S.Si., M.Si. selaku Kepala Departemen Matematika Fakultas Sains dan Analitika Data Institut Teknologi Sepuluh Nopember beserta seluruh jajaran staf dan dosen pengajar yang telah memberikan ilmu dan dukungan administratif.
+    \item Bapak Dr. Budi Setiyono, S.Si., M.T. selaku dosen pembimbing yang telah memberikan arahan, bimbingan metodologis, serta masukan yang konstruktif selama proses penyusunan laporan Kerja Praktek ini.
+    \item Bapak Ananto Prasetyo, S.T., M.I.R. selaku Kepala Bidang Persandian dan Statistik sekaligus pembimbing lapangan di Dinas Komunikasi dan Informatika Kabupaten Bogor yang telah memberikan kesempatan, kepercayaan, serta arahan praktis selama kegiatan Kerja Praktek berlangsung.
+    \item Seluruh jajaran pegawai dan rekan kerja pada Bidang Persandian dan Statistik Dinas Komunikasi dan Informatika Kabupaten Bogor yang telah membantu, berdiskusi, dan mendukung pelaksanaan pekerjaan sehari-hari.
+    \item Rekan-rekan mahasiswa Departemen Matematika Institut Teknologi Sepuluh Nopember dan seluruh pihak yang turut berkontribusi secara langsung maupun tidak langsung.
+\end{enumerate}
+
+Penulis menyadari bahwa laporan Kerja Praktek ini masih memiliki keterbatasan dan ruang untuk penyempurnaan. Oleh karena itu, penulis sangat mengharapkan kritik dan saran yang membangun dari para pembaca. Semoga laporan ini dapat memberikan manfaat bagi instansi, civitas akademika, maupun peneliti selanjutnya.
+
+\begin{flushright}
+\begin{tabular}{r}
+    Surabaya, 25 November 2026\vspace{1cm}\\\\
+    Jeremia Hasiholan Hutapea
+\end{tabular}
+\end{flushright}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\DaftarIsi\raggedbottom
+\DaftarGambar
+\DaftarTabel
+
+\DaftarSimbol
+{
+\begin{flushleft}
+\footnotesize
+\begin{tabular}{@{}L{2.8cm}@{\;\;:\;\;}L{7.1cm}@{}}
+$\mathbf{I} \in \mathbb{R}^{H \times W \times 3}$ & Citra digital RGB dengan tinggi $H$ dan lebar $W$ piksel\\
+$d_{\mathrm{Ham}}(h_1, h_2)$ & Jarak Hamming antara dua \textit{difference hash} $h_1$ dan $h_2$\\
+$\mathrm{SSIM}(X, Y)$ & \textit{Structural Similarity Index Measure} antara dua citra $X$ dan $Y$\\
+$\mathcal{P}_{\mathrm{ROI}}$ & Poligon \textit{Region of Interest} pada bidang citra kamera\\
+$(x_1, y_1, x_2, y_2)$ & Koordinat sudut kiri-atas dan kanan-bawah \textit{bounding box}\\
+$(x_c, y_c, w, h)$ & Titik pusat, lebar, dan tinggi \textit{bounding box}\\
+$\mathrm{IoU}(B_1, B_2)$ & \textit{Intersection over Union} antara dua kotak $B_1$ dan $B_2$\\
+$\mathbf{M} \in \{0,1\}^{H \times W}$ & Masker segmentasi biner hasil model SAM 2\\
+$(H_p, S_p, V_p)$ & Nilai warna \textit{Hue}, \textit{Saturation}, dan \textit{Value} pada piksel $p$\\
+$r_{\mathrm{bright}}, \bar{S}$ & Rasio piksel terang ($V \ge 240$) dan rata-rata saturasi pada kotak\\
+$\mathbf{f}, \tilde{\mathbf{f}} \in \mathbb{R}^{77}$ & Vektor fitur numerik gabungan dan hasil standardisasi $Z$-\textit{score}\\
+$\mathbf{c}_m \in \mathbb{R}^{77}$ & Sentroid klaster ke-$m$ pada algoritma \textit{e-means}\\
+$k, \mathrm{BIC}$ & Jumlah klaster \textit{e-means} dan \textit{Bayesian Information Criterion}\\
+$\mathbf{e}_{\mathrm{cl}} \in \{0,1\}^{k}$ & Vektor pengkodean \textit{one-hot} klaster \textit{e-means}\\
+$\mathrm{SiLU}(z), \mathrm{ReLU}(z), \mathrm{SinLU}(z)$ & Fungsi aktivasi \textit{SiLU}, \textit{ReLU}, dan \textit{Sinu-Sigmoidal Linear Unit}\\
+$\boldsymbol{\delta}, \mathrm{rot}_{180}(\mathbf{W})$ & Sinyal gradien propagasi balik dan kernel konvolusi terbalik $180^\circ$\\
+$\mathcal{L}_{\mathrm{WCE}}, \mathrm{BS}$ & Fungsi kerugian \textit{Weighted Cross-Entropy} dan \textit{Brier Score}\\
+$\mathbf{x}_t \in \mathbb{R}^{8}$ & Vektor keadaan \textit{Kalman Filter} pada langkah waktu $t$\\
+$y_L, \delta_h$ & Posisi vertikal garis hitung virtual dan pita histeresis\\
+$\mathrm{mAP@50}, \kappa$ & \textit{Mean Average Precision} ($\mathrm{IoU}=0{,}50$) dan koefisien Cohen's $\kappa$\\
+\end{tabular}
+\end{flushleft}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bagian Inti  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\BagianInti
+
+\PembatasHalaman
+\input{bab1}
+\PembatasHalaman
+\input{bab2}
+\PembatasHalaman
+\input{bab3}
+\PembatasHalaman
+\input{bab4}
+\PembatasHalaman
+\input{bab5}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar Pustaka  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\PembatasHalaman
+\DaftarPustaka
+\cleardoublepage\thispagestyle{empty}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Lampiran  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\PembatasHalaman
+\input{lampiran}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Biodata  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\Biodata{figs/fotoMahasiswa.jpg}
+Penulis bernama Jeremia Hasiholan Hutapea, lahir di Bogor pada tanggal 22 Juni 2005 dan merupakan anak keempat dari empat bersaudara. Penulis menyelesaikan pendidikan formal di Sekolah Dasar Negeri 04 Citeureup, Sekolah Menengah Pertama Negeri 01 Citeureup, dan Sekolah Menengah Atas Negeri 01 Citeureup hingga lulus pada tahun 2023. Pada tahun yang sama, penulis diterima melalui jalur Seleksi Mandiri Gelombang 2 untuk menempuh pendidikan Program Studi Sarjana di Departemen Matematika, Fakultas Sains dan Analitika Data, Institut Teknologi Sepuluh Nopember (ITS) Surabaya dengan NRP 5002231171.
+
+Selama menempuh pendidikan di perguruan tinggi, penulis aktif mengembangkan kompetensi akademik, rekayasa data, kepemimpinan, dan kolaborasi melalui berbagai kegiatan yang dirangkum pada tabel berikut.
+
+\vspace{0.15cm}
+{\scriptsize
+\renewcommand{\arraystretch}{1.22}
+\begin{longtable}{@{}L{2.05cm}L{5.85cm}L{1.8cm}@{}}
+\toprule
+\textbf{Kategori} & \textbf{Kegiatan, Peran, dan Pencapaian} & \textbf{Periode} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kategori} & \textbf{Kegiatan, Peran, dan Pencapaian} & \textbf{Periode} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{Bersambung ke halaman berikutnya}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Organisasi \& Komunitas & Anggota Aktif Pemuda Gereja NHKBP Cibinong & 2022--sekarang \\
+ & Tim Multimedia (\textit{Live Stream Camera Operations}), HKBP Cibinong & 2024--sekarang \\
+\midrule
+Kepanitiaan & Panitia Natal dan Paskah (NaPas) & Apr--Des 2024 \\
+ & \textit{Intern Staff} Logistik OMITS 17th (HIMATIKA ITS) & Jun--Okt 2024 \\
+ & \textit{Expert Staff} Logistik OMITS 18th (HIMATIKA ITS) & Mei--Okt 2025 \\
+ & BPH Pengawas (Divisi Acara \& Akomodasi/Transportasi), \textit{The Called Ones Retreat} NHKBP Cibinong & 2026 \\
+\midrule
+Lomba \& Kompetisi & Juara 3 Basket Putra, ExCOPE 2025 BEM FSAD ITS & Okt--Des 2025 \\
+ & \textit{Top} 15,2\% \textit{Open Leaderboard} ($\approx 8.000$ peserta), \textit{GCI World 2026 Competition (Home Credit Default Risk)}, The University of Tokyo / Matsuo Lab & 2026 \\
+ & \textit{Top} 20 (Tahap \textit{Interview}), \textit{Data Science Academy} (DSA) COMPFEST 18, Fasilkom UI & 2026 \\
+ & Peserta Babak Penyisihan, \textit{Data Analytics Dash} (DAD) COMPFEST 18, Fasilkom UI & 2026 \\
+ & Peserta, RISTEK Datathon 2026, RISTEK Fasilkom UI & Jun--Jul 2026 \\
+ & Peserta, Datavidia \& Academya AI Engineer, Arkavidia 11.0 ITB & Nov 2026 \\
+\midrule
+Magang \& Proyek & \textit{Data Analyst Intern}, Diskominfo Kabupaten Bogor (Bidang Persandian \& Statistik): audit otomatis 1.626 dataset pada 77 OPD, analisis 47.046 pengunjung KaBogorFest 2026, analisis survei kepuasan area publik, serta sistem \textit{Computer Vision} pada laporan ini & Jul--Agu 2026 \\
+ & Proyek \textit{Capstone Bootcamp Tempa} (\textit{Data \& Prompt Engineer}): \textit{G Coffee Shop Analytics \& Conversational Dashboard} (14,6 juta transaksi, optimasi memori 77\%, chatbot Groq LLM) & 2026 \\
+ & Proyek \textit{Technical Report} \& Pemodelan DSA COMPFEST 18: \textit{stacked ensemble} prediksi bahan organik tanah ($\mathrm{RMSE}=12{,}02$) & 2026 \\
+ & Proyek \textit{RAG Knowledge Assistant}: aplikasi \textit{Retrieval-Augmented Generation} berbasis BAAI/bge-m3, TiDB Vector Database, dan Ollama & 2026 \\
+\midrule
+Pelatihan \& Sertifikasi & AWS AI Academy 2026 (AWS \& Dicoding): terpilih 200 dari $>20.000$ pendaftar, penerima pendanaan ujian dan lulus \textit{AWS Certified AI Practitioner} (AIF-C01) skor 1.000/1.000 & Jul--Nov 2026 \\
+ & \textit{Bootcamp Tempa Cohort 2026 led by Dicoding} jalur \textit{AI Engineer} (900 jam, Predikat A) & Feb--Jul 2026 \\
+ & \textit{Global Consumer Intelligence} (GCI) World 2026, The University of Tokyo / Matsuo Lab & Sep 2026--kini \\
+ & \textit{Bootcamp Data Analyst} (Bootcamp Kak Jalal): \textit{demand forecasting} FMCG (ARIMA), \textit{supply chain}, dan \textit{stakeholder pitching} & Feb--Jul 2026 \\
+ & \textit{Digital Application Camp \#2} x Data Science Indonesia (Digistar Club Telkom): \textit{End-to-End ML Engineering} & Jan 2026 \\
+ & \textit{Bootcamp of Mathematics} (BOOM) 2025 HIMATIKA ITS & Sep 2025 \\
+ & \textit{Bootcamp Data Analyst} (Excel, SQL \& Persiapan Kerja), KarirNex (\textit{Intermediate}) & Nov 2025 \\
+ & Pelatihan pendukung: DQLab (\textit{Data Science with R}), NgulikData (\textit{SQL Analysis}), Entrefine (\textit{Microsoft Excel}), HP LIFE (\textit{AI \& Data Science}), dan Dicoding Academy & 2024--2026 \\
+\end{longtable}
+}
+
+Demikian biodata singkat penulis. Apabila terdapat saran, pertanyaan, maupun masukan terkait laporan Kerja Praktek ini, pembaca dapat menghubungi penulis melalui surat elektronik di \href{mailto:hhtpjeremia@gmail.com}{hhtpjeremia@gmail.com}.
+\cleardoublepage\thispagestyle{empty}
+
+\end{document}

@@ -1,0 +1,465 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab III  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PELAKSANAAN KERJA PRAKTEK}
+
+\section{Pelaksanaan Kerja Praktek}
+Kegiatan Kerja Praktek dilaksanakan di Dinas Komunikasi dan Informatika Kabupaten Bogor, Jalan Tegar Beriman No. 1, Pakansari, Cibinong, Kabupaten Bogor, Jawa Barat 16914, pada Bidang Persandian dan Statistik selama periode 13 Juli sampai dengan 31 Agustus 2026. Selama pelaksanaan Kerja Praktek, penulis terlibat dalam dua ranah pekerjaan yang saling melengkapi dalam melatih keterampilan pengolahan data dan penyampaian cerita berbasis bukti (\textit{storytelling about data}):
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Pekerjaan analisis statistik dan penyajian data bidang. Bersama rekan tim, penulis melakukan pembersihan dan analisis data survei area publik (294 responden pada lima area publik) menggunakan metode statistika inferensial berupa uji hipotesis untuk mengidentifikasi faktor atau kejadian mana saja yang secara statistik berpengaruh signifikan terhadap persepsi dan kepuasan responden. Agar hasil pengujian statistika tersebut mudah dipresentasikan oleh rekan kerja kepada pimpinan, keluaran analisis dikemas ke dalam sistem pengindeksan terstandardisasi menyerupai \textit{Key Performance Indicator} (KPI) sehingga membentuk visualisasi \textit{heatmap} yang komunikatif. Di samping itu, penulis turut mendukung peninjauan indikasi duplikasi dataset Portal Open Data serta pencocokan inventaris kegiatan statistik sektoral terhadap daftar rekomendasi BPS.
+    \item Tugas khusus sistem \textit{Computer Vision}. Sebagai proyek utama yang dibahas secara matematis dan algoritmik pada laporan ini, penulis merancang, membangun, dan mengevaluasi sistem pendeteksi serta penghitung kendaraan berlampu tidak standar menggunakan metode distilasi \textit{pseudo-labeling} (\textit{Teacher--Student}) pada rekaman CCTV malam hari Kabupaten Bogor, dilengkapi dasbor pemutaran video dengan penghitungan \textit{real-time}.
+\end{enumerate}
+
+\section{Alur Pipeline dan Persiapan Data}
+Bagian ini menguraikan kerangka berpikir perancangan pipeline ujung-ke-ujung serta seluruh tahapan persiapan data (akuisisi, pembersihan, anotasi berulang dengan pengawasan manusia, hingga analisis eksploratif fotometri) sebelum memasuki formulasi matematis masing-masing model komputasi pada Subbab 3.3.
+
+\subsection{Gambaran Umum Arsitektur dan Diagram Alir Sistem}
+Perancangan sistem pendeteksi lampu kendaraan tidak standar pada rekaman CCTV malam hari bertolak dari tiga kendala utama. Pertama, pada citra pengawas beresolusi rendah, kecerahan lampu tidak standar sering beririsan dengan lampu standar jarak dekat maupun pantulan cahaya di permukaan aspal, sehingga aturan ambang piksel tunggal tidak memadai. Kedua, meskipun \textit{Foundation Model} modern seperti Grounding DINO \cite{liu2024grounding} dan \textit{Segment Anything Model 2} (SAM 2) \cite{ravi2024sam2} memiliki generalisasi visual luar biasa, biaya komputasinya terlalu besar untuk memindai aliran video kontinu 25 fps, dan SAM 2 bersifat \textit{class-agnostic} (menghasilkan masker presisi dari \textit{prompt} tetapi tidak memberikan label kelas semantik). Ketiga, melatih detektor ringan secara langsung membutuhkan ribuan kotak anotasi manual yang mahal dan menyita waktu.
+
+Untuk menjembatani keterbatasan tersebut secara komplementer, sistem mengadopsi paradigma distilasi \textit{pseudo-labeling} (\textit{Teacher--Student}) \cite{hinton2015distilling, xu2021softteacher, liu2021unbiased} dengan tiga prinsip rancangan:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Iterasi pengawasan manusia melalui siklus \textit{Human-in-the-Loop} (HITL) bersama model \textit{Teacher} Grounding DINO guna membangun himpunan emas (\textit{gold set}) serta mendistilasi ribuan \textit{pseudo-label} tambahan khusus pada split latih.
+    \item Pembagian peran pada model \textit{Student}: detektor YOLO11n melokalisasi kandidat kotak secara cepat, SAM 2 mengekstrak topografi masker cahaya, klasterisasi \textit{e-means} merangkum rezim pencahayaan, dan klasifier multi-modal ResNet-18 memutuskan kelas kondisi lampu secara presisi.
+    \item Isolasi kebocoran spasial melalui skema pembagian data berbasis kamera (\textit{camera-disjoint split}), sehingga kamera validasi dan \textit{holdout test} sepenuhnya terpisah dari data latih dan bebas \textit{pseudo-label} \cite{kapoor2023leakage}.
+\end{enumerate}
+
+Keseluruhan aliran logika sistem dari masukan lima kanal CCTV hingga keluaran dasbor disajikan pada diagram alir formal tingkat tinggi pada \ref{fig:flowchart_highlevel}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/fig_flowchart_highlevel.png}
+\caption{Diagram Alir Tingkat Tinggi (\textit{High-Level Flowchart}) Alur Pipeline Sistem Pendeteksi Lampu Kendaraan Tidak Standar beserta Siklus \textit{Loop} HITL.}
+\label{fig:flowchart_highlevel}
+\end{figure}
+
+Berdasarkan \ref{fig:flowchart_highlevel}, sistem bermula dari masukan lima kanal rekaman CCTV ATCS malam hari berkecepatan 25 fps dan mengalir melalui tujuh tahapan komputasi utama menuju dasbor interaktif. Di sisi kiri antara langkah 2 dan langkah 3 tampak panah balik berwarna hijau berlabel \textit{Loop HITL (Audit \& Koreksi)}, yang menggambarkan mekanisme umpan balik pengawasan manusia antara tahap verifikasi anotasi dan tahap distilasi \textit{pseudo-labeling} model \textit{Teacher}. Sementara itu, simpul keputusan di sisi bawah pasca-evaluasi menjaga agar penyetelan ulang dilakukan pada tahap pemodelan \textit{Student} apabila metrik kinerja maupun kalibrasi ambang $F_1$ belum memenuhi target, sebelum model diteruskan ke pelacakan ByteTrack dan penghitungan pelintasan garis virtual.
+
+Rincian operasional pada fase hulu (Akuisisi, \textit{Cleaning}, Anotasi, kedua siklus \textit{Loop} HITL, Distilasi \textit{Teacher}, Segmentasi SAM 2, dan EDA Fotometri) diperlihatkan pada diagram alir formal detail Bagian A pada \ref{fig:flowchart_detail_a}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figs/fig_flowchart_detail_a.png}
+\caption{Diagram Alir Detail Bagian A: Fase Akuisisi, \textit{Cleaning} (ROI \& Penyetaraan $640\times 640$), Anotasi dengan \textit{Loop} HITL 1 dan HITL 2, Distilasi Model \textit{Teacher}, Segmentasi SAM 2, serta EDA Fotometri.}
+\label{fig:flowchart_detail_a}
+\end{figure}
+
+Sebagaimana terlihat pada \ref{fig:flowchart_detail_a}, setiap \textit{frame} hasil sampling temporal terlebih dahulu melewati penyaringan duplikat berbasis \textit{dHash} ($d_{\mathrm{Ham}} \le 4$ bit, dengan SSIM sebagai rujukan pembanding) sebelum dipotong mengikuti poligon ROI, disetarakan ke kanvas $640\times 640$, dan dipisahkan berdasarkan lokasi kamera (\textit{camera-disjoint split}). Diagram ini menegaskan keberadaan dua siklus \textit{Human-in-the-Loop}: \textit{Loop HITL 1} (garis hijau solid di sisi kiri) mengembalikan proses peninjauan antara proposal awal \textit{Foundation Model} dan Gerbang HITL 1 selama masih terdapat kotak berstatus \texttt{BelumDitentukan} hingga terbentuk \textit{Gold Train} (2.037 kotak), \textit{Gold Val} (1.202 kotak), dan \textit{Holdout Test} (2.982 kotak) yang bersih; sedangkan \textit{Loop HITL 2} (garis hijau putus-putus di sisi kanan) merupakan jalur audit koreksi opsional pasca-distilasi \textit{Teacher} (khusus split latih) yang dapat diumpankan kembali ke \textit{fine-tuning Teacher} tanpa pernah menyentuh split validasi maupun uji sebelum seluruh 16.979 objek disegmentasi oleh SAM 2 dan dianalisis fotometri HSV-nya.
+
+Selanjutnya, rincian operasional pada fase hilir yang menghubungkan keluaran Bagian A menuju klasterisasi \textit{e-means}, pelatihan kedua model \textit{Student}, evaluasi, inferensi video kontinu, pelacakan ByteTrack, hingga dasbor disajikan pada diagram alir formal detail Bagian B pada \ref{fig:flowchart_detail_b}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/fig_flowchart_detail_b.png}
+\caption{Diagram Alir Detail Bagian B: Fase \textit{Modelling Student Models}, Evaluasi dan Kalibrasi, Pelacakan Multi-Objek ByteTrack, Penghitungan Pelintasan Garis, hingga Dasbor \textit{Real-Time Playback}.}
+\label{fig:flowchart_detail_b}
+\end{figure}
+
+Berdasarkan \ref{fig:flowchart_detail_b}, vektor 77 fitur terstandardisasi dari data latih dikelompokkan terlebih dahulu oleh \textit{e-means} terseleksi BIC ($k^* = 4$) sebelum pelatihan \textit{Student} 1 (YOLO11n dengan propagasi balik CNN) dan \textit{Student} 2 (ResNet-18 Multi-Modal Fusion dengan propagasi balik MLP). Setelah ambang kepercayaan dikalibrasi pada split validasi dan dievaluasi pada 2.982 objek \textit{holdout test}, alur inferensi video kontinu 25 fps menyaring keluar seluruh deteksi \texttt{PantulanCahaya} pada simpul keputusan pertama. Kendaraan yang lolos dilacak menggunakan ByteTrack dan \textit{fragment stitching}, lalu simpul keputusan kedua mencatat tepat satu kali setiap kendaraan berlampu tidak standar yang melintasi garis virtual $y_L = 0{,}72H$ ke log timeline CSV dan merender video \textit{overlay} H.264 bagi dasbor \textit{real-time playback}.
+
+\subsection{Akuisisi Data Rekaman CCTV ATCS}
+Tahap akuisisi menghimpun aliran video siaran langsung publik dari portal aggregator ATCS Indonesia (bersumber dari server CCTV Dinas Perhubungan Kabupaten Bogor) melalui protokol \textit{HTTP Live Streaming} (HLS, berkas \texttt{index.m3u8}) menggunakan utilitas \texttt{FFmpeg} dalam mode salin aliran (\textit{stream copy}) tanpa audio agar tidak terjadi degradasi kompresi tambahan. Perekaman dilakukan pada lima titik persimpangan strategis malam hari selama $T = 600$ detik per sesi pada laju $f_{\mathrm{fps}} \approx 25$ \textit{frame} per detik, disertai jeda acak 8--20 detik antar-kamera. Secara matematis, rekaman kamera ke-$m$ direpresentasikan sebagai barisan tensor citra RGB diskret:
+\begin{equation}
+    \mathcal{V}_m = \left\{\mathbf{I}_{m,t} \in \mathbb{R}^{H_m \times W_m \times 3} \;\middle|\; t = 0, 1, \dots, N_m - 1\right\},
+    \label{eq:video_seq}
+\end{equation}
+dengan $m \in \{1,\dots,5\}$ indeks kamera, $(H_m, W_m)$ resolusi asli kamera ke-$m$, dan $N_m \approx T \cdot f_{\mathrm{fps}}$ jumlah total \textit{frame}.
+
+\subsection{Cleaning Data: Sampling, Deduplikasi, Poligon ROI, dan Penyetaraan Piksel}
+Rekaman mentah memuat ribuan \textit{frame} statis berulang, gangguan area non-jalan (reklame, lampu taman, pepohonan), dan resolusi heterogen ($704\times 576$, $640\times 480$, dan $640\times 360$). Tahap pembersihan terdiri atas empat operasi matematis berurutan:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Sampling temporal. \textit{Frame} diekstrak setiap interval $\Delta t = 5{,}0$ detik ($k_{\mathrm{step}} = \operatorname{round}(f_{\mathrm{fps}}\cdot \Delta t)$ \textit{frame}), dan pada kurasi sampel anotasi diterapkan jarak minimal $\Delta t_{\min} = 30$ \textit{frame} ($\approx 1{,}2$ detik) antar-\textit{frame} pada kamera yang sama.
+    \item Deduplikasi \textit{Difference Hash} (dHash) dan pembanding SSIM. Setiap citra keabuan disusutkan menjadi matriks $G \in \mathbb{R}^{8 \times 9}$ (interpolasi Lanczos) lalu dibentuk sidik jari biner 64-bit:
+    \begin{equation}
+        b_{r,c} = \mathbb{I}\!\left(G_{r, c+1} \ge G_{r, c}\right),
+        \qquad
+        h = \sum_{r=0}^{7} \sum_{c=0}^{7} b_{r,c}\, 2^{8r + c},
+        \label{eq:dhash_all}
+    \end{equation}
+    dengan $\mathbb{I}(\cdot) \in \{0,1\}$ fungsi indikator. Dua \textit{frame} berurutan dinyatakan duplikat dan dibuang bila jarak Hamming memenuhi:
+    \begin{equation}
+        d_{\mathrm{Ham}}(h_t, h_{t-1}) = \operatorname{popcount}(h_t \oplus h_{t-1}) \le \tau_{\mathrm{dup}},
+        \qquad \tau_{\mathrm{dup}} = 4.
+        \label{eq:hamming}
+    \end{equation}
+    Sebagai pembanding konseptual dalam literatur kualitas citra, kemiripan struktural antar-citra $X$ dan $Y$ juga dapat diukur melalui \textit{Structural Similarity Index Measure} (SSIM) \cite{wang2004ssim}:
+    \begin{equation}
+        \mathrm{SSIM}(X, Y) = \frac{(2\mu_X \mu_Y + C_1)(2\sigma_{XY} + C_2)}{(\mu_X^2 + \mu_Y^2 + C_1)(\sigma_X^2 + \sigma_Y^2 + C_2)},
+        \label{eq:ssim}
+    \end{equation}
+    dengan $\mu_X, \mu_Y$ rata-rata intensitas, $\sigma_X^2, \sigma_Y^2$ variansi, $\sigma_{XY}$ kovariansi piksel, serta $C_1, C_2 > 0$ konstanta stabilisasi. Pada implementasi aktual, penyaringan otomatis memanfaatkan dHash (\ref{eq:hamming}) demi efisiensi, sedangkan verifikasi tambahan berbasis SSIM dicatat sebagai ruang penguatan pengawasan kualitas data.
+    \item Pemotongan poligon \textit{Region of Interest} (ROI). Didefinisikan poligon tertutup $\mathcal{P}_{\mathrm{ROI}} = \{(u_1, v_1), \dots, (u_M, v_M)\}$ per kamera; area luar poligon dinetralkan menjadi $(0,0,0)$ dan citra dipotong mengikuti kotak lingkup minimum berujung $(x_0, y_0) = (\min_i u_i,\, \min_i v_i)$.
+    \item Penyetaraan dimensi piksel $640 \times 640$ dan pemetaan afin balik. Potongan ROI mula-mula dibatasi sisi maksimumnya ke $S_{\max} = 640$ piksel, lalu disetarakan menjadi kanvas persegi penuh $640\times 640$ melalui \textit{letterbox resizing} sebelum masuk ke detektor \textit{Student}:
+    \begin{equation}
+        s = \min\!\left(1,\; \frac{640}{\max(W_{\mathrm{crop}}, H_{\mathrm{crop}})}\right),
+        \label{eq:roi_scale}
+    \end{equation}
+    \begin{equation}
+        s_{\mathrm{lb}} = \frac{640}{\max(W', H')},
+        \quad
+        p_x = \frac{640 - s_{\mathrm{lb}} W'}{2},
+        \quad
+        p_y = \frac{640 - s_{\mathrm{lb}} H'}{2}.
+        \label{eq:letterbox}
+    \end{equation}
+    Koordinat kotak prediksi pada ruang ROI selalu dipetakan balik ke ruang \textit{frame} asli secara eksak melalui transformasi afin:
+    \begin{equation}
+        x_k^{\mathrm{frame}} = x_0 + \frac{x_k^{\mathrm{crop}}}{s},
+        \qquad
+        y_k^{\mathrm{frame}} = y_0 + \frac{y_k^{\mathrm{crop}}}{s},
+        \qquad k \in \{1, 2\}.
+        \label{eq:roi_affine}
+    \end{equation}
+    Selanjutnya, kelima kamera dipisahkan secara ketat (\textit{camera-disjoint split}): Simpang Bappenda 1 dan Simpang Bappenda 3 (latih), Simpang Pemda 2 (validasi), serta Simpang Bappenda 2 dan Simpang PDAM 2 (\textit{holdout test}).
+\end{enumerate}
+
+\subsection{Anotasi Manual, Taksonomi Lima Kelas, dan Gerbang Human-in-the-Loop}
+Seluruh pipeline mengacu pada taksonomi seragam berjumlah $C = 5$ kelas:
+\begin{equation}
+    \mathcal{Y} = \left\{
+    \begin{aligned}
+        &0:\,\text{MobilStandar},\; 1:\,\text{MobilTidakStandar},\\
+        &2:\,\text{MotorStandar},\; 3:\,\text{MotorTidakStandar},\; 4:\,\text{PantulanCahaya}
+    \end{aligned}
+    \right\}.
+    \label{eq:taxonomy}
+\end{equation}
+Definisi operasional anotasi menetapkan bahwa penilaian khusus ditujukan pada lampu depan: lampu diklasifikasikan \texttt{TidakStandar} bila menunjukkan luapan pendaran (\textit{halo/bloom}) melampaui rumah lampu, goresan silau (\textit{flare}), atau warna menyimpang, sedangkan pantulan cahaya pada permukaan jalan dilabeli \texttt{PantulanCahaya}.
+
+Proposal kotak awal dibangkitkan oleh Grounding DINO \textit{zero-shot} (prompt \texttt{"vehicle headlight. motorcycle headlight."}) dibantu pemverifikasi Faster R-CNN dan aturan pengelompokan pasangan lampu (jarak pusat $\le 80$ px, selisih vertikal $\le 25$ px, rasio lebar $\le 2{,}5$). Melalui Gerbang HITL 1 (wajib), anotator meninjau setiap \textit{frame} secara berulang (\textit{Loop HITL 1}): mengoreksi kotak yang meleset, menghapus deteksi palsu, menambah objek terlewat, dan menetapkan label pasti hingga tidak tersisa satu pun kotak berstatus \texttt{BelumDitentukan}. Proses ini menghasilkan \textit{Gold Set} pengembangan (latih dan validasi) serta \textit{Holdout Ground Truth} terisolasi (uji).
+
+\subsection{Exploratory Data Analysis (EDA) Fotometri HSV dan Ekstraksi 77 Fitur Mask-Aware}
+Untuk menguji keterpisahan fotometri antar-kelas secara terukur sebelum pemodelan, citra RGB ternormalisasi $(R, G, B) \in [0,1]^3$ dikonversi ke ruang warna \textit{Hue--Saturation--Value} (HSV) \cite{cie2016photometry}:
+\begin{align}
+    V &= \max(R, G, B), \quad m = \min(R, G, B), \quad \Delta = V - m, \label{eq:hsv_v}\\
+    S &= \begin{cases} 0, & V \le 10^{-6}, \\ \dfrac{\Delta}{V}, & V > 10^{-6}, \end{cases} \label{eq:hsv_s}\\
+    H &= \frac{1}{6} \begin{cases}
+        0, & \Delta \le 10^{-6}, \\
+        \left(\dfrac{G - B}{\Delta}\right) \bmod 6, & V = R, \\
+        \dfrac{B - R}{\Delta} + 2, & V = G, \\
+        \dfrac{R - G}{\Delta} + 4, & V = B.
+    \end{cases} \label{eq:hsv_h}
+\end{align}
+Empat indikator utama dievaluasi pada tiap kotak $\Omega_{\mathrm{bbox}}$:
+\begin{enumerate}[leftmargin=0.8cm, noitemsep]
+    \item Rasio piksel terang (\textit{bright ratio}) melampaui ambang silau $V_{\mathrm{th}} = 240$ (skala 8-bit $[0,255]$):
+    \begin{equation}
+        r_{\mathrm{bright}} = \frac{1}{|\Omega_{\mathrm{bbox}}|} \sum_{p \in \Omega_{\mathrm{bbox}}} \mathbb{I}\!\left(V_p^{(8\text{-bit})} \ge 240\right).
+        \label{eq:bright_ratio}
+    \end{equation}
+    \item Rata-rata saturasi $\bar{S} = \frac{1}{|\Omega_{\mathrm{bbox}}|}\sum_{p \in \Omega_{\mathrm{bbox}}} S_p^{(8\text{-bit})}$.
+    \item \textit{Dominant Hue} ($H_{\mathrm{dom}}$), modus histogram kanal $H$ (skala OpenCV $[0,180]$, lebar \textit{bucket} 10) khusus piksel berwarna aktif ($S_p^{(8\text{-bit})} \ge 80 \land V_p^{(8\text{-bit})} \ge 80$).
+    \item Skala geometri kotak: lebar $w_{\mathrm{px}} = x_2 - x_1$ dan rasio luas relatif $A_{\mathrm{rel}} = \frac{(x_2-x_1)(y_2-y_1)}{W' H'}$.
+\end{enumerate}
+
+Karena hasil EDA membuktikan distribusi HSV antar-kelas (khususnya terhadap \texttt{PantulanCahaya}) masih saling beririsan, ambang tunggal tidak memadai. Oleh sebab itu, dibangun vektor 77 fitur numerik berbasis masker SAM 2 yang terdiri atas 35 fitur statistik HSV pada kotak pembatas $\boldsymbol{\phi}(\Omega_{\mathrm{bbox}})$, 35 fitur identik khusus pada piksel latar depan masker SAM 2 $\boldsymbol{\phi}(\Omega_{\mathrm{mask}})$, serta 7 fitur geometri masker $\mathbf{g} \in \mathbb{R}^{7}$:
+\begin{equation}
+\begin{aligned}
+    \mathbf{g} = \Biggl[\;
+        &\frac{|\Omega_{\mathrm{mask}}|}{H_B W_B},\;
+        \frac{w_m}{W_B},\;
+        \frac{h_m}{H_B},\;
+        \frac{\bar{x}_m}{W_B - 1}, \\
+        &\frac{\bar{y}_m}{H_B - 1},\;
+        \frac{|\Omega_{\mathrm{mask}}|}{w_m h_m},\;
+        \mathbb{I}(|\Omega_{\mathrm{mask}}| > 0)
+    \;\Biggr]^{\top}.
+\end{aligned}
+    \label{eq:mask_geom}
+\end{equation}
+Seluruh 77 fitur distandardisasi menggunakan $Z$-\textit{score} yang dihitung eksklusif dari split latih:
+\begin{equation}
+    \tilde{f}_{i,j} = \frac{f_{i,j} - \mu_j^{\mathrm{train}}}{\max(\sigma_j^{\mathrm{train}},\, 10^{-6})},
+    \qquad j \in \{1,\dots,77\}.
+    \label{eq:zscore}
+\end{equation}
+
+\section{Dasar Teori dan Logika Metode Komputasi}
+Bagian ini memisahkan secara sistematis landasan matematis, alasan pemilihan metode, dan alur logika internal untuk masing-masing model \textit{Teacher}, model segmentasi, algoritma klasterisasi, kedua model \textit{Student}, evaluasi, pelacakan multi-objek, serta dasbor \textit{real-time playback}.
+
+\subsection{Model \textit{Teacher}: Foundation Model Grounding DINO dan Distilasi \textit{Pseudo-Labeling}}
+\textit{Foundation Model} merupakan jaringan berskala besar yang dipralatih pada jutaan pasangan citra--teks lintas domain sehingga mampu memahami konsep visual secara terbuka (\textit{open-set}). Grounding DINO \cite{liu2024grounding} memadukan \textit{backbone} visual (\textit{Swin-Tiny}) dan pembuat representasi teks melalui mekanisme \textit{cross-modality attention} antara matriks kueri $\mathbf{Q}$, kunci $\mathbf{K}$, dan nilai $\mathbf{V}$:
+\begin{equation}
+    \mathrm{Attn}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \operatorname{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}\right)\mathbf{V}.
+    \label{eq:attention}
+\end{equation}
+Pada tahap \textit{fine-tuning Teacher}, Grounding DINO disesuaikan terhadap \textit{Gold Set} latih dan validasi (5 kelas target) dengan meminimalkan kerugian pencocokan bipartit Hungarian antara $N_q$ prediksi dan kotak acuan:
+\begin{equation}
+\begin{aligned}
+    \mathcal{L}_{\mathrm{Teacher}} = \sum_{i=1}^{N_q} \Bigl[
+        &\lambda_{\mathrm{cls}}\,\mathcal{L}_{\mathrm{focal}}\!\left(\hat{p}_i, c_{\sigma(i)}\right) \\
+        &+ \mathbb{I}_{(c_{\sigma(i)} \neq \varnothing)} \bigl(
+            \lambda_{L_1}\,\norm{b_{\sigma(i)} - \hat{b}_i}_1
+            + \lambda_{\mathrm{giou}}\,\mathcal{L}_{\mathrm{GIoU}}(b_{\sigma(i)}, \hat{b}_i)
+        \bigr)
+    \Bigr].
+\end{aligned}
+    \label{eq:teacher_loss}
+\end{equation}
+
+Logika \textit{knowledge distillation} (\textit{Teacher--Student}) \cite{hinton2015distilling, xu2021softteacher} bekerja dengan memanfaatkan model \textit{Teacher} berkapasitas besar untuk mentransfer pengetahuan representasional ke dalam himpunan \textit{pseudo-label} pada ratusan \textit{frame} latih tak berlabel (disaring dengan $\tau_{\mathrm{box}} = 0{,}25$, $\tau_{\mathrm{text}} = 0{,}20$, dan NMS $\tau_{\mathrm{NMS}} = 0{,}60$). Secara konseptual, proposal hasil \textit{Teacher} dapat dikoreksi melalui \textit{Loop HITL 2} opsional sebelum digabungkan dengan \textit{gold train}, sementara split validasi dan uji tetap murni manual:
+\begin{equation}
+\begin{aligned}
+    \mathcal{D}_{\mathrm{Student}}^{\mathrm{train}} &= \mathcal{D}_{\mathrm{gold}}^{\mathrm{train}} \;\cup\; \mathcal{D}_{\mathrm{pseudo}}^{\mathrm{train}}, \\
+    \mathcal{D}_{\mathrm{gold}}^{\mathrm{val}} \cap \mathcal{D}_{\mathrm{pseudo}}^{\mathrm{train}} &= \varnothing,
+    \qquad
+    \mathcal{D}_{\mathrm{gold}}^{\mathrm{test}} \cap \mathcal{D}_{\mathrm{Student}}^{\mathrm{train}} = \varnothing.
+\end{aligned}
+    \label{eq:distill_union}
+\end{equation}
+
+\subsection{Model Segmentasi: \textit{Segment Anything Model 2} (SAM 2)}
+\textit{Segment Anything Model 2} (SAM 2) varian \textit{Hiera-Tiny} \cite{ravi2024sam2} merupakan \textit{Foundation Model} segmentasi berbasis \textit{prompt} yang terdiri atas \textit{image encoder} hierarkis, \textit{prompt encoder}, dan \textit{mask decoder}. Pertanyaan konseptual yang sering muncul dalam visi komputer modern adalah apakah SAM 2 dapat menggantikan detektor objek seperti YOLO. Jawabannya adalah tidak: SAM 2 bersifat \textit{class-agnostic} (tidak mengenali kelas semantik seperti mobil standar vs tidak standar) dan mahal bila harus menebak titik di seluruh bidang citra. Sebaliknya, pada arsitektur ini SAM 2 diposisikan secara komplementer: setiap \textit{bounding box} hasil anotasi maupun detektor diumpankan sebagai \textit{box prompt} kepada SAM 2 untuk menghasilkan masker biner topografi cahaya $\mathbf{M} \in \{0,1\}^{H_B \times W_B}$. Dengan memisahkan piksel inti cahaya dari latar belakang aspal gelap di dalam kotak, SAM 2 memungkinkan ekstraksi 35 fitur fotometri khusus latar depan dan 7 fitur geometri bentuk (\ref{eq:mask_geom}) yang sangat menentukan dalam menolak \texttt{PantulanCahaya}.
+
+\subsection{Klasterisasi Fitur Tak Terawasi: \textit{e-means} dan Seleksi Jumlah Klaster Berbasis BIC}
+Sebelum melatih klasifier atribut, ruang fitur 77 dimensi pada data latih dikelompokkan secara tak terawasi untuk mengenali pola rezim pencahayaan global (seperti lampu redup, pendaran tajam, atau pantulan lebar) menggunakan algoritma \textit{e-means} resmi Meta FAIR \cite{bessa2026emeans}. Algoritma ini mencari $k$ sentroid $\{\mathbf{c}_1,\dots,\mathbf{c}_k\} \subset \mathbb{R}^{77}$ yang meminimalkan galat kuantisasi kuadrat rata-rata:
+\begin{equation}
+    J(k) = \frac{1}{N_{\mathrm{train}}} \sum_{i=1}^{N_{\mathrm{train}}} \min_{m \in \{1,\dots,k\}} \norm{\tilde{\mathbf{f}}_i - \mathbf{c}_m}_2^2,
+    \label{eq:emeans_obj}
+\end{equation}
+\begin{equation}
+    m^{*}(\tilde{\mathbf{f}}) = \arg\min_{m \in \{1,\dots,k\}} \left(\norm{\tilde{\mathbf{f}}}_2^2 + \norm{\mathbf{c}_m}_2^2 - 2\,\tilde{\mathbf{f}}^{\top}\mathbf{c}_m\right).
+    \label{eq:emeans_assign}
+\end{equation}
+Agar pemilihan jumlah klaster optimal $k^* \in \{2,\dots,12\}$ (3 \textit{restarts} per kandidat) tidak bergantung pada penilaian visual subjektif, digunakan kriteria \textit{Bayesian Information Criterion} (BIC) \cite{schwarz1978bic} yang membandingkan model tren linear tunggal $M_{\mathrm{lin}}$ ($p=2$) terhadap model linear tersegmentasi ber-\textit{elbow} interior $M_{\mathrm{seg}}(t^*)$ ($p=3$) pada kurva objektif ternormalisasi $(x_t, y_t)$:
+\begin{equation}
+    \hat{y}_{\mathrm{seg}}(x) = \beta_0 + \beta_1 x + \beta_2 \max(0,\, x - x_{t^*}),
+    \label{eq:hinge_model}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \mathrm{BIC}(M) &= K \ln\!\left(\frac{\mathrm{RSS}_M}{K}\right) + p_M \ln(K), \\
+    \Delta\mathrm{BIC}(t^*) &= \mathrm{BIC}\!\left(M_{\mathrm{seg}}(t^*)\right) - \mathrm{BIC}(M_{\mathrm{lin}}).
+\end{aligned}
+    \label{eq:bic_formula}
+\end{equation}
+Indeks klaster optimal kemudian dikodekan sebagai vektor \textit{one-hot} $\mathbf{e}_{\mathrm{cl}} \in \{0,1\}^{k^*}$ untuk memperkaya masukan klasifier \textit{Student}.
+
+\subsection{Model \textit{Student} 1: Detektor YOLO11n, Fungsi Aktivasi SiLU, dan Propagasi Balik CNN}
+Model \textit{Student} pertama adalah detektor satu tahap (\textit{single-shot}) YOLO11n \cite{redmon2016yolo, jocher2024yolo11} yang bertugas melokalisasi kandidat kendaraan secara cepat dari citra penuh $640 \times 640 \times 3$. Alur komputasi internal YOLO11n tersusun atas lintasan maju (\textit{forward pass}) dan propagasi balik (\textit{backward pass}) sebagai berikut.
+
+Pada lintasan maju, lapisan konvolusi 2D mengekstraksi peta fitur spasial melalui perkalian kernel filter $\mathbf{W}$ berukuran $K_h \times K_w$ dengan langkah (\textit{stride}) $(s_h, s_w)$ dan bias $b_o$, diikuti normalisasi batch dan fungsi aktivasi non-linear SiLU (\textit{Sigmoid-Weighted Linear Unit}) \cite{elfwing2018silu}:
+\begin{equation}
+    Z_{o, i, j} = (\mathbf{W} * \mathbf{X})_{o, i, j} = b_o + \sum_{c=1}^{C_{\mathrm{in}}} \sum_{u=0}^{K_h-1} \sum_{v=0}^{K_w-1} W_{o,c,u,v}\, X_{c,\, s_h i + u,\, s_w j + v},
+    \label{eq:conv2d}
+\end{equation}
+\begin{equation}
+    A_{o,i,j} = \mathrm{SiLU}(Z_{o,i,j}) = Z_{o,i,j}\cdot \sigma(Z_{o,i,j}),
+    \qquad
+    \sigma(z) = \frac{1}{1 + e^{-z}}.
+    \label{eq:silu}
+\end{equation}
+
+Pemilihan fungsi aktivasi SiLU pada YOLO11n dibandingkan alternatif lain seperti ReLU, LeakyReLU, maupun \textit{Sinu-Sigmoidal Linear Unit} (SinLU) \cite{paul2022sinlu} memiliki landasan matematis yang penting bagi citra CCTV malam hari:
+\begin{equation}
+    \mathrm{ReLU}(z) = \max(0, z),
+    \qquad
+    \mathrm{SinLU}(z) = \bigl(z + a\sin(bz)\bigr)\,\sigma(z).
+    \label{eq:relu_sinlu}
+\end{equation}
+Pertama, pada $\mathrm{ReLU}(z)$, seluruh nilai praktivasi negatif $z \le 0$ langsung dihukum menjadi tepat nol dengan turunan $\mathrm{ReLU}'(z) = 0$. Pemotongan keras ini memicu fenomena \textit{dying ReLU}: neuron yang menerima kombinasi piksel negatif atau sinyal kontras redup pada latar gelap malam hari langsung mati sehingga gradien berhenti mengalir saat propagasi balik. Sebaliknya, $\mathrm{SiLU}(z)$ bersifat mulus dan terdiferensiasi kontinu di seluruh bilangan real ($C^\infty(\mathbb{R})$, termasuk pada $z=0$) serta memiliki lembah negatif ringan ($\min_z \mathrm{SiLU}(z) \approx -0{,}278$ pada $z \approx -1{,}278$), sehingga nilai negatif tidak langsung dipaksa menjadi nol dan gradien kecil tetap aktif sebagai mekanisme regularisasi implisit. Kedua, dibandingkan $\mathrm{SinLU}(z)$ yang menambahkan suku sinusoidal dengan dua parameter latih tambahan ($a, b$) pada tiap kanal, SiLU tidak menambah beban evaluasi trigonometri $\sin(\cdot)$ saat inferensi video, tidak memunculkan osilasi gradien pada data malam berderau, serta mempertahankan kesesuaian penuh terhadap bobot pralatih resmi YOLO11n. Perbandingan kurva fungsi aktivasi dan turunannya disajikan pada \ref{fig:activation_comp}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_activation_comparison.png}
+\caption{Perbandingan Kurva Fungsi Aktivasi $f(z)$ (Kiri) dan Turunan Gradien $f'(z)$ (Kanan) antara ReLU, LeakyReLU, SinLU, dan SiLU.}
+\label{fig:activation_comp}
+\end{figure}
+
+Sebagaimana tampak pada \ref{fig:activation_comp}, panel kiri memperlihatkan bagaimana kurva hijau SiLU melengkung mulus menembus titik asal menuju lembah negatif ringan ($-0{,}278$) lalu asimtotis mendekati nol untuk $z \ll 0$, berbeda dengan ReLU yang patah tajam di $z=0$. Pada panel kanan, turunan $\mathrm{ReLU}'(z)$ langsung jatuh ke nol pada seluruh kuadran negatif (zona \textit{dying ReLU}), turunan $\mathrm{SinLU}'(z)$ mengalami osilasi gelombang di sisi positif maupun negatif akibat suku kosinus, sedangkan turunan $\mathrm{SiLU}'(z)$ berubah secara mulus dan terukur sehingga memberikan pembaruan bobot propagasi balik yang stabil pada jaringan konvolusi dalam.
+
+Setelah lapisan konvolusi dan aktivasi SiLU, dilakukan \textit{subsampling} spasial melalui konvolusi berlangkah 2 (\textit{stride}-2) dan blok \textit{Spatial Pyramid Pooling--Fast} (SPPF MaxPool $5\times 5$) untuk memperluas medan reseptif, kemudian peta fitur multi-skala ($80\times 80$, $40\times 40$, dan $20\times 20$) diagregasi oleh \textit{neck} PAN/FPN menuju \textit{detection head}. Setiap sel kisi memprediksi kotak pembatas dan distribusi skor kelas secara paralel, lalu kotak tumpang tindih disaring dengan \textit{Non-Maximum Suppression} (NMS) berbasis IoU. Fungsi kerugian regresi menggunakan \textit{Complete IoU} (CIoU) \cite{zheng2020ciou} bersama \textit{Distribution Focal Loss} (DFL) dan \textit{Binary Cross-Entropy}:
+\begin{equation}
+    \mathcal{L}_{\mathrm{CIoU}}(B, \hat{B}) = 1 - \mathrm{IoU}(B, \hat{B}) + \frac{\rho^2(\mathbf{b}, \hat{\mathbf{b}})}{c_{\mathrm{diag}}^2} + \alpha_{\mathrm{ar}}\, v_{\mathrm{ar}},
+    \label{eq:ciou}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    v_{\mathrm{ar}} &= \frac{4}{\pi^2}\left(\arctan\frac{w}{h} - \arctan\frac{\hat{w}}{\hat{h}}\right)^2, \\
+    \alpha_{\mathrm{ar}} &= \frac{v_{\mathrm{ar}}}{(1 - \mathrm{IoU}) + v_{\mathrm{ar}}},
+\end{aligned}
+    \label{eq:ciou_ar}
+\end{equation}
+dengan $\mathrm{IoU}(B,\hat{B}) = \frac{|B\cap \hat{B}|}{|B\cup \hat{B}|}$, $\rho(\mathbf{b},\hat{\mathbf{b}})$ jarak pusat antar-kotak, dan $c_{\mathrm{diag}}$ panjang diagonal kotak lingkup minimum $B \cup \hat{B}$.
+
+Pada lintasan mundur (\textit{backward pass}), pembaruan bobot kernel dihitung dengan aturan rantai kalkulus. Sinyal galat praktivasi $\delta_{o,i,j} = \frac{\partial \mathcal{L}}{\partial Z_{o,i,j}}$ diperoleh dari gradien lapisan atas dikalikan turunan SiLU:
+\begin{equation}
+    \delta_{o,i,j} = \frac{\partial \mathcal{L}}{\partial A_{o,i,j}} \cdot \mathrm{SiLU}'(Z_{o,i,j}),
+    \qquad
+    \mathrm{SiLU}'(z) = \sigma(z)\!\left(1 + z\bigl(1 - \sigma(z)\bigr)\right).
+    \label{eq:silu_grad}
+\end{equation}
+Gradien terhadap bobot kernel $W_{o,c,u,v}$ dan bias $b_o$ berbentuk korelasi silang antara masukan dan $\boldsymbol{\delta}$, sedangkan gradien terhadap masukan $X_{c,p,q}$ yang diteruskan mundur berbentuk konvolusi penuh dengan kernel terbalik $180^\circ$ ($\mathrm{rot}_{180}(\mathbf{W})$):
+\begin{equation}
+    \frac{\partial \mathcal{L}}{\partial W_{o,c,u,v}} = \sum_{i} \sum_{j} \delta_{o,i,j}\, X_{c,\, s_h i + u,\, s_w j + v},
+    \qquad
+    \frac{\partial \mathcal{L}}{\partial b_o} = \sum_{i} \sum_{j} \delta_{o,i,j},
+    \label{eq:cnn_backprop_w}
+\end{equation}
+\begin{equation}
+    \frac{\partial \mathcal{L}}{\partial X_{c,p,q}} = \sum_{o=1}^{C_{\mathrm{out}}} \left(\boldsymbol{\delta}_o *_{\mathrm{full}} \mathrm{rot}_{180}(\mathbf{W}_{o,c})\right)_{p,q}.
+    \label{eq:cnn_backprop_x}
+\end{equation}
+Keseluruhan alur \textit{forward pass} dan \textit{backward pass} pada model \textit{Student} 1 (YOLO11n) divisualisasikan pada \ref{fig:student_yolo_flow}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_student_yolo_flow.png}
+\caption{Visualisasi Alur \textit{Forward Pass} dan \textit{Backward Pass} Model \textit{Student} 1 (Detektor YOLO11n: Input Layer, Konvolusi 2D, Aktivasi SiLU, Subsampling/Pooling, Detection Head, Loss, dan Propagasi Balik CNN).}
+\label{fig:student_yolo_flow}
+\end{figure}
+
+Diagram pada \ref{fig:student_yolo_flow} memperlihatkan secara runtut aliran data dua arah di dalam detektor YOLO11n. Pada zona atas (\textit{Forward Pass}), citra ROI $640\times 640\times 3$ melewati ekstraksi fitur konvolusi 2D, aktivasi mulus SiLU, \textit{subsampling} bertingkat dan SPPF MaxPool menuju \textit{neck} PAN/FPN serta \textit{head} multi-skala ($80^2, 40^2, 20^2$) untuk menghitung total fungsi kerugian ($\mathcal{L}_{\mathrm{CIoU}} + \mathcal{L}_{\mathrm{DFL}} + \mathcal{L}_{\mathrm{BCE}}$). Pada zona bawah (\textit{Backward Pass}), galat dari fungsi kerugian merambat mundur mengikuti panah merah putus-putus mulai dari turunan aktivasi $\mathrm{SiLU}'(Z)$, penghitungan gradien bobot kernel dan peta masukan berbasis aturan rantai (\ref{eq:cnn_backprop_w})--(\ref{eq:cnn_backprop_x}), hingga pembaruan bobot filter konvolusi pada setiap iterasi pelatihan.
+
+\subsection{Model \textit{Student} 2: Klasifier Atribut ResNet-18 Multi-Modal Fusion dan Propagasi Balik MLP}
+Untuk membedakan secara halus lampu standar, lampu tidak standar, dan pantulan cahaya pada potongan kotak hasil deteksi, dirancang model \textit{Student} kedua berupa klasifier multi-modal berbasis \textit{transfer learning} ResNet-18 \cite{he2016resnet, yosinski2014transferable}. Setiap potongan citra disetarakan menjadi $224 \times 224 \times 3$ (\textit{aspect-preserving letterbox} berlatar rata-rata RGB ImageNet $(124,116,104)$) lalu melewati blok konvolusi residual:
+\begin{equation}
+    \mathbf{u}_{\ell+1} = \mathrm{ReLU}\!\left(\mathcal{F}(\mathbf{u}_\ell, \mathbf{W}_\ell) + \mathbf{u}_\ell\right).
+    \label{eq:resnet_block}
+\end{equation}
+Berbeda dengan YOLO11n yang memakai SiLU, \textit{backbone} ResNet-18 tetap mempertahankan aktivasi ReLU karena bobot pralatih ImageNet dioptimalkan secara baku pada ReLU dan keberadaan koneksi pintas identitas ($+\mathbf{u}_\ell$) secara matematis memastikan turunan propagasi balik memuat matriks identitas ($\frac{\partial \mathbf{u}_{\ell+1}}{\partial \mathbf{u}_\ell} \propto \mathbf{I} + \frac{\partial \mathcal{F}}{\partial \mathbf{u}_\ell}$), sehingga aliran gradien tetap terjaga meski melalui 18 lapisan dalam.
+
+Setelah lapisan \textit{MaxPool} dan \textit{Global Average Pooling} menghasilkan embedding visual $\mathbf{z}_{\mathrm{img}} \in \mathbb{R}^{512}$, representasi tersebut digabungkan dengan 77 fitur masker SAM 2 terstandardisasi $\tilde{\mathbf{f}}$ dan 4 fitur \textit{one-hot} klaster \textit{e-means} $\mathbf{e}_{\mathrm{cl}}$ membentuk vektor fusi 593 dimensi. Vektor ini diproses oleh jaringan saraf terhubung penuh (\textit{fully connected neural network} / MLP) menuju fungsi \textit{softmax} dan kerugian \textit{Weighted Cross-Entropy}:
+\begin{equation}
+\begin{aligned}
+    \mathbf{h}_{\mathrm{fuse}} &= \left[\mathbf{z}_{\mathrm{img}}^{\top},\; \tilde{\mathbf{f}}^{\top},\; \mathbf{e}_{\mathrm{cl}}^{\top}\right]^{\top} \in \mathbb{R}^{593}, \\
+    \mathbf{z}^{(1)} &= \mathbf{W}_1\,\tilde{\mathbf{h}} + \mathbf{b}_1, \qquad \tilde{\mathbf{h}} = \mathrm{Drop}_{0{,}25}(\mathbf{h}_{\mathrm{fuse}}), \\
+    \mathbf{a}^{(1)} &= \mathrm{ReLU}\!\left(\mathbf{z}^{(1)}\right) \in \mathbb{R}^{128}, \qquad \mathbf{o} = \mathbf{W}_2\,\mathbf{a}^{(1)} + \mathbf{b}_2 \in \mathbb{R}^{5},
+\end{aligned}
+    \label{eq:fusion_mlp}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \mathcal{L}_{\mathrm{WCE}} &= -\frac{1}{B} \sum_{i=1}^{B} w_{y_i} \ln(\hat{p}_{i, y_i}),
+    \qquad
+    \hat{p}_{i,c} = \frac{\exp(o_{i,c})}{\sum_{j=0}^{C-1} \exp(o_{i,j})}, \\
+    w_c &\propto \frac{N_{\mathrm{train}}}{C \cdot N_c}.
+\end{aligned}
+    \label{eq:wce}
+\end{equation}
+
+Pada fase \textit{backward pass} untuk sampel berlabel $y$ (vektor target \textit{one-hot} $\mathbf{y} \in \{0,1\}^5$), aturan rantai dari fungsi kerugian \textit{Softmax--WCE} mundur melalui kepala MLP memberikan gradien analitik berikut:
+\begin{equation}
+\begin{aligned}
+    \boldsymbol{\delta}^{(2)} &= \frac{\partial \mathcal{L}_{\mathrm{WCE}}}{\partial \mathbf{o}} = w_y \left(\hat{\mathbf{p}} - \mathbf{y}\right) \in \mathbb{R}^{5}, \\
+    \frac{\partial \mathcal{L}_{\mathrm{WCE}}}{\partial \mathbf{W}_2} &= \boldsymbol{\delta}^{(2)} \left(\mathbf{a}^{(1)}\right)^{\top},
+    \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WCE}}}{\partial \mathbf{b}_2} = \boldsymbol{\delta}^{(2)},
+\end{aligned}
+    \label{eq:mlp_backprop_2}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \boldsymbol{\delta}^{(1)} &= \left(\mathbf{W}_2^{\top} \boldsymbol{\delta}^{(2)}\right) \odot \mathbb{I}\!\left(\mathbf{z}^{(1)} > 0\right) \in \mathbb{R}^{128}, \\
+    \frac{\partial \mathcal{L}_{\mathrm{WCE}}}{\partial \mathbf{W}_1} &= \boldsymbol{\delta}^{(1)} \tilde{\mathbf{h}}^{\top},
+    \qquad
+    \frac{\partial \mathcal{L}_{\mathrm{WCE}}}{\partial \mathbf{b}_1} = \boldsymbol{\delta}^{(1)},
+\end{aligned}
+    \label{eq:mlp_backprop_1}
+\end{equation}
+dengan $\odot$ perkalian Hadamard dan $\mathbb{I}(\mathbf{z}^{(1)} > 0)$ turunan ReLU. Sinyal galat $\mathbf{W}_1^{\top}\boldsymbol{\delta}^{(1)}$ pada komponen visual kemudian merambat balik ke \textit{backbone} ResNet-18 setelah 5 epoch \textit{warmup} untuk memperbarui bobot melalui pengoptimal AdamW. Visualisasi menyeluruh \textit{forward pass} dan \textit{backward pass} model \textit{Student} 2 ditampilkan pada \ref{fig:multimodal_arch}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_student_resnet_flow.png}
+\caption{Visualisasi Alur \textit{Forward Pass} dan \textit{Backward Pass} Model \textit{Student} 2 (ResNet-18 Multi-Modal Fusion: Input Layer, Conv2D Residual, Pooling, Fusi 593D, Fully Connected Neural Network, Softmax, WCE Loss, dan Propagasi Balik).}
+\label{fig:multimodal_arch}
+\end{figure}
+
+Berdasarkan \ref{fig:multimodal_arch}, zona atas (\textit{Forward Pass}) memproses tiga cabang masukan secara paralel: cabang citra RGB $224\times 224\times 3$ mengalir melalui konvolusi residual ResNet-18 serta \textit{MaxPool/Global Average Pooling} menuju vektor 512 dimensi, cabang fotometri menghasilkan 77 fitur masker SAM 2 terstandardisasi, dan cabang klaster menambahkan 4 dimensi \textit{one-hot e-means}. Ketiga cabang digabungkan pada blok Fusi Fitur 593 dimensi sebelum melewati \textit{Fully Connected Neural Network} ($593 \to 128 \to 5$), aktivasi \textit{Softmax}, dan penghitungan kerugian \textit{Weighted Cross-Entropy}. Zona bawah (\textit{Backward Pass}) menunjukkan rambatan gradien balik dari kerugian menuju $\boldsymbol{\delta}^{(2)}$, $\boldsymbol{\delta}^{(1)}$, blok residual ResNet-18, hingga pembaruan bobot oleh AdamW.
+
+\subsection{Metrik Evaluasi Kuantitatif dan Kalibrasi Ambang Kepercayaan}
+Kinerja detektor dan klasifier diukur secara objektif menggunakan metrik standar \textit{Computer Vision} \cite{everingham2010voc, lin2014coco} serta kualitas kalibrasi probabilitas \cite{brier1950verification, guo2017calibration}:
+\begin{equation}
+\begin{aligned}
+    \mathrm{Precision}_c &= \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FP}_c}, \qquad
+    \mathrm{Recall}_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FN}_c}, \\
+    F_{1,c} &= \frac{2\,\mathrm{Precision}_c \cdot \mathrm{Recall}_c}{\mathrm{Precision}_c + \mathrm{Recall}_c},
+\end{aligned}
+    \label{eq:prf1}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \mathrm{Macro\text{-}F1} &= \frac{1}{C}\sum_{c=0}^{C-1} F_{1,c}, \\
+    \mathrm{mAP} &= \frac{1}{C}\sum_{c=0}^{C-1} \int_{0}^{1} p_{\mathrm{interp},c}(r)\, dr,
+\end{aligned}
+    \label{eq:map_macrof1}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \mathrm{BS}_{\mathrm{MSE}} &= \frac{1}{N \cdot C} \sum_{i=1}^{N} \sum_{c=0}^{C-1} \left(\hat{p}_{i,c} - \mathbb{I}(y_i = c)\right)^2, \\
+    \mathrm{BS}_{\mathrm{RMSE}} &= \sqrt{\mathrm{BS}_{\mathrm{MSE}}},
+\end{aligned}
+    \label{eq:brier}
+\end{equation}
+dengan $p_{\mathrm{interp},c}(r) = \max_{\tilde{r} \ge r} p_c(\tilde{r})$ presisi terinterpolasi. Kalibrasi ambang kepercayaan per kelas $\tau_c \in \{0{,}05, 0{,}10, \dots, 0{,}90\}$ dilakukan eksklusif pada split validasi (pencocokan \textit{greedy} pada $\mathrm{IoU} \ge 0{,}50$):
+\begin{equation}
+    \tau_c^{*} = \arg\max_{\tau \in \mathcal{T}} \frac{2\,\mathrm{TP}_c(\tau)}{2\,\mathrm{TP}_c(\tau) + \mathrm{FP}_c(\tau) + \mathrm{FN}_c(\tau)}.
+    \label{eq:thresh_opt}
+\end{equation}
+
+\subsection{Pelacakan Multi-Objek (ByteTrack), \textit{Fragment Stitching}, dan Penghitungan Pelintasan Garis}
+Pada video kontinu 25 fps, satu kendaraan muncul pada puluhan hingga ratusan \textit{frame} berurutan sehingga penghitungan berbasis deteksi mentah akan menghasilkan duplikasi masif. Untuk menjaga identitas unik kendaraan lintas \textit{frame}, digunakan pelacak ByteTrack \cite{zhang2022bytetrack, bewley2016sort} berbasis \textit{Kalman Filter} 8-dimensi:
+\begin{equation}
+    \mathbf{x}_t = \left[u_t,\; v_t,\; a_t,\; h_t,\; \dot{u}_t,\; \dot{v}_t,\; \dot{a}_t,\; \dot{h}_t\right]^{\top} \in \mathbb{R}^{8},
+    \label{eq:kalman_state}
+\end{equation}
+dengan persamaan prediksi dan pembaruan keadaan:
+\begin{equation}
+\begin{aligned}
+    \hat{\mathbf{x}}_{t|t-1} &= \mathbf{F}\hat{\mathbf{x}}_{t-1|t-1}, \\
+    \mathbf{P}_{t|t-1} &= \mathbf{F}\mathbf{P}_{t-1|t-1}\mathbf{F}^{\top} + \mathbf{Q},
+\end{aligned}
+    \label{eq:kalman_predict}
+\end{equation}
+\begin{equation}
+\begin{aligned}
+    \mathbf{K}_t &= \mathbf{P}_{t|t-1}\mathbf{H}^{\top}\left(\mathbf{H}\mathbf{P}_{t|t-1}\mathbf{H}^{\top} + \mathbf{R}\right)^{-1}, \\
+    \hat{\mathbf{x}}_{t|t} &= \hat{\mathbf{x}}_{t|t-1} + \mathbf{K}_t\left(\mathbf{z}_t - \mathbf{H}\hat{\mathbf{x}}_{t|t-1}\right).
+\end{aligned}
+    \label{eq:kalman_update}
+\end{equation}
+ByteTrack mengasosiasikan deteksi berkepercayaan tinggi ($\ge \tau_{\mathrm{high}} = 0{,}05$) pada tahap pertama dan deteksi berkepercayaan rendah ($\tau_{\mathrm{low}} = 0{,}02$ sampai $\tau_{\mathrm{high}}$) pada tahap kedua. Lintasan yang sempat terputus akibat oklusi disambungkan kembali melalui algoritma \textit{Track Fragment Stitching} apabila memiliki famili kendaraan sama, celah $1 \le t_b^{\mathrm{start}} - t_a^{\mathrm{end}} \le 50$ \textit{frame}, dan memenuhi:
+\begin{equation}
+\begin{aligned}
+    \mathrm{IoU}\!\left(B_a^{\mathrm{end}}, B_b^{\mathrm{start}}\right) &\ge 0{,}50 \\
+    \lor \quad \norm{\mathbf{c}\!\left(B_a^{\mathrm{end}}\right) - \mathbf{c}\!\left(B_b^{\mathrm{start}}\right)}_2 &\le 0{,}35 \cdot D\!\left(B_b^{\mathrm{start}}\right).
+\end{aligned}
+    \label{eq:stitching}
+\end{equation}
+
+Penghitungan unik kendaraan berlampu tidak standar menggunakan segmen garis hitung virtual horizontal pada $y_L = 0{,}72 H$ ($x \in [x_{L1}, x_{L2}]$ di dalam ROI) berpita histeresis $\delta_h = \max(3{,}0,\; 0{,}015 H)$:
+\begin{equation}
+    \psi(y_c) = \begin{cases}
+        -1, & y_c - y_L < -\delta_h, \\
+        0,  & |y_c - y_L| \le \delta_h, \\
+        +1, & y_c - y_L > +\delta_h.
+    \end{cases}
+    \label{eq:hysteresis}
+\end{equation}
+Suatu \texttt{vehicle\_id} berkelas \texttt{MobilTidakStandar} atau \texttt{MotorTidakStandar} dengan $N_{\mathrm{hits}} \ge 3$ dicatat tepat satu kali ketika mengalami transisi sisi stabil $\psi_{t_1} \neq \psi_{t_2}$ ($\psi_{t_1}, \psi_{t_2} \neq 0$) dengan $x_c \in [x_{L1}, x_{L2}]$, sebagaimana digambarkan pada \ref{fig:line_crossing_geom}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/fig_line_crossing_geom.png}
+\caption{Ilustrasi Geometris Poligon ROI, Pita Histeresis $\pm\delta_h$ di Sekitar Garis Hitung Virtual $y_L$, dan Syarat Transisi Pelintasan Satu Kali per Kendaraan.}
+\label{fig:line_crossing_geom}
+\end{figure}
+
+Berdasarkan \ref{fig:line_crossing_geom}, poligon ROI membatasi ruang pengamatan hanya pada badan jalan, sementara segmen garis hitung horizontal $y_L = 0{,}72H$ ditempatkan pada bagian bawah-tengah bidang pandang tempat ukuran piksel lampu kendaraan paling jelas sebelum meninggalkan kamera. Ketika pusat kotak kendaraan melaju dari sisi stabil atas ($\psi = -1$ pada waktu $t_1$) memasuki zona penyangga netral ($\psi = 0$) selebar $2\delta_h$, sistem belum menaikkan hitungan agar getaran koordinat \textit{bounding box} di sekitar garis tidak memicu penghitungan ganda. Kejadian pelintasan baru dicatat tepat satu kali saat kendaraan benar-benar menembus ke sisi stabil bawah ($\psi = +1$ pada waktu $t_2$), kemudian identitas kendaraan tersebut dikunci telah terhitung untuk sisa durasi rekaman.
+
+\subsection{Arsitektur Dasbor Interaktif \textit{Real-Time Playback}}
+Agar seluruh keluaran pelacakan dan penghitungan dapat dipresentasikan secara komunikatif sesuai semangat \textit{storytelling about data}, dirancang dasbor berbasis Streamlit dengan arsitektur sinkronisasi pemutaran \textit{real-time} (\ref{fig:dashboard_arch}). Karena pemutar bawaan Streamlit tidak menyediakan \textit{callback} waktu putar, dibangun peladen media HTTP lokal ringan yang mendukung permintaan \textit{byte-range} (\texttt{HTTP 206 Partial Content}) untuk mengalirkan video \textit{overlay} H.264 (varian dengan dan tanpa lapisan masker SAM 2) ke elemen HTML5 \texttt{<video>}.
+
+Pada setiap siklus \textit{requestAnimationFrame} dan peristiwa \texttt{timeupdate}, posisi waktu putar $t_{\mathrm{play}}$ dicocokkan menggunakan pencarian biner ($\mathcal{O}(\log N_e)$) terhadap daftar stempel waktu kejadian pelintasan $\{t_1^{\mathrm{cross}}, \dots, t_{N_e}^{\mathrm{cross}}\}$ sehingga angka kumulatif kendaraan tidak standar pada detik $t_{\mathrm{play}}$ selalu diperbarui secara seketika:
+\begin{equation}
+    C_{\mathrm{live}}(t_{\mathrm{play}}) = \sum_{i=1}^{N_e} \mathbb{I}\!\left(t_i^{\mathrm{cross}} \le t_{\mathrm{play}} + \varepsilon\right),
+    \qquad \varepsilon = 0{,}02\;\text{detik}.
+    \label{eq:realtime_count}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_dashboard_arch.png}
+\caption{Arsitektur Sinkronisasi Penghitungan \textit{Real-Time Playback} pada Dasbor Interaktif Streamlit.}
+\label{fig:dashboard_arch}
+\end{figure}
+
+Diagram arsitektur pada \ref{fig:dashboard_arch} memperlihatkan pemisahan antara jalur aliran berkas video dan jalur data kronologis kejadian pelintasan. Berkas video \textit{overlay} H.264 disalurkan melalui peladen HTTP lokal berprotokol \textit{byte-range} agar pengguna dapat menggeser posisi detik maupun mengganti tampilan masker SAM 2 secara instan tanpa membebani memori peramban. Secara paralel, catatan pelintasan garis diserialisasi ke format JSON dan disuntikkan ke dalam komponen pemutar HTML5 sehingga skrip JavaScript dapat mengevaluasi persamaan (\ref{eq:realtime_count}) pada setiap penyegaran layar, memperbarui angka penghitung kumulatif secara sinkron, serta menyediakan fitur lompat waktu (\textit{click-to-seek}) dari daftar kejadian langsung menuju detik pelintasan kendaraan terkait.

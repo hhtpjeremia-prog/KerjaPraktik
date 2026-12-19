@@ -1,0 +1,56 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Lampiran  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\DaftarLampiran
+
+\section{Logbook Kegiatan Kerja Praktek (Form KP-05) dan Dokumentasi Harian}
+Rincian catatan aktivitas harian Kerja Praktek pada Bidang Persandian dan Statistik Dinas Komunikasi dan Informatika Kabupaten Bogor (13 Juli -- 31 Agustus 2026) yang telah dicetak dan ditandatangani menggunakan formulir resmi Laporan Mingguan Kerja Praktek/Magang Departemen Matematika ITS (Form KP-05, Edisi Mei 2024), beserta foto dokumentasi kegiatan harian di lokasi Kerja Praktek, dilampirkan pada bagian ini setelah proses pemindaian (\textit{scanning}) selesai dilakukan.
+
+\vspace{0.5cm}
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{\centering\vspace{1.2cm}
+\textit{[Area Penyisipan Pindaian Logbook Resmi Form KP-05 (Bertanda Tangan Pembimbing Lapangan) dan Dokumentasi Foto Kegiatan Harian Kerja Praktek]}\\[0.4cm]
+\footnotesize Nomor Dokumen: Form KP-05 \quad|\quad Periode: 13 Juli -- 31 Agustus 2026
+\vspace{1.2cm}}}
+\end{center}
+% Setelah berkas scan PDF siap, simpan di folder files/ lalu aktifkan baris berikut:
+% \includepdf[pages=-]{files/Logbook_KP05.pdf}
+% \includepdf[pages=-]{files/Dokumentasi_Harian_KP.pdf}
+
+\clearpage
+\section{Ringkasan Hyperparameter dan Konfigurasi Pipeline}
+Seluruh eksperimen direkam secara deterministik dengan \textit{random seed} tetap dan diverifikasi melalui 22 pengujian unit logika sistem serta validasi integritas artefak. Rangkuman konfigurasi parameter utama pada setiap komponen komputasi disajikan pada \ref{tab:hyperparams}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Konfigurasi Parameter Utama Seluruh Tahap Komputasi.}
+\label{tab:hyperparams}
+\begin{tabular}{@{}L{3.1cm}L{6.6cm}@{}}
+\toprule
+\textbf{Komponen Sistem} & \textbf{Spesifikasi dan Parameter Aktif} \\
+\midrule
+Akuisisi \& Deduplikasi & 5 kanal CCTV ATCS (25 fps, 10 menit), dHash $8\times 9$, jarak Hamming $\le 4$ bit, jarak minimal sampel 30 \textit{frame}. \\
+Model \textit{Teacher} & Grounding DINO (\textit{Swin-Tiny}), 8 epoch \textit{fine-tuning}, $\tau_{\mathrm{box}}=0{,}25$, $\tau_{\mathrm{text}}=0{,}20$, NMS $\mathrm{IoU}=0{,}60$, $+10.758$ \textit{pseudo-box} latih. \\
+Segmentasi \& Fitur & SAM 2 (\textit{Hiera-Tiny}), 16.979 mask unik ($0\%$ kosong), 77 fitur numerik (35 HSV bbox + 35 HSV mask + 7 geometri), standardisasi $Z$-\textit{score} \textit{train-only}. \\
+Klasterisasi \textit{e-means} & Meta FAIR \textit{e-means} (backend PyTorch native), seleksi $k \in \{2,\dots,12\}$ (3 \textit{restarts}), terpilih $k^*=4$ ($\Delta\mathrm{BIC}=-21{,}75$), 5 epoch, \textit{batch size} 512. \\
+Detektor \textit{Student} & YOLO11n, resolusi $640\times 640$, \textit{batch} 8, maks. 60 epoch (\textit{patience} 20, berhenti ep. 53, terbaik ep. 33), \textit{seed} 20261026. \\
+Klasifier \textit{Student} & ResNet-18 (pretrained ImageNet) + fusi 77 fitur + 4 \textit{one-hot e-means} ($593 \to 128 \to 5$), \textit{Weighted Cross-Entropy}, lr $2\times 10^{-4}$, 40 epoch (5 warmup, terbaik ep. 6). \\
+Pelacakan \& Hitung & ByteTrack ($\tau_{\mathrm{high}}=0{,}05$, $\tau_{\mathrm{low}}=0{,}02$, \textit{buffer} 30, \textit{match} $0{,}80$), \textit{fragment stitching} (gap $\le 50$, $\mathrm{IoU}\ge 0{,}50$ atau jarak $\le 0{,}35D$), garis $y_L=0{,}72H$, histeresis $\pm 1{,}5\% H$, $N_{\mathrm{hits}}\ge 3$. \\
+Dasbor Presentasi & Streamlit + server HTTP lokal \textit{byte-range} (HTTP 206) + pemutar HTML5 sinkron \textit{requestAnimationFrame} + galeri \textit{crop} dengan/tanpa masker. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Berdasarkan \ref{tab:hyperparams}, setiap parameter kunci dipilih secara selaras antar-modul agar alur komputasi tetap efisien sekaligus bebas kebocoran data. Pada tahap prapemrosesan dan distilasi, jarak Hamming dHash dan ambang seleksi \textit{Teacher} ($\tau_{\mathrm{box}}=0{,}25$, $\tau_{\mathrm{text}}=0{,}20$, NMS $0{,}60$) mengendalikan volume kandidat \textit{pseudo-label} yang masuk ke tahap segmentasi SAM 2. Selanjutnya, standardisasi $Z$-\textit{score} dan pelatihan klasterisasi \textit{e-means} ($k^*=4$) dikunci eksklusif pada split latih sebelum parameter pelatihan YOLO11n (\textit{seed} 20261026) dan ResNet-18 Multi-Modal Fusion (laju belajar $2\times 10^{-4}$ dengan \textit{Weighted Cross-Entropy}) dijalankan. Seluruh nilai ambang pelacakan ByteTrack, penyambungan fragmen, dan pita histeresis garis virtual turut dibekukan dalam konfigurasi terpusat sehingga hasil penghitungan dan tayangan dasbor dapat direproduksi secara konsisten.
+
+\clearpage
+\section{Dokumentasi Visual Hasil Inferensi Multi-Kamera}
+Sampel visual hasil inferensi ujung-ke-ujung pada kelima titik CCTV Kabupaten Bogor---menampilkan kotak pembatas merah untuk kendaraan berlampu tidak standar, lapisan masker segmentasi SAM 2, garis hitung kuning, serta ringkasan prediksi klasifier atribut dan klaster \textit{e-means}---ditunjukkan pada \ref{fig:inference_lampiran}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figs/fig_inference_preview.png}
+\caption{Sampel Visual Inferensi Akhir pada Kelima Titik CCTV Kabupaten Bogor beserta Ringkasan Prediksi Klasifier dan Klaster \textit{e-means}.}
+\label{fig:inference_lampiran}
+\end{figure}
+
+Berdasarkan \ref{fig:inference_lampiran}, sistem mampu melokalisasi kendaraan berlampu tidak standar beserta masker segmentasi SAM 2 pada dua sampel \textit{frame} di masing-masing dari kelima titik CCTV, mulai dari ruas lebar Simpang Bappenda 1 dan Simpang Bappenda 2 hingga ruas beresolusi lebih rendah pada Simpang PDAM 2. Kotak pembatas berwarna merah dengan label identitas kendaraan tampak selaras dengan posisi sumber cahaya yang memiliki pendaran berlebih, sementara garis hitung kuning menandai batas evaluasi pelintasan unik pada bagian bawah poligon ROI. Pada bagian tajuk di atas tiap panel gambar, tercantum pula rekap jumlah prediksi per kelas dari klasifier atribut CNN serta sebaran anggota klaster \textit{e-means} (\texttt{C0} hingga \texttt{C3}) pada \textit{frame} tersebut sehingga mempermudah verifikasi kualitatif secara langsung oleh operator instansi.

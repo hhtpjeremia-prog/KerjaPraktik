@@ -1,0 +1,9 @@
+[project]
+name = "revisi-kp-headlight-distillation"
+version = "0.1.0"
+description = "Pendeteksi Objek Lampu Kendaraan Tidak Standar dengan Metode Distillation Pseudo-Labeling"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

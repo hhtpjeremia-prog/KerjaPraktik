@@ -1,0 +1,341 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab IV  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{HASIL DAN PEMBAHASAN}
+
+Pembahasan hasil pada bab ini disusun simetris mengikuti delapan tahapan metodologi pada Bab III, mulai dari akuisisi rekaman CCTV, pembersihan dan kurasi citra, anotasi dan distilasi model \textit{Teacher}, \textit{Exploratory Data Analysis} (EDA) fotometri HSV, pemodelan \textit{Student}, evaluasi kuantitatif, pelacakan ByteTrack, hingga implementasi dasbor \textit{real-time playback}, lalu ditutup dengan analisis kelebihan dan keterbatasan penelitian.
+
+\section{Hasil Akuisisi Data}
+Proses akuisisi melalui protokol HLS ATCS berhasil menghimpun sepuluh sesi rekaman malam hari dari lima titik persimpangan Kabupaten Bogor (total dua putaran perekaman berdurasi 600 detik per titik pada 2 Oktober 2026). Untuk evaluasi kontinu yang seragam tanpa penggandaan sesi, dipilih satu rekaman malam utama (pukul 18.57--19.45 WIB) per kamera dengan total 67.789 \textit{frame} ($2.713{,}6$ detik video pada $\approx 25$ fps). Rincian spesifikasi resolusi, luasan potongan poligon ROI, garis hitung virtual, dan pembagian split berbasis kamera disajikan pada \ref{tab:kamera_split}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Spesifikasi Lima Titik CCTV Kabupaten Bogor dan Pembagian Split Berbasis Kamera.}
+\label{tab:kamera_split}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Titik CCTV} & \textbf{Split} & \textbf{Resolusi} & \textbf{Crop ROI} & \textbf{Offset $(x_0, y_0)$} & \textbf{Garis $y_L$} & \textbf{Durasi (dtk)} & \textbf{Frame} \\
+\midrule
+Simpang Bappenda 1 & \textit{Train} & $704 \times 576$ & $527 \times 440$ & $(47, 133)$ & $415$ & $600{,}0$ & $15.000$ \\
+Simpang Bappenda 3 & \textit{Train} & $640 \times 480$ & $406 \times 347$ & $(45, 132)$ & $346$ & $600{,}0$ & $15.000$ \\
+Simpang Pemda 2    & \textit{Val}   & $640 \times 480$ & $508 \times 401$ & $(0, 76)$   & $346$ & $313{,}6$ & $7.839$  \\
+Simpang Bappenda 2 & \textit{Test}  & $640 \times 480$ & $514 \times 356$ & $(80, 123)$ & $346$ & $600{,}0$ & $15.000$ \\
+Simpang PDAM 2     & \textit{Test}  & $640 \times 360$ & $622 \times 334$ & $(15, 24)$  & $259$ & $600{,}0$ & $14.950$ \\
+\midrule
+\textbf{Total} & \textbf{5 Kamera} & --- & --- & --- & --- & \textbf{2.713,6} & \textbf{67.789} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Berdasarkan \ref{tab:kamera_split}, kelima kanal CCTV memiliki karakteristik resolusi asli yang heterogen, mulai dari $704 \times 576$ piksel pada Simpang Bappenda 1 hingga $640 \times 360$ piksel pada Simpang PDAM 2. Empat dari lima titik terekam penuh selama 600 detik (sekitar 15.000 \textit{frame}), sedangkan Simpang Pemda 2 memiliki durasi 313,6 detik (7.839 \textit{frame}) akibat pemutusan aliran HLS dari peladen publik di tengah sesi. Pengalokasian kamera secara terpisah---dua kamera latih, satu kamera validasi, dan dua kamera uji tahanan---memastikan bahwa performa model pada tahap evaluasi benar-benar mengukur kemampuan generalisasi terhadap sudut pandang, resolusi, dan latar jalan yang belum pernah dilihat selama pelatihan.
+
+\section{Hasil Cleaning Data (ROI, Penyetaraan Piksel, Sampling, dan Deduplikasi)}
+Pada tahap pembersihan, ekstraksi \textit{frame} dari rekaman menghasilkan 4.520 \textit{frame} kandidat mentah yang selanjutnya melewati penyaringan deduplikasi berbasis \textit{dHash} ($d_{\mathrm{Ham}} \le 4$ bit) serta kurasi sampel berjarak minimal 30 \textit{frame} antar-\textit{frame} dalam kamera yang sama. Setiap \textit{frame} unik dipotong mengikuti poligon ROI spesifik kamera dengan area luar dinetralkan menjadi hitam, dibatasi dimensi sisi maksimum $S_{\max} = 640$ piksel ($s = 1{,}0$ pada kelima kamera), dan disetarakan ke kanvas persegi penuh $640 \times 640$ melalui \textit{letterbox resizing} saat masuk ke \textit{input layer} detektor \textit{Student}. Visualisasi poligon ROI dan garis hitung virtual pada kelima kamera ditampilkan pada \ref{fig:roi_cameras}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_roi_cameras.png}
+\caption{Visualisasi Poligon ROI (Area Hijau) dan Garis Hitung Virtual (Garis Kuning, $y_L = 0{,}72H$) pada Kelima Titik CCTV.}
+\label{fig:roi_cameras}
+\end{figure}
+
+Pengamatan visual terhadap \ref{fig:roi_cameras} memperlihatkan bagaimana poligon ROI (area hijau) secara selektif melingkupi jalur kendaraan yang mengarah ke kamera sambil menyingkirkan area trotoar, papan reklame, serta lampu taman yang berpotensi memicu deteksi palsu. Garis kuning horizontal pada posisi $y_L = 0{,}72H$ ditempatkan melintang di dalam poligon pada zona dekat kamera agar bentuk lampu depan kendaraan terekam jelas sebelum keluar dari bidang pandang. Di samping itu, panel Simpang Bappenda 3 mengungkap temuan lapangan yang penting: tajuk pohon di sisi kanan bawah menghalangi sebagian ruas jalan, sehingga batas poligon ROI harus ditarik melengkung mengikuti celah pandang yang terbuka guna mencegah pantulan cahaya pada dedaunan mengganggu klasifikasi.
+
+\section{Hasil Annotation, Distilasi \textit{Teacher}, dan Segmentasi SAM 2}
+Tahap anotasi melalui Gerbang \textit{Human-in-the-Loop} (HITL) pertama terhadap proposal awal menghasilkan himpunan emas (\textit{gold set}) manual sebanyak 274 \textit{frame} terverifikasi untuk pengembangan model (195 \textit{frame} latih berisi 2.037 \textit{box} dan 79 \textit{frame} validasi berisi 1.202 \textit{box}; 2.072 kotak hasil koreksi proposal dan 1.167 kotak digambar manual) serta 254 \textit{frame} \textit{ground truth holdout} terisolasi pada kamera uji berisi 2.982 \textit{box} berlabel manual (1.763 koreksi dan 1.219 manual), dengan $0$ kotak berstatus \texttt{BelumDitentukan}.
+
+Model \textit{Teacher} (Grounding DINO \textit{Swin-Tiny}) di-\textit{fine-tune} selama delapan epoch menggunakan himpunan emas latih dan validasi. Perkembangan nilai fungsi kerugian selama proses \textit{fine-tuning} disajikan pada \ref{fig:teacher_training}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figs/fig_teacher_training.png}
+\caption{Kurva Penurunan Loss \textit{Fine-Tuning} Model \textit{Teacher} (Grounding DINO) Selama Delapan Epoch.}
+\label{fig:teacher_training}
+\end{figure}
+
+Berdasarkan \ref{fig:teacher_training}, kedua kurva kerugian mengalami penurunan yang curam dan sejalan sejak epoch pertama hingga epoch kedelapan tanpa gejala divergensi. Nilai \textit{train loss} turun sebesar $80{,}0\%$ dari $36.226{,}44$ pada epoch pertama menjadi $7.238{,}35$ pada epoch kedelapan, diikuti penurunan \textit{validation loss} sebesar $82{,}0\%$ dari $19.834{,}52$ menjadi $3.568{,}31$. Pola konvergensi yang mulus tersebut menandakan bahwa mekanisme \textit{cross-modality attention} Grounding DINO mampu beradaptasi dengan baik dari domain citra umum ke domain lampu kendaraan malam hari pada rekaman CCTV beresolusi rendah.
+
+Model \textit{Teacher} terbaik kemudian mendistilasi 10.758 \textit{pseudo-label} baru dari 631 \textit{frame} latih tak berlabel ($\tau_{\mathrm{box}}=0{,}25$, $\tau_{\mathrm{text}}=0{,}20$, NMS $\mathrm{IoU}=0{,}60$), sehingga data latih \textit{Student} meningkat lebih dari $6\times$ menjadi 12.795 \textit{box} (826 \textit{frame}), sedangkan split validasi dan uji tetap $100\%$ berlabel manual. Rincian komposisi jumlah \textit{bounding box} untuk kelima kelas lintas split disajikan pada \ref{tab:distribusi_kelas}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Komposisi Jumlah \textit{Bounding Box} Lima Kelas pada Split Train (Gold + Distilasi Teacher), Validation, dan Holdout Test.}
+\label{tab:distribusi_kelas}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Kelas} & \textbf{Gold Train} & \textbf{+Pseudo Teacher} & \textbf{Total Train} & \textbf{Gold Val} & \textbf{Holdout Test} \\
+\midrule
+\texttt{MobilStandar}      & $135$   & $0$      & $135$    & $209$   & $237$   \\
+\texttt{MobilTidakStandar} & $299$   & $2.015$  & $2.314$  & $168$   & $464$   \\
+\texttt{MotorStandar}      & $288$   & $1$      & $289$    & $257$   & $507$   \\
+\texttt{MotorTidakStandar} & $605$   & $5.080$  & $5.685$  & $401$   & $945$   \\
+\texttt{PantulanCahaya}    & $710$   & $3.662$  & $4.372$  & $167$   & $829$   \\
+\midrule
+\textbf{Total Objek} & \textbf{2.037} & \textbf{10.758} & \textbf{12.795} & \textbf{1.202} & \textbf{2.982} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Dari \ref{tab:distribusi_kelas} terungkap fenomena asimetri distilasi yang sangat memengaruhi dinamika pelatihan model \textit{Student}. Meskipun total kotak latih meningkat lebih dari enam kali lipat dari 2.037 menjadi 12.795 objek, nyaris seluruh 10.758 \textit{pseudo-label} yang dihasilkan model \textit{Teacher} terkonsentrasi pada tiga kelas berintensitas cahaya dominan, yaitu \texttt{MotorTidakStandar} ($+5.080$), \texttt{PantulanCahaya} ($+3.662$), dan \texttt{MobilTidakStandar} ($+2.015$). Sebaliknya, model \textit{Teacher} hanya menghasilkan satu tambahan kotak untuk \texttt{MotorStandar} dan nol kotak untuk \texttt{MobilStandar}, karena objek lampu standar memiliki intensitas lebih redup sehingga skor kepercayaan \textit{Teacher} jarang menembus ambang seleksi. Untuk memperlihatkan perbandingan proporsi ketimpangan kelas secara visual antara split latih, validasi, dan uji tahanan, distribusi kelas tersebut digambarkan pada \ref{fig:class_distribution}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_class_distribution.png}
+\caption{Perbandingan Distribusi Lima Kelas antara Data Latih (Gold + Distilasi Teacher), Validasi, dan Holdout Test.}
+\label{fig:class_distribution}
+\end{figure}
+
+Visualisasi batang pada \ref{fig:class_distribution} mempertegas kontras distribusi antara himpunan latih dan himpunan evaluasi murni. Pada split validasi (1.202 objek) dan \textit{holdout test} (2.982 objek), proporsi kelas \texttt{MobilStandar} dan \texttt{MotorStandar} masih cukup substansial (sekitar $25\%\text{--}39\%$ dari total objek), sedangkan pada split latih gabungan porsi kedua kelas standar tersebut menyusut tajam di bawah $3{,}5\%$ akibat lonjakan \textit{pseudo-label} kelas tidak standar dan pantulan. Kondisi ini menjelaskan secara langsung mengapa pembobotan kelas terbalik (\textit{Weighted Cross-Entropy}) pada klasifier \textit{Student} menjadi krusial agar model tidak mengabaikan kelas minoritas.
+
+Selanjutnya, seluruh 16.979 objek unik lintas split diproses menggunakan \textit{Foundation Model} SAM 2 (\textit{Hiera-Tiny}). Audit mutu segmentasi mencatat 0 masker kosong ($0{,}00\%$, jauh di bawah ambang toleransi $1{,}00\%$), memastikan seluruh objek memiliki topografi masker valid untuk ekstraksi 77 fitur numerik.
+
+\section{Hasil Exploratory Data Analysis (EDA) Fotometri HSV}
+Tahap EDA terhadap 3.239 objek himpunan emas menggali perbedaan kuantitatif rentang HSV dan ukuran kotak antar-kelas sebelum pemodelan \textit{Student}. Ringkasan statistik deskriptif fotometri dan geometri per kelas disajikan pada \ref{tab:eda_photometry}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Ringkasan Statistik Fotometri HSV dan Geometri Kotak Pembatas pada Himpunan Emas (3.239 Objek).}
+\label{tab:eda_photometry}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Kelas} & \textbf{Box} & \textbf{Med. $r_{\mathrm{bright}}$} & \textbf{P90 $r_{\mathrm{bright}}$} & \textbf{Med. $\bar{S}$} & \textbf{Mode $H_{\mathrm{dom}}$} & \textbf{Med. Lebar (px)} & \textbf{Med. $A_{\mathrm{rel}}$} \\
+\midrule
+\texttt{MobilStandar}      & $344$   & $0{,}080$ & $0{,}263$ & $17{,}245$ & $0$   & $57{,}5$ & $0{,}011$ \\
+\texttt{MobilTidakStandar} & $467$   & $0{,}138$ & $0{,}361$ & $28{,}870$ & $120$ & $54{,}3$ & $0{,}011$ \\
+\texttt{MotorStandar}      & $545$   & $0{,}076$ & $0{,}166$ & $21{,}089$ & $170$ & $25{,}0$ & $0{,}004$ \\
+\texttt{MotorTidakStandar} & $1.006$ & $0{,}112$ & $0{,}273$ & $22{,}040$ & $170$ & $24{,}0$ & $0{,}004$ \\
+\texttt{PantulanCahaya}    & $877$   & $0{,}102$ & $0{,}587$ & $20{,}939$ & $0$   & $26{,}4$ & $0{,}004$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Berdasarkan \ref{tab:eda_photometry}, terdapat pergeseran terukur pada indikator kecerahan dan warna antara lampu standar dan tidak standar di dalam famili kendaraan yang sama. Median \textit{bright ratio} ($V \ge 240$) pada \texttt{MobilTidakStandar} ($0{,}138$, P90 $= 0{,}361$) meningkat $72{,}5\%$ dibandingkan \texttt{MobilStandar} ($0{,}080$), disertai lonjakan median saturasi dari $17{,}245$ menjadi $28{,}870$ dan pergeseran modus \textit{dominant hue} ke \textit{bucket} $120$ (spektrum putih-dingin kebiruan khas LED modifikasi). Pola serupa terjadi pada sepeda motor, di mana median \textit{bright ratio} meningkat $47{,}4\%$ dari $0{,}076$ pada \texttt{MotorStandar} menjadi $0{,}112$ pada \texttt{MotorTidakStandar}. Sementara itu, dimensi spasial memisahkan famili kendaraan secara konsisten: median lebar kotak mobil berada pada kisaran $54{,}3\text{--}57{,}5$ piksel ($A_{\mathrm{rel}} = 0{,}011$), lebih dari dua kali lipat lebar sepeda motor ($24{,}0\text{--}25{,}0$ piksel, $A_{\mathrm{rel}} = 0{,}004$). Sebaran lengkap keempat indikator EDA tersebut divisualisasikan pada \ref{fig:eda_photometry}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_eda_photometry.png}
+\caption{Hasil \textit{Exploratory Data Analysis} (EDA) Distribusi \textit{Bright Ratio} ($V\ge 240$), Saturasi, \textit{Dominant Hue}, dan Lebar Kotak Pembatas pada 3.239 Objek Himpunan Emas.}
+\label{fig:eda_photometry}
+\end{figure}
+
+Keempat panel sebaran pada \ref{fig:eda_photometry} memperlihatkan alasan matematis mengapa aturan ambang keras (\textit{hard threshold}) berbasis HSV tunggal tidak memadai untuk klasifikasi akhir. Meskipun median kecerahan dan saturasi kelas tidak standar lebih tinggi, rentang kuartil \textit{bright ratio} dan saturasi antar-kelas masih saling beririsan secara substansial. Khususnya, kelas \texttt{PantulanCahaya} memiliki ekor sebaran kanan yang sangat panjang (persentil ke-90 \textit{bright ratio} mencapai $0{,}587$), sehingga aturan sederhana berbasis piksel terang akan keliru menganggap pantulan aspal yang silau sebagai kendaraan berlampu tidak standar. Temuan inilah yang mendasari keputusan untuk mengekstrak 77 fitur fotometri--geometri berbasis masker SAM 2 dan memadukannya dengan jaringan konvolusional pada tahap pemodelan \textit{Student}.
+
+\section{Hasil Modelling Student Models (Klasterisasi \textit{e-means}, YOLO11n, dan ResNet-18 Fusion)}
+
+\subsection{Klasterisasi \textit{e-means} dan Seleksi $k$ Berbasis BIC}
+Klasterisasi \textit{e-means} pada 12.795 vektor fitur latih terstandardisasi (77 dimensi) dievaluasi untuk seluruh kandidat jumlah klaster $k \in \{2,\dots,12\}$ dengan tiga kali inisialisasi acak per kandidat. Ringkasan nilai objektif kuantisasi rata-rata, simpangan baku antar-\textit{restart}, dan nilai $\Delta\mathrm{BIC}$ disajikan pada \ref{tab:emeans_bic}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Hasil Seleksi Jumlah Klaster \textit{e-means} Berdasarkan Nilai Objektif Kuantisasi dan $\Delta\mathrm{BIC}$.}
+\label{tab:emeans_bic}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{Kandidat $k$} & \textbf{Mean Objective} & \textbf{Std. Deviasi} & \textbf{$\Delta\mathrm{BIC}$ vs Linear} & \textbf{Status} \\
+\midrule
+$2$  & $66{,}1916$ & $0{,}0040$ & ---         & Kandidat batas \\
+$3$  & $60{,}9946$ & $0{,}1110$ & $-12{,}8625$ & Tidak terpilih \\
+\textbf{4} & \textbf{57,9872} & \textbf{0,0666} & \textbf{-21,7457} & \textbf{Terpilih (Optimal)} \\
+$5$  & $55{,}5574$ & $0{,}0263$ & $-21{,}4379$ & Tidak terpilih \\
+$6$  & $53{,}4189$ & $0{,}1271$ & $-16{,}1844$ & Tidak terpilih \\
+$7$  & $51{,}7014$ & $0{,}3044$ & $-10{,}6942$ & Tidak terpilih \\
+$8$  & $50{,}5142$ & $0{,}1550$ & $-6{,}4489$  & Tidak terpilih \\
+$9$  & $48{,}7700$ & $0{,}1435$ & $-4{,}0487$  & Tidak terpilih \\
+$10$ & $46{,}9426$ & $0{,}1161$ & $-2{,}2742$  & Tidak terpilih \\
+$11$ & $46{,}0349$ & $0{,}5000$ & $+0{,}0557$  & Tidak terpilih \\
+$12$ & $44{,}8904$ & $0{,}3229$ & ---         & Kandidat batas \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Dari \ref{tab:emeans_bic} terlihat bahwa nilai objektif kuantisasi terus menurun seiring bertambahnya jumlah klaster dari $66{,}1916$ ($k=2$) hingga $44{,}8904$ ($k=12$), disertai simpangan baku yang sangat kecil ($< 0{,}12$ pada rentang $k \le 5$), menandakan stabilitas konvergensi \textit{e-means} yang tinggi. Nilai $\Delta\mathrm{BIC}$ paling negatif dicapai pada $k^* = 4$ sebesar $-21{,}7457$, unggul tipis atas $k = 5$ ($-21{,}4379$) dan jauh lebih baik dibandingkan kandidat lebih besar yang mulai mengalami penurunan manfaat marjinal. Pelatihan final 5 epoch pada $k^* = 4$ menurunkan objektif total dari $769.520{,}86$ menjadi $741.625{,}80$ dengan distribusi keanggotaan yang seimbang: Klaster 0 (3.031 objek), Klaster 1 (2.430 objek), Klaster 2 (6.088 objek), dan Klaster 3 (1.246 objek). Profil kurva seleksi titik \textit{elbow} ini ditampilkan pada \ref{fig:emeans_k_selection}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_emeans_k_selection.png}
+\caption{Kurva Objektif Kuantisasi \textit{e-means} (Kiri) dan Nilai $\Delta\mathrm{BIC}$ Seleksi Titik \textit{Elbow} Optimal pada $k=4$ (Kanan).}
+\label{fig:emeans_k_selection}
+\end{figure}
+
+Panel kiri \ref{fig:emeans_k_selection} memperlihatkan penurunan curam galat kuantisasi dari $k=2$ menuju $k=4$ sebelum kemiringan kurva mulai melandai secara konsisten untuk $k \ge 5$. Panel kanan menegaskan secara kuantitatif titik tekuk tersebut melalui lembah minimum $\Delta\mathrm{BIC}$ pada $k=4$, di mana model linear tersegmentasi memberikan kesesuaian terbaik terhadap data dibandingkan tren linear tunggal. Pemilihan $k^* = 4$ berbasis BIC ini menjamin bahwa fitur pengkodean \textit{one-hot} klaster yang diteruskan ke klasifier multi-modal bersifat ringkas, informatif, dan terhindar dari fragmentasi klaster berlebihan.
+
+\subsection{Dinamika Pelatihan Detektor YOLO11n dan Klasifier ResNet-18 Fusion}
+Detektor \textit{Student} YOLO11n dilatih menerima citra masukan penuh $640 \times 640$ (konvolusi 2D dan aktivasi SiLU, \textit{batch size} 8, \textit{seed} 20261026, \textit{patience} 20 epoch). Perkembangan fungsi kerugian dan metrik deteksi selama 53 epoch pelatihan ditampilkan pada \ref{fig:yolo_curves}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_yolo_training_curves.png}
+\caption{Kurva \textit{Loss}, Precision, Recall, dan mAP Detektor \textit{Student} (YOLO11n) pada Split Latih dan Validasi Selama 53 Epoch.}
+\label{fig:yolo_curves}
+\end{figure}
+
+Berdasarkan \ref{fig:yolo_curves}, seluruh komponen kerugian latih (regresi kotak CIoU, klasifikasi, dan DFL) menurun mulus sepanjang 53 epoch, sementara kurva kerugian validasi mulai mendatar setelah melewati epoch ke-25. Keseimbangan terbaik antara \textit{precision}, \textit{recall}, dan $\mathrm{mAP@50}$ pada kamera validasi tercapai pada epoch ke-33, sehingga mekanisme \textit{early stopping} dengan \textit{patience} 20 menghentikan pelatihan secara otomatis pada epoch ke-53 dan mempertahankan bobot terbaik dari epoch ke-33. Kesenjangan moderat antara kerugian latih dan validasi mencerminkan perbedaan sudut kamera antara Simpang Bappenda 1/3 (latih) dan Simpang Pemda 2 (validasi), sekaligus mengonfirmasi pentingnya skema evaluasi lintas kamera.
+
+Sementara itu, klasifier atribut \textit{Student} (ResNet-18 Multi-Modal Fusion dengan masukan citra $224 \times 224$, 77 fitur masker SAM 2, dan 4 fitur \textit{one-hot e-means}) dilatih selama 40 epoch (5 epoch \textit{warmup} kepala klasifikasi dilanjutkan \textit{fine-tuning} penuh, laju belajar $2\times 10^{-4}$, fungsi kerugian \textit{Weighted Cross-Entropy}). Dinamika pelatihan dan perbandingannya terhadap garis acuan \textit{holdout test} disajikan pada \ref{fig:cnn_curves}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_cnn_training_curves.png}
+\caption{Kurva \textit{Loss}, Akurasi, Macro-$F_1$, dan Brier RMSE Klasifier Atribut \textit{Student} (Train, Val, dan Garis Acuan Holdout Test) Selama 40 Epoch.}
+\label{fig:cnn_curves}
+\end{figure}
+
+Dari keempat panel pada \ref{fig:cnn_curves} tampak pola pembelajaran cepat yang segera diikuti \textit{overfitting} apabila pelatihan dilanjutkan terlalu lama. Nilai \textit{validation loss} minimum tercapai pada epoch ke-6 ($\mathcal{L}_{\mathrm{val}} = 1{,}4695$, akurasi validasi $51{,}75\%$, $\mathrm{Macro\text{-}F1}_{\mathrm{val}} = 51{,}76\%$), sedangkan setelah epoch ke-6 nilai \textit{train loss} terus meluncur mendekati nol dan akurasi latih mendekati $100\%$ sementara \textit{validation loss} dan Brier RMSE validasi menanjak tajam. Mekanisme pemilihan \textit{checkpoint} terbaik berdasarkan kerugian validasi minimum pada epoch ke-6 terbukti efektif menjaga daya generalisasi, terlihat dari garis acuan \textit{holdout test} yang justru melampaui capaian validasi baik pada akurasi ($67{,}27\%$), Macro-$F_1$ ($60{,}38\%$), maupun kalibrasi Brier RMSE ($0{,}2992$).
+
+\section{Hasil Evaluasi Model dan Kalibrasi Ambang}
+Evaluasi detektor YOLO11n dilakukan pada 79 \textit{frame} validasi dari kamera tak terlihat (Simpang Pemda 2, berisi 1.202 objek manual), disertai kalibrasi ambang kepercayaan optimal $\tau_c^*$ berbasis maksimasi skor $F_1$ per kelas. Ringkasan hasil evaluasi dan ambang terkalibrasi ditampilkan pada \ref{tab:yolo_val}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Performa Detektor \textit{Student} (YOLO11n) dan Kalibrasi Ambang Kepercayaan pada Split Validasi (79 Frame, 1.202 Objek).}
+\label{tab:yolo_val}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Kelas} & \textbf{Instansi} & \textbf{Box-P} & \textbf{Box-R} & \textbf{mAP@50} & \textbf{mAP@50:95} & \textbf{Ambang $\tau_c^*$} \\
+\midrule
+\texttt{MobilStandar}      & $209$ & $0{,}6932$ & $0{,}2487$ & $0{,}5145$ & $0{,}2253$ & $0{,}05$ \\
+\texttt{MobilTidakStandar} & $168$ & $0{,}2579$ & $0{,}6726$ & $0{,}3098$ & $0{,}1518$ & $0{,}20$ \\
+\texttt{MotorStandar}      & $257$ & $0{,}4734$ & $0{,}2490$ & $0{,}3992$ & $0{,}1534$ & $0{,}05$ \\
+\texttt{MotorTidakStandar} & $401$ & $0{,}2385$ & $0{,}8254$ & $0{,}4472$ & $0{,}1803$ & $0{,}50$ \\
+\texttt{PantulanCahaya}    & $167$ & $0{,}0871$ & $0{,}6707$ & $0{,}2683$ & $0{,}0943$ & $0{,}40$ \\
+\midrule
+\textbf{Keseluruhan (Macro)} & \textbf{1.202} & \textbf{0,3500} & \textbf{0,5333} & \textbf{0,3878} & \textbf{0,1610} & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Berdasarkan \ref{tab:yolo_val}, detektor YOLO11n mencapai rata-rata makro Box-Precision sebesar $0{,}3500$, Box-Recall sebesar $0{,}5333$, $\mathrm{mAP@50}$ sebesar $0{,}3878$, dan $\mathrm{mAP@50:95}$ sebesar $0{,}1610$. Terdapat kontras karakteristik yang tajam antar-kelas: kedua kelas standar (\texttt{MobilStandar} dan \texttt{MotorStandar}) memiliki presisi tinggi ($0{,}6932$ dan $0{,}4734$) namun \textit{recall} rendah ($\approx 0{,}25$), sehingga kalibrasi menetapkan ambang optimal rendah ($\tau_c^* = 0{,}05$). Sebaliknya, kelas tidak standar dan pantulan memiliki \textit{recall} tinggi ($0{,}67\text{--}0{,}83$) tetapi presisi rendah karena banyak prediksi tumpang tindih, sehingga kalibrasi menaikkan ambang menjadi $0{,}20\text{--}0{,}50$. Pola kebingungan prediksi detektor pada split validasi diperlihatkan lebih rinci melalui matriks kebingungan pada \ref{fig:yolo_cm}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figs/fig_yolo_confusion_matrix.png}
+\caption{\textit{Confusion Matrix} Ternormalisasi Detektor \textit{Student} (YOLO11n) pada Split Validasi.}
+\label{fig:yolo_cm}
+\end{figure}
+
+Matriks kebingungan ternormalisasi pada \ref{fig:yolo_cm} mengonfirmasi keterbatasan detektor satu tahap apabila dibebani tugas klasifikasi halus secara mandiri. Terlihat bahwa sebagian besar galat detektor terjadi dalam bentuk pergeseran prediksi dari kelas \texttt{MobilStandar} menuju \texttt{MobilTidakStandar} dan dari \texttt{MotorStandar} menuju \texttt{MotorTidakStandar}, serta sejumlah objek kecil atau redup yang tidak terdeteksi dan masuk ke kolom latar belakang (\textit{background}). Temuan ini memperkuat desain arsitektur dua tahap pada sistem, yakni memanfaatkan YOLO11n secara khusus sebagai penemu lokasi kandidat kotak dan mendelegasikan keputusan kelas akhir kepada klasifier atribut multi-modal ResNet-18.
+
+Selanjutnya, evaluasi holistik lima kelas pada 2.982 objek \textit{ground truth holdout} dari dua kamera uji terpisah (Simpang Bappenda 2 dan Simpang PDAM 2) diukur pada model klasifier atribut akhir ResNet-18 Multi-Modal Fusion, sementara evaluasi \textit{holdout} detektor diarahkan pada verifikasi lokalisasi taksonomi dasar kendaraan dan pantulan. Rincian metrik evaluasi per kelas klasifier atribut disajikan pada \ref{tab:cnn_test}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Evaluasi Per Kelas Klasifier Atribut \textit{Student} pada Himpunan Holdout Test (254 Frame, 2.982 Objek pada 2 Kamera Uji).}
+\label{tab:cnn_test}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Kelas} & \textbf{Support} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} \\
+\midrule
+\texttt{MobilStandar}      & $237$   & $50{,}00$ & $21{,}10$ & $29{,}67$ \\
+\texttt{MobilTidakStandar} & $464$   & $63{,}50$ & $82{,}11$ & $71{,}62$ \\
+\texttt{MotorStandar}      & $507$   & $53{,}72$ & $58{,}38$ & $55{,}95$ \\
+\texttt{MotorTidakStandar} & $945$   & $72{,}22$ & $53{,}65$ & $61{,}57$ \\
+\texttt{PantulanCahaya}    & $829$   & $75{,}02$ & $93{,}12$ & $83{,}10$ \\
+\midrule
+\textbf{Macro Average} & \textbf{2.982} & \textbf{62,89} & \textbf{61,67} & \textbf{60,38} \\
+\textbf{Overall Accuracy} & \textbf{2.982} & \multicolumn{3}{c}{\textbf{67,27\%} \quad (Brier RMSE = \textbf{0,2992})} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Hasil pada \ref{tab:cnn_test} menunjukkan bahwa klasifier atribut multi-modal mencapai akurasi keseluruhan sebesar $67{,}27\%$, Macro-Precision $62{,}89\%$, Macro-Recall $61{,}67\%$, Macro-F1 $60{,}38\%$, serta Brier RMSE sebesar $0{,}2992$ pada dua kamera yang sepenuhnya baru. Kinerja tertinggi diraih pada kelas \texttt{PantulanCahaya} ($F_1 = 83{,}10\%$ dengan \textit{recall} $93{,}12\%$) dan \texttt{MobilTidakStandar} ($F_1 = 71{,}62\%$ dengan \textit{recall} $82{,}11\%$), menunjukkan keandalan model dalam menyaring gangguan pantulan aspal sekaligus menangkap mobil berlampu silau. Di sisi lain, \texttt{MotorTidakStandar} mencatat presisi tinggi ($72{,}22\%$) tetapi \textit{recall} moderat ($53{,}65\%$), sedangkan \texttt{MobilStandar} masih menjadi kelas terlemah ($F_1 = 29{,}67\%$, \textit{recall} $21{,}10\%$) sebagai dampak langsung kelangkaan \textit{pseudo-label} kelas standar pada tahap distilasi. Perbandingan visual ketiga metrik antar-kelas tersebut ditampilkan pada \ref{fig:cnn_per_class}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/fig_cnn_per_class_metrics.png}
+\caption{Perbandingan Precision, Recall, dan F1-Score Per Kelas Klasifier Atribut \textit{Student} pada Holdout Test.}
+\label{fig:cnn_per_class}
+\end{figure}
+
+Grafik batang berkelompok pada \ref{fig:cnn_per_class} memudahkan pembacaan profil keseimbangan (\textit{trade-off}) antara presisi dan \textit{recall} pada tiap kelas target. Pada \texttt{PantulanCahaya} dan \texttt{MobilTidakStandar}, batang \textit{recall} menjulang melampaui presisi sehingga model cenderung agresif menangkap sebagian besar kejadian pada kedua kelas tersebut. Sebaliknya, pada \texttt{MobilStandar} terlihat jurang lebar antara presisi ($50{,}00\%$) dan \textit{recall} ($21{,}10\%$), menandakan bahwa meskipun prediksi \texttt{MobilStandar} cukup selektif, mayoritas mobil standar justru tergeser ke kelas lain. Adapun pada \texttt{MotorStandar} dan \texttt{MotorTidakStandar}, selisih antar-metrik relatif lebih rapat dengan skor $F_1$ berada di kisaran $56\%\text{--}62\%$. Untuk menelusuri secara persis kelas mana yang saling tertukar pada 2.982 objek uji tersebut, matriks kebingungan eksak $5 \times 5$ ditampilkan pada \ref{fig:cnn_cm}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figs/fig_cnn_confusion_matrix.png}
+\caption{\textit{Confusion Matrix} Eksak $5 \times 5$ Klasifier Atribut \textit{Student} pada 2.982 Objek Holdout Test (Jumlah Absolut dan Proporsi Recall Baris).}
+\label{fig:cnn_cm}
+\end{figure}
+
+Dari \ref{fig:cnn_cm} teridentifikasi tiga pola struktural yang sangat penting bagi interpretasi ilmiah model. Pertama, pemisahan \texttt{PantulanCahaya} berjalan sangat solid dengan $772$ dari $829$ objek terklasifikasi benar ($93{,}1\%$ \textit{recall}), membuktikan bahwa fitur topografi masker SAM 2 berhasil membedakan pendaran difus di aspal dari sumber cahaya kendaraan. Kedua, kekeliruan lintas famili antara mobil dan sepeda motor sangat rendah, yakni hanya $3{,}6\%$ objek mobil yang tertukar ke kelas motor dan $1{,}9\%$ objek motor yang tertukar ke kelas mobil. Ketiga, mayoritas kesalahan klasifikasi terkonsentrasi di dalam famili kendaraan yang sama---khususnya $171$ objek \texttt{MobilStandar} yang diprediksi sebagai \texttt{MobilTidakStandar} serta $240$ objek \texttt{MotorTidakStandar} yang diprediksi sebagai \texttt{MotorStandar}---yang berkorelasi erat dengan ketimpangan komposisi \textit{pseudo-label} \textit{Teacher} pada \ref{tab:distribusi_kelas} dan ambiguitas visual lampu berintensitas batas pada kamera beresolusi rendah.
+
+\section{Hasil Pelacakan ByteTrack dan Penghitungan Pelintasan Garis}
+Pada dua kamera uji resmi (Simpang Bappenda 2 dan Simpang PDAM 2), alur inferensi video kontinu memproses $806.095$ deteksi mentah, menyaring $288.189$ deteksi lolos ambang, membentuk $2.263$ lintasan mentah ByteTrack, dan menyambung $229$ fragmen terputus menjadi 2.034 kendaraan unik. Kendaraan berlampu tidak standar yang benar-benar melintasi garis hitung virtual ($y_L = 0{,}72H$, histeresis $\pm 1{,}5\% H$, $N_{\mathrm{hits}} \ge 3$) berjumlah 753 pelintasan resmi (244 mobil tidak standar dan 509 motor tidak standar), sedangkan tiga kamera split latih/validasi mencatat 919 pelintasan tambahan pada mode presentasi. Rincian jumlah pelintasan dan laju per menit pada kelima titik CCTV disajikan pada \ref{tab:hasil_counting}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Ringkasan Hasil Penghitungan Pelintasan Garis Virtual Kendaraan Berlampu Tidak Standar pada Lima Titik CCTV.}
+\label{tab:hasil_counting}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Titik CCTV} & \textbf{Split} & \textbf{Cakupan} & \textbf{Mobil Tdk. Standar} & \textbf{Motor Tdk. Standar} & \textbf{Total Crossing} & \textbf{Laju (kend./menit)} \\
+\midrule
+Simpang Bappenda 2 & \textit{Test}  & Resmi      & $153$ & $340$ & $\mathbf{493}$ & $49{,}3$ \\
+Simpang PDAM 2     & \textit{Test}  & Resmi      & $91$  & $169$ & $\mathbf{260}$ & $26{,}0$ \\
+\midrule
+\multicolumn{3}{l}{\textbf{Subtotal Evaluasi Resmi (Split Test)}} & \textbf{244} & \textbf{509} & \textbf{753} & \textbf{37,7 (rerata)} \\
+\midrule
+Simpang Bappenda 1 & \textit{Train} & Presentasi & $128$ & $234$ & $362$ & $36{,}2$ \\
+Simpang Bappenda 3 & \textit{Train} & Presentasi & $117$ & $178$ & $295$ & $29{,}5$ \\
+Simpang Pemda 2    & \textit{Val}   & Presentasi & $62$  & $200$ & $262$ & $50{,}1$ \\
+\midrule
+\multicolumn{3}{l}{\textbf{Total Seluruh Kamera (Inspeksi Visual)}} & \textbf{551} & \textbf{1.121} & \textbf{1.672} & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Berdasarkan \ref{tab:hasil_counting}, pada cakupan evaluasi resmi tercatat perbedaan kepadatan lintas lokasi yang nyata: Simpang Bappenda 2 menghasilkan 493 pelintasan (laju $49{,}3$ kendaraan/menit), hampir dua kali lipat Simpang PDAM 2 yang mencatat 260 pelintasan ($26{,}0$ kendaraan/menit), dengan rata-rata gabungan $37{,}7$ kendaraan/menit. Pada seluruh titik pemantauan (1.672 pelintasan total yang $100\%$ bergerak ke arah \texttt{down}), sepeda motor berlampu tidak standar konsisten mendominasi dengan proporsi sekitar dua pertiga dari seluruh kejadian (1.121 motor berbanding 551 mobil, atau $67{,}0\%$ pada seluruh kamera dan $67{,}6\%$ pada split uji). Selain itu, perbandingan terhadap 205.648 deteksi kotak per \textit{frame} pada split uji membuktikan bahwa tanpa modul ByteTrack, \textit{fragment stitching}, dan garis histeresis akan terjadi faktor duplikasi sebesar $161{,}36\times$. Perbandingan volume antar-titik dan dinamika akumulasi pelintasan sepanjang waktu rekaman divisualisasikan pada \ref{fig:counting_results}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_counting_results.png}
+\caption{Jumlah Pelintasan Garis Kendaraan Berlampu Tidak Standar per Titik CCTV (Kiri) dan Kurva Akumulasi \textit{Real-Time} terhadap Waktu Rekaman (Kanan).}
+\label{fig:counting_results}
+\end{figure}
+
+Panel kiri pada \ref{fig:counting_results} menggambarkan komposisi mobil dan sepeda motor berlampu tidak standar secara berdampingan pada kelima persimpangan, sekaligus menonjolkan bahwa rasio dominasi sepeda motor tetap bertahan baik pada ruas bervolume tinggi (Simpang Bappenda 2) maupun ruas bervolume sedang (Simpang PDAM 2 dan Simpang Bappenda 3). Sementara itu, panel kanan memperlihatkan kurva akumulasi kejadian pelintasan terhadap waktu rekaman dalam detik: kemiringan garis yang curam dan relatif stabil pada Simpang Bappenda 2 dan Simpang Pemda 2 menandakan arus kendaraan silau yang mengalir hampir tanpa jeda sepanjang periode pengamatan malam, sedangkan kurva Simpang Pemda 2 berhenti pada detik ke-313,6 sesuai durasi rekaman yang tersedia. Pola tangga kecil yang sesekali mendatar pada beberapa detik di tiap kurva mencerminkan siklus lampu lalu lintas persimpangan ketika arus kendaraan berhenti sementara sebelum kembali melaju melewati garis hitung virtual.
+
+\section{Hasil Implementasi Dasbor \textit{Real-Time Playback}}
+Seluruh artefak pelacakan, sepuluh berkas video \textit{overlay} H.264 ($44\text{--}83$ MB per berkas untuk varian bermasker dan tanpa masker SAM 2), $2.876$ galeri \textit{crop} kejadian, serta grafik evaluasi model diintegrasikan ke dalam dasbor Streamlit. Hasil pengujian otomatis (\textit{state verification} dan pengujian peladen media lokal) memverifikasi bahwa:
+\begin{enumerate}[leftmargin=0.8cm, noitemsep]
+    \item Peladen media HTTP lokal mengembalikan respons \texttt{206 Partial Content} secara presisi sehingga pengguna dapat memutar, menjeda, mengubah kecepatan ($0{,}5\times\text{--}2{,}0\times$), dan menggeser garis waktu video secara instan.
+    \item Sinkronisasi \textit{real-time} (\ref{eq:realtime_count}) membuat penghitung kumulatif total, mobil tidak standar, motor tidak standar, serta banner notifikasi kendaraan terakhir bertambah persis saat kendaraan melewati garis kuning di layar, dilengkapi fitur \textit{click-to-seek} pada log pelintasan dan tombol alih masker SAM 2 tanpa mereset posisi detik pemutaran.
+    \item Keempat siklus status dasbor (\textit{empty}, \textit{partial}, \textit{error}, dan \textit{ready}) serta 22 pengujian unit logika pipeline seluruhnya lolos tanpa galat.
+\end{enumerate}
+
+\section{Analisis Kelebihan dan Keterbatasan Penelitian}
+
+\subsection{Kelebihan Penelitian}
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Skalabilitas anotasi melalui distilasi \textit{Teacher--Student}. Paradigma distilasi berhasil memperluas data latih lebih dari $6\times$ ($2.037 \to 12.795$ objek) dengan disiplin pemisahan kamera penuh pada validasi dan \textit{holdout test} sehingga evaluasi tetap bebas kebocoran spasial.
+    \item Ketahanan tinggi terhadap pantulan cahaya. Fusi ResNet-18, 77 fitur \textit{mask-aware} SAM 2 ($0\%$ masker kosong), dan klaster \textit{e-means} terseleksi BIC menghasilkan \textit{recall} \texttt{PantulanCahaya} sebesar $93{,}12\%$ serta pemisahan famili mobil dan motor di atas $96\%$.
+    \item Eliminasi penghitungan ganda dan transparansi audit. Integrasi ByteTrack, \textit{fragment stitching}, dan garis virtual berpita histeresis mencegah duplikasi $161{,}36\times$, sementara dasbor \textit{real-time playback} memudahkan audit visual secara langsung oleh instansi.
+\end{enumerate}
+
+\subsection{Keterbatasan Penelitian dan Pengawasan Kualitas Data}
+Selain keterbatasan teknis komputasi, kelemahan utama yang perlu digarisbawahi pada penelitian ini adalah sistem pengawasan kualitas data (\textit{data quality governance}) yang masih belum optimal, tercermin dari empat bukti konkret berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Deduplikasi baru mengandalkan \textit{dHash} tanpa verifikasi struktural SSIM. Penyaringan \textit{frame} berulang pada tahap \textit{cleaning} hanya menggunakan jarak Hamming \textit{dHash} ($\le 4$ bit) dan belum disertai lapisan verifikasi berbasis galat/kemiripan struktural seperti SSIM (\ref{eq:ssim}), sehingga sensitivitas terhadap perubahan kecil pada cahaya lokal masih terbatas.
+    \item Tidak adanya audit manual penuh pada 10.758 \textit{pseudo-label} hasil distilasi \textit{Teacher}. Gerbang HITL kedua pasca-\textit{Teacher} belum dijalankan secara menyeluruh terhadap seluruh 10.758 kotak \textit{pseudo-label} split latih. Akibatnya, bias asimetri \textit{Teacher} yang nyaris tidak memproduksi proposal kelas \texttt{MobilStandar} ($+0$) dan \texttt{MotorStandar} ($+1$) langsung mengalir ke pelatihan \textit{Student} dan menekan \textit{recall} \texttt{MobilStandar} hingga $21{,}10\%$.
+    \item Anotasi manual tunggal tanpa uji reliabilitas antar-anotator. Penyusunan \textit{gold set} dan \textit{holdout ground truth} dikerjakan oleh satu anotator tanpa pengujian konsistensi antar-penilai seperti koefisien \textit{Cohen's Kappa} ($\kappa$) \cite{cohen1960kappa}, padahal batas persepsi antara lampu standar terang dan lampu silau bersifat subjektif.
+    \item Ketiadaan protokol inspeksi kualitas fisik kamera berkala. Belum adanya pengawasan kondisi lapangan membuat oklusi fisik seperti tajuk pohon di titik Simpang Bappenda 3 baru terdeteksi pada tahap pemotongan ROI, mengurangi efektivitas cakupan jalan.
+\end{enumerate}
+
+Di samping aspek kualitas data di atas, terdapat tiga batasan teknis tambahan: (a) fitur HSV dari video CCTV merupakan proksi visual digital, bukan pengukuran fotometri terkalibrasi dalam satuan \textit{lux} atau \textit{candela} \cite{cie2016photometry}; (b) prediksi klasifier atribut pada inferensi video di-\textit{cache} pada \textit{frame} kemunculan pertama suatu \texttt{track\_id} demi efisiensi komputasi; serta (c) beban komputasi SAM 2 per \textit{frame} membuat sistem berjalan sebagai \textit{real-time synced playback} dari rekaman, belum berupa \textit{live streaming} daring RTSP/HLS.

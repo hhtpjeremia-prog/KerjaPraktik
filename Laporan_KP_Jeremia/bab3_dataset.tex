@@ -1,0 +1,184 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab III  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PELAKSANAAN KERJA PRAKTEK}
+
+\section{Pelaksanaan Kerja Praktek}
+Kerja Praktek dilaksanakan pada Bidang Persandian dan Statistik, Dinas Komunikasi dan Informatika Kabupaten Bogor. Tugas khusus yang dibahas adalah penyusunan dataset citra lampu kendaraan dari rekaman CCTV ATCS. Rekaman yang digunakan diambil pada 2 Oktober 2026 pada rentang malam sekitar pukul 18.57--19.44 WIB. Waktu ini dipilih karena berdekatan dengan periode pulang kerja dan kamera menghadap koridor lalu lintas utama yang menghubungkan pergerakan dari wilayah Bogor, Depok, dan Cibinong. Alasan tersebut merupakan pertimbangan pemilihan waktu pengamatan; laporan ini tidak mengukur volume lalu lintas untuk membuktikan bahwa periode tersebut merupakan puncak harian.
+
+\section{Metodologi Penyelesaian Tugas Khusus}
+Metodologi penyelesaian tugas khusus disusun sebagai rangkaian tahapan terstruktur yang meliputi akuisisi video, penetapan \textit{Region of Interest} (ROI), \textit{sampling} dan deduplikasi \textit{frame}, anotasi manual awal, pembangkitan proposal anotasi menggunakan model \textit{Grounding DINO}, koreksi manual berbasis \textit{Human-in-the-Loop} (HITL), pembagian data berdasarkan identitas kamera, serta ekspor dataset ke format YOLO. Gambaran menyeluruh alur kerja dan tahapan data ditampilkan pada \ref{fig:alur_dataset}, sedangkan diagram alur logika komputasi dan percabangan keputusan pada setiap tahap disajikan pada \ref{fig:logika_pipeline}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig01_alur_dataset.png}
+\caption{Alur penyusunan dataset citra lampu kendaraan hingga ekspor anotasi.}
+\label{fig:alur_dataset}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig01b_logika_pipeline.png}
+\caption{Diagram alur logika komputasi dan percabangan keputusan pada pipeline penyusunan dataset.}
+\label{fig:logika_pipeline}
+\end{figure}
+
+\subsection{Akuisisi Rekaman CCTV}
+Katalog kamera ATCS digunakan untuk memilih lima aliran CCTV publik di wilayah Kabupaten Bogor. Rekaman video diakuisisi dari aliran \textit{HTTP Live Streaming} (HLS) menggunakan perangkat lunak FFmpeg dengan opsi \textit{stream copy} guna mempertahankan aliran video asli tanpa proses enkode ulang, sedangkan kanal audio tidak disimpan. Perekaman dilakukan secara berurutan antarkamera dengan jeda singkat karena setiap aliran diambil dalam sesi yang terpisah. Rincian spesifikasi kelima rekaman tersebut dirangkum pada \ref{tab:spesifikasi_kamera_dataset}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.18}
+\caption{Kamera dan karakteristik rekaman malam yang digunakan.}
+\label{tab:spesifikasi_kamera_dataset}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|C{1.9cm}|C{1.3cm}|C{1.4cm}|C{1.6cm}|}
+\hline
+\textbf{Titik kamera / split} & \textbf{Resolusi} & \textbf{Jumlah frame} & \textbf{Durasi (detik)} & \textbf{Mulai (WIB)} \\
+\hline
+Simpang Bappenda 1 (train) & $704\!\times\!576$ & 15.000 & 600,0 & 18.57.59 \\
+Simpang Bappenda 3 (train) & $640\!\times\!480$ & 15.000 & 600,0 & 19.18.42 \\
+Simpang Pemda 2 (validasi) & $640\!\times\!480$ & 7.840 & 313,6 & 19.39.06 \\
+Simpang Bappenda 2 (test) & $640\!\times\!480$ & 15.000 & 600,0 & 19.08.17 \\
+Simpang PDAM 2 (test) & $640\!\times\!360$ & 14.950 & 600,0 & 19.28.54 \\
+\hline
+\textbf{Total: 5 kamera} & -- & \textbf{67.790} & \textbf{2.713,6} & -- \\
+\hline
+\end{tabularx}
+\end{table}
+
+Empat rekaman memiliki durasi mendekati sepuluh menit, sedangkan aliran Simpang Pemda 2 berakhir lebih awal sehingga durasi aktualnya tercatat 313,6 detik. Pengambilan data pada sesi malam dimaksudkan untuk menghimpun variasi visual objek lampu kendaraan dalam kondisi pencahayaan rendah, bukan untuk menyimpulkan frekuensi kejadian lalu lintas pada populasi harian.
+
+\subsection{ROI Berbasis Poligon}
+Setiap aliran kamera dilengkapi poligon ROI yang ditentukan melalui beberapa titik sudut pada \textit{frame} utuh. Poligon tersebut mengikuti geometri area jalan yang terpantau kamera sehingga mampu menyisihkan bagian latar yang tidak relevan, seperti trotoar, bangunan, pepohonan, maupun zona di luar lintasan kendaraan. Piksel di luar poligon dimask menjadi hitam, kemudian citra dipotong mengikuti persegi panjang pembatas terkecil yang mencakup seluruh poligon. Sisi terpanjang hasil pemotongan (\textit{crop}) dibatasi hingga 640 piksel dengan rasio aspek tetap dipertahankan.
+
+Penggunaan poligon memberikan fleksibilitas yang lebih tinggi dibandingkan satu kotak persegi panjang karena batas pengamatan dapat menyesuaikan lekukan jalan dan area oklusi. Penerapan ROI bertujuan membatasi konteks visual citra selama penyusunan dataset; apabila diperlukan untuk visualisasi maupun dokumentasi, koordinat anotasi tetap dapat dipetakan kembali ke atas \textit{frame} CCTV penuh melalui transformasi dari ruang koordinat \textit{crop} ke koordinat sumber.
+
+\subsection{Sampling Manual dan Retensi Kejadian Penting}
+Sebanyak 528 \textit{frame} awal dikumpulkan sebagai himpunan dasar anotasi manual melalui peninjauan langsung video dan pergeseran posisi \textit{frame}. Pada pemilihan reguler, jarak ke \textit{frame} terpilih sebelumnya pada video yang sama harus sekurang-kurangnya 30 \textit{frame}, serta kandidat ditolak apabila jarak Hamming \textit{difference hash} (dHash) tidak lebih dari 4. Untuk kejadian lalu lintas yang jarang muncul, operator memiliki opsi retensi khusus guna tetap menyimpan suatu \textit{frame} meskipun melanggar batas jarak temporal maupun ambang kemiripan tersebut. \textit{Frame} yang tidak memuat objek relevan disisihkan selama proses kurasi; sebanyak tiga kandidat kosong tidak disertakan pada himpunan akhir 528 \textit{frame}.
+
+Mekanisme manual ini melengkapi proses \textit{sampling} otomatis. Jika \textit{sampling} otomatis berperan mengurangi dominasi \textit{frame} berulang pada kamera statis, opsi retensi manual memungkinkan operator mempertahankan variasi peristiwa penting meskipun tampilan globalnya mirip dengan \textit{frame} sebelumnya. Setiap keputusan retensi khusus dicatat secara eksplisit sebagai hasil kurasi manual, bukan sebagai keluaran deteksi otomatis kejadian langka.
+
+\subsection{Sampling Deterministik dan Deduplikasi dHash--SSIM}
+Untuk menghimpun kandidat tambahan secara sistematis, sistem terlebih dahulu membentuk \textit{pool} kandidat dengan menerapkan jarak temporal minimum antar-\textit{frame}. Kandidat dialokasikan secara proporsional terhadap masing-masing kamera, dibagi ke dalam beberapa strata waktu, lalu dipilih menggunakan generator acak dengan nilai \textit{seed} tetap. Dengan rancangan tersebut, pengambilan sampel dapat diulang secara konsisten selama video sumber, nilai \textit{seed}, dan berkas manifest yang digunakan tetap sama, meskipun pemilihan di dalam \textit{pool} tetap memanfaatkan pengacakan terstratifikasi.
+
+Penyaringan kemiripan citra diawali dengan \textit{difference hash} (dHash) yang membentuk sidik jari biner 64 bit dari citra skala abu-abu berukuran $9\times8$ piksel. Setiap bit menyatakan perbandingan intensitas dua piksel horizontal yang bertetangga, sedangkan jarak Hamming antara dua hash menghitung banyaknya bit yang berbeda. Nilai jarak yang kecil menunjukkan pola perubahan intensitas global yang serupa sehingga berfungsi sebagai penyaring cepat.
+
+Kandidat yang lolos pemeriksaan dHash selanjutnya dievaluasi dengan \textit{Structural Similarity Index Measure} (SSIM) untuk membandingkan struktur lokal dua \textit{crop} ROI skala abu-abu berdasarkan luminansi, kontras, dan kovariansi struktur, bukan sekadar kesamaan nilai piksel per piksel \cite{wang2004ssim}. Pada implementasinya, ukuran \textit{crop} diseragamkan menjadi $160\times120$ piksel sebelum peta SSIM dihitung menggunakan jendela Gaussian. Kandidat dilewati apabila memenuhi batas kemiripan dHash ataupun ketika nilai SSIM mencapai ambang \textit{batch} terhadap \textit{frame} tersimpan sebelumnya pada urutan kamera yang sama. Rincian parameter penyaringan untuk setiap \textit{batch} dirangkum pada \ref{tab:threshold_sampling}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Parameter sampling dan deduplikasi yang berbeda menurut batch.}
+\label{tab:threshold_sampling}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|L{3.0cm}|L{2.2cm}|L{2.2cm}|L{2.2cm}|L{3.5cm}|}
+\hline
+\textbf{Batch} & \textbf{Jarak minimum} & \textbf{dHash ditolak jika} & \textbf{SSIM ditolak jika} & \textbf{Jumlah masuk kurasi} \\
+\hline
+Pool train awal & 30 frame & $d_H\leq4$ & $\mathrm{SSIM}\geq0{,}92$ & 279 proposal; 277 frame dikoreksi \\
+Pool train putaran kedua & 6 frame & $d_H\leq2$ & $\mathrm{SSIM}\geq0{,}965$ & 726 frame \\
+Pool validasi & 8 frame & $d_H\leq2$ & $\mathrm{SSIM}\geq0{,}95$ & 266 frame \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+Ambang penyaringan tersebut tidak bersifat seragam untuk seluruh tahapan. Pada \textit{sampling} putaran kedua, parameter disesuaikan menurut kebutuhan jumlah data serta kerapatan kandidatnya. Penggunaan SSIM melengkapi dHash dalam menangkap kemiripan struktur lokal yang dapat luput dari hash ringkas, misalnya perubahan kecil pada latar kamera yang statis.
+
+\subsection{Anotasi Manual Awal}
+Tahap awal anotasi menghasilkan himpunan \textit{Ground Truth} awal sebanyak 528 \textit{frame} dengan kotak \textit{bounding box} yang dilabeli serta ditinjau secara manual oleh manusia. Proses pelabelan awal dilakukan menggunakan antarmuka anotasi interaktif berbasis Python (\texttt{ipympl} dan \texttt{ipywidgets}) di lingkungan Jupyter Notebook/VS Code. Melalui kanvas interaktif tersebut, anotator menggambar kotak \textit{bounding box} langsung di atas citra ROI, memilih kelas melalui tombol pintas (\textit{hotkey}), serta menyimpan koordinat dan labelnya ke dalam berkas terstruktur \texttt{annotations.json}. Himpunan ini menjadi basis awal sekaligus standar acuan kualitas pelabelan pada dataset.
+
+Skema kelas aktif yang ditetapkan pada dataset final terdiri atas dua kelas, yaitu \texttt{Standar} (ID 0) dan \texttt{TidakStandar} (ID 1). Label awal kendaraan seperti mobil standar dan motor standar dipetakan ke kelas \texttt{Standar}, yang merepresentasikan lampu depan berwarna putih atau kuning terarah dengan intensitas wajar. Sebaliknya, dua kategori kendaraan tidak standar dipetakan ke kelas \texttt{TidakStandar}, meliputi lampu dengan pendaran silau berlebih (\textit{glare}), lampu sangat redup atau mati sebelah, serta warna menyimpang seperti biru, merah, atau strobo. Sementara itu, kategori \texttt{PantulanCahaya} berupa pantulan cahaya pada permukaan aspal tidak diberi label target agar tetap diperlakukan sebagai latar belakang negatif. Panduan visual kriteria kedua kelas serta perlakuan terhadap pantulan aspal ditampilkan pada \ref{fig:kriteria_kelas}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig09_kriteria_kelas_lampu.png}
+\caption{Panduan visual kriteria kelas \texttt{Standar}, \texttt{TidakStandar}, dan pantulan cahaya aspal sebagai latar belakang.}
+\label{fig:kriteria_kelas}
+\end{figure}
+
+\subsection{Proposal Anotasi Menggunakan Model Grounding DINO}
+Untuk memperbanyak jumlah \textit{frame} teranotasi dari \textit{frame} yang belum memiliki label tanpa harus menganotasi seluruh objek dari awal, model \textit{open-vocabulary} \textit{Grounding DINO-tiny} \cite{liu2024grounding} terlebih dahulu di-\textit{fine-tune} menggunakan himpunan anotasi manual awal pada \textit{split} \textit{train} dan validasi (sementara \textit{split} \textit{test} tidak dilibatkan). Model dimasukkan masukan berupa citra ROI dan deskripsi teks kelas yang terpisah (\textit{disjoint prompt}) untuk membedakan lampu standar dan tidak standar, lalu keluarannya disaring memakai ambang kepercayaan (\textit{confidence threshold}) dan \textit{Non-Maximum Suppression} (NMS) agar hanya proposal kandidat yang bersih yang diteruskan ke anotator.
+
+Proses pemasukan \textit{frame} tak berlabel ke dalam model berlangsung dalam dua putaran bertahap. Pada putaran pertama, model yang telah di-\textit{fine-tune} pada anotasi manual awal menerima masukan sebanyak 278 \textit{frame} \textit{train} yang belum teranotasi untuk membangkitkan proposal \textit{bounding box} otomatis. Setelah proposal tersebut dikoreksi manusia, model di-\textit{fine-tune} ulang pada gabungan anotasi manual awal dan hasil koreksi putaran pertama, kemudian pada putaran kedua menerima masukan 726 \textit{frame} \textit{train} serta 266 \textit{frame} validasi baru untuk menghasilkan proposal tambahan. Seluruh keluaran pada tahap ini masih berstatus sebagai proposal awal dan belum dijadikan label final dataset.
+
+\subsection{Koreksi Manual Hasil Model (Human-in-the-Loop)}
+Seluruh proposal \textit{bounding box} yang dihasilkan oleh model \textit{Grounding DINO} diverifikasi dan dikoreksi secara manual oleh anotator mengikuti pendekatan \textit{Human-in-the-Loop} (HITL) \cite{monarch2021hitl} menggunakan widget kurasi interaktif berbasis \texttt{ipympl} dan \texttt{ipywidgets} (\texttt{\%matplotlib widget}) di Jupyter Notebook/VS Code. Pada antarmuka tersebut, setiap perubahan disimpan secara atomik ke dalam berkas \texttt{hitl\_store.json} beserta catatan asal-usul (\textit{provenance}) pada tingkat kotak, yaitu \texttt{pseudo} (proposal model yang dipertahankan tanpa ubah), \texttt{edited} (proposal yang digeser, diubah ukurannya, atau diganti kelasnya), \texttt{manual} (kotak baru yang ditambahkan anotator), dan \texttt{deleted} (deteksi palsu yang dihapus).
+
+Dalam setiap sesi koreksi, anotator melakukan peninjauan menyeluruh terhadap setiap kotak proposal dengan lima tindakan utama: mempertahankan kotak yang lokasi dan kelasnya sudah tepat, menggeser atau mengubah ukuran kotak yang kurang presisi, mengganti label kelas apabila terjadi kekeliruan klasifikasi, menghapus deteksi palsu (termasuk pantulan cahaya pada aspal yang keliru terdeteksi sebagai lampu), serta menambahkan \textit{bounding box} bagi objek lampu yang terlewat oleh model.
+
+\textit{Frame} yang setelah peninjauan tidak memiliki kotak yang dapat dipertanggungjawabkan tidak dimasukkan sebagai contoh positif. Proses koreksi HITL ini menghasilkan 277 \textit{frame} \textit{train} terverifikasi pada putaran pertama, serta 719 \textit{frame} \textit{train} dan 266 \textit{frame} validasi pada putaran kedua. Dengan mekanisme ini, kotak yang masuk ke dalam agregasi akhir seluruhnya merupakan hasil anotasi manual awal atau hasil proposal model yang telah melewati verifikasi manusia. Secara khusus, data pada \textit{split} \textit{test} dijaga murni berasal dari anotasi manual awal dan tidak dicampur dengan data hasil koreksi HITL.
+
+\subsection{Pembagian Data Berbasis Kamera}
+\textit{Frame} tidak dibagi secara acak satu per satu, melainkan dikelompokkan berdasarkan identitas aliran kamera sehingga seluruh \textit{frame} dari satu kamera ditempatkan pada satu \textit{split} yang sama. Kebijakan ini mencegah rangkaian citra berurutan dari kamera yang identik tersebar ke data latih dan evaluasi. Komposisi pembagian yang ditetapkan adalah dua kamera untuk \textit{train}, satu kamera untuk validasi, dan dua kamera untuk \textit{test}.
+
+\textit{Split} \textit{train} menyediakan porsi data terbesar untuk pembelajaran pola anotasi; \textit{split} validasi berasal dari aliran kamera yang tidak muncul pada \textit{train} guna mendukung pemilihan konfigurasi; sedangkan \textit{split} \textit{test} ditahan sebagai pemeriksaan akhir berbasis label manual. Rasio 65\%/20\%/15\% ditetapkan sebagai target perencanaan. Karena unit pemisahan berupa kamera dan jumlah \textit{frame} yang tersedia pada tiap aliran berbeda, proporsi aktual dataset akhir tidak tepat sama dengan rasio target tersebut.
+
+Penetapan masing-masing titik kamera mengikuti asal anotasi dan peran evaluasinya. Simpang Bappenda 1 dan Simpang Bappenda 3 ditempatkan pada \textit{train} karena himpunan \textit{Ground Truth} awal serta hasil koreksi manusia putaran pertama dan kedua berasal dari kedua aliran tersebut. Simpang Pemda 2 dialokasikan ke validasi karena \textit{pool} anotasinya mencakup \textit{Ground Truth} awal dan \textit{frame} hasil koreksi putaran kedua yang tetap terpisah dari aliran \textit{train}. Sementara itu, Simpang Bappenda 2 dan Simpang PDAM 2 ditahan sebagai \textit{test} karena keduanya hanya memuat \textit{Ground Truth} manual dan tidak menerima koreksi HITL pada dataset akhir, sehingga evaluasi tetap mencerminkan anotasi manual murni yang independen dari proses penyusunan \textit{train}. Ringkasan alokasi kamera serta sumber anotasi tiap \textit{split} divisualisasikan pada \ref{fig:alasan_split_kamera}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig07_alasan_split_kamera_gt.png}
+\caption{Alasan penempatan setiap aliran kamera serta sumber anotasi pada train, validasi, dan test.}
+\label{fig:alasan_split_kamera}
+\end{figure}
+
+\subsection{Struktur Anotasi YOLO}
+Setiap citra ROI dipasangkan dengan satu berkas teks label berekstensi \texttt{.txt} yang memuat satu baris untuk setiap \textit{bounding box}. Format satu baris anotasi dinyatakan sebagai:
+\begin{equation}
+    c,\quad x_c,\quad y_c,\quad w,\quad h,
+    \label{eq:format_yolo}
+\end{equation}
+dengan $c$ menyatakan ID kelas, sedangkan $(x_c, y_c)$ dan $(w, h)$ berturut-turut menyatakan koordinat pusat serta lebar dan tinggi kotak yang dinormalisasi terhadap lebar $W$ dan tinggi $H$ citra ROI. Jika koordinat sudut kotak adalah $(x_1,y_1,x_2,y_2)$ pada citra berukuran $W\times H$, konversinya dirumuskan sebagai:
+\begin{equation}
+    x_c=\frac{x_1+x_2}{2W},\quad y_c=\frac{y_1+y_2}{2H},\quad
+    w=\frac{x_2-x_1}{W},\quad h=\frac{y_2-y_1}{H}.
+    \label{eq:yolo_normalisasi}
+\end{equation}
+Pemetaan nama kelas dan lokasi direktori \textit{split} dicatat pada berkas konfigurasi data YOLO \cite{jocher2024yolo11}. Sebelum dinormalisasi, koordinat global $(x,y)$ pada \textit{frame} penuh terlebih dahulu ditranslasikan terhadap titik batas minimum poligon ROI, yakni $(x',y')=(x-x_{\min}, y-y_{\min})$, sehingga seluruh kotak berada tepat di dalam bingkai \textit{crop} berukuran $W\times H$. Normalisasi ke rentang $[0,1]^4$ menghasilkan representasi label yang invarian terhadap skala (\textit{scale-invariant}), sehingga jaringan saraf detektor dapat menerima masukan citra dari lima kamera beresolusi berbeda pada dimensi \textit{input} seragam (misalnya $640\times 640$) tanpa distorsi posisi relatif.
+
+\section{Dasar Teori dan Logika Metode Komputasi}
+\subsection{Deduplikasi Citra}
+Penyaringan tahap pertama memanfaatkan \textit{difference hash} (dHash) 64-bit yang membandingkan gradien intensitas piksel bertetangga pada citra skala abu-abu $\mathbf{G}\in\mathbb{R}^{8\times 9}$ \cite{krawetz2013dhash}. Setiap bit $h_{r,c}\in\{0,1\}$ dibentuk dengan membandingkan kolom kanan terhadap kolom kiri pada baris yang sama:
+\begin{equation}
+    h_{r,c} = \mathbb{I}(G_{r,c+1} \ge G_{r,c}), \quad r\in\{1,\dots,8\},\; c\in\{1,\dots,8\},
+    \label{eq:dhash_bit}
+\end{equation}
+yang kemudian diratakan menjadi vektor biner $h\in\{0,1\}^{64}$. Untuk dua hash biner $h_a,h_b\in\{0,1\}^{64}$, jarak Hamming didefinisikan sebagai:
+\begin{equation}
+    d_H(h_a,h_b)=\sum_{i=1}^{64}\mathbb{I}(h_{a,i}\neq h_{b,i}).
+    \label{eq:dhash_hamming}
+\end{equation}
+Penyaring pertama menolak kandidat ketika $d_H$ tidak lebih besar daripada ambang batch. Bila kandidat lolos hash, pemeriksaan SSIM digunakan untuk membandingkan struktur dua citra abu-abu:
+\begin{equation}
+\mathrm{SSIM}(X,Y)=
+\frac{(2\mu_X\mu_Y+C_1)(2\sigma_{XY}+C_2)}
+{(\mu_X^2+\mu_Y^2+C_1)(\sigma_X^2+\sigma_Y^2+C_2)},
+\label{eq:ssim_dataset}
+\end{equation}
+dengan $\mu$ menyatakan rerata lokal, $\sigma^2$ variansi lokal, $\sigma_{XY}$ kovariansi lokal, dan $C_1,C_2$ konstanta stabilisasi. Nilai SSIM yang mendekati satu menunjukkan struktur yang semakin serupa.
+
+\subsection{Proposal \textit{Open-Vocabulary Detection}, IoU, dan NMS}
+Proposal anotasi awal dihasilkan oleh \textit{foundation model} Grounding DINO \cite{liu2024grounding} yang bekerja berbasis penyelarasan fitur visual dan teks (\textit{cross-modality fusion}). Berbeda dari detektor berkelas tetap, model menerima deskripsi teks (\textit{prompt}) terpisah tanpa token kata bersama (\textit{disjoint prompt}) untuk membedakan lampu standar dan tidak standar, sehingga skor kesamaan per rentang token (\textit{span-level logit}) tidak saling tumpang tindih antar-kelas.
+
+Setiap kandidat kotak $B_i$ beserta skor kepercayaannya $s_i\in[0,1]$ disaring dalam dua tahap sebelum ditinjau manusia:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{\textit{Confidence Thresholding}}: hanya deteksi dengan $s_i \ge \tau_{\mathrm{conf}}$ yang dipertahankan guna menekan deteksi palsu berkepercayaan rendah pada latar malam.
+    \item \textbf{\textit{Non-Maximum Suppression} (NMS)}: deteksi ganda yang menunjuk objek lampu yang sama dieliminasi berdasarkan rasio tumpang tindih spasial \textit{Intersection over Union} (IoU):
+\end{enumerate}
+\begin{equation}
+    \mathrm{IoU}(B_i, B_j) = \frac{|B_i \cap B_j|}{|B_i \cup B_j|}.
+    \label{eq:iou_nms}
+\end{equation}
+Pada prosedur NMS, kandidat diurutkan dari skor tertinggi; kotak $B_j$ dengan skor lebih rendah akan dihapus apabila $\mathrm{IoU}(B_i, B_j) > \tau_{\mathrm{NMS}}$. Dengan demikian, anotator pada tahap HITL menerima proposal kotak yang jauh lebih bersih namun tetap memegang kendali penuh untuk mengoreksi lokasi maupun kelas hingga menjadi \textit{Ground Truth} final.
+
+\subsection{Pemisahan Kamera untuk Mengurangi Kebocoran}
+Pada kamera statis, dua frame yang berdekatan dapat memiliki latar, sudut pandang, dan pencahayaan yang hampir sama. Pemisahan acak per frame berisiko menempatkan frame yang sangat mirip pada train dan test sehingga evaluasi tampak lebih baik daripada generalisasi sesungguhnya. Pemisahan menurut kamera mengurangi risiko kebocoran antar-frame dari aliran yang sama, sebagaimana praktik evaluasi yang memperhatikan kebocoran data \cite{kapoor2023leakage}. Namun, pemisahan ID kamera tidak otomatis menjamin lokasi geografis independen apabila beberapa kamera berada pada simpang yang sama.
+
+\subsection{Verifikasi dan Integritas Dataset}
+Sebelum paket dataset diekspor sebagai keluaran akhir, dilakukan rangkaian pemeriksaan otomatis dan visual guna menjamin validitas struktur berkas, kepatuhan pemisahan data, serta konsistensi anotasi:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Validasi pasangan citra--label dan rentang koordinat}: setiap berkas citra dipastikan memiliki pasangan berkas anotasi \texttt{.txt} yang bersesuaian satu-ke-satu tanpa berkas yatim (\textit{orphan}). Setiap baris label pada berkas \texttt{.txt} divalidasi agar memiliki ID kelas $c\in\{0,1\}$ serta vektor koordinat ternormalisasi $(x_c, y_c, w, h)\in[0,1]^4$ dengan ukuran kotak positif ($w>0$ dan $h>0$) yang tetap berada di dalam batas citra ROI.
+    \item \textbf{Verifikasi nol kebocoran antar-\textit{split} dan kemurnian data \textit{test}}: himpunan identitas kamera pada masing-masing \textit{split} (\textit{train}, validasi, dan \textit{test}) diperiksa agar saling lepas ($\mathcal{C}_{\mathrm{train}}\cap\mathcal{C}_{\mathrm{val}}=\emptyset$, $\mathcal{C}_{\mathrm{train}}\cap\mathcal{C}_{\mathrm{test}}=\emptyset$, dan $\mathcal{C}_{\mathrm{val}}\cap\mathcal{C}_{\mathrm{test}}=\emptyset$), sehingga tidak ada satu pun \textit{frame} dari aliran kamera yang sama berada pada lebih dari satu \textit{split}. Selain itu, seluruh \textit{frame} pada \textit{split} \textit{test} diverifikasi berasal murni dari himpunan anotasi manual awal tanpa percampuran dengan data hasil koreksi HITL.
+    \item \textbf{Audit visual \textit{overlay} \textit{bounding box}}: citra hasil \textit{overlay} kotak pembatas diaudit secara visual pada setiap tahapan proses---yakni tahap anotasi manual awal, proposal model \textit{Grounding DINO}, hingga koreksi HITL---untuk memastikan ketepatan posisi kotak, konsistensi pemetaan kelas \texttt{Standar} dan \texttt{TidakStandar}, serta ketiadaan pelabelan terhadap pantulan cahaya aspal sebelum ekspor final dilakukan.
+\end{enumerate}

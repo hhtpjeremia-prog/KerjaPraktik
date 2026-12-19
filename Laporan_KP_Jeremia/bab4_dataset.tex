@@ -1,0 +1,120 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab IV  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{HASIL KERJA PRAKTEK}
+Bab ini menyajikan hasil hingga terbentuk dataset final. Visualisasi menggunakan warna kotak yang konsisten: hijau untuk \texttt{Standar} dan merah untuk \texttt{TidakStandar}. Kotak pada panel \textit{overlay} ditampilkan pada \textit{frame} CCTV utuh untuk dokumentasi; citra yang disimpan sebagai input dataset tetap berupa crop ROI.
+
+\section{Karakteristik Lima Titik CCTV dan ROI}
+\ref{fig:kamera_split} memperlihatkan lima citra sumber secara utuh beserta poligon ROI dan penetapan split. Area hijau memperlihatkan batas pengamatan yang digunakan untuk mengambil crop citra. Dua aliran, Bappenda 1 dan Bappenda 3, ditempatkan pada train; Pemda 2 pada validasi; sedangkan Bappenda 2 dan PDAM 2 ditahan untuk test.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig08_fullframe_kamera_roi_split.png}
+\caption{Citra penuh lima titik CCTV, ROI poligonal, dan fungsi setiap split.}
+\label{fig:kamera_split}
+\end{figure}
+
+Visualisasi lima titik pada \ref{fig:kamera_split} mempertahankan konteks frame CCTV utuh, sedangkan poligon ROI menandai bagian yang digunakan untuk membuat citra crop dataset. Penempatan kamera pada split dijelaskan bersama jumlah frame dan asal anotasinya pada \ref{fig:alasan_split_kamera} di Bab III. Penggabungan visual dan tabel membantu pembaca membedakan fungsi train, validasi, dan test tanpa menganggap frame dari satu video tersebar ke beberapa split.
+
+Pemisahan dilakukan berdasarkan identitas aliran kamera, bukan dengan mengacak frame dari satu video ke semua split. Train mendapat dua aliran agar menyediakan lebih banyak contoh dan variasi pandangan; satu aliran disisihkan untuk validasi; dua aliran lain dijaga untuk test. Data test tetap berisi label manual dan tidak dicampur dengan hasil HITL.
+
+Metadata lokasi mencatat koordinat Bappenda 1, Bappenda 2, dan Bappenda 3 yang sama. Karena itu, pemisahan ini menjamin pemisahan identitas aliran kamera, tetapi tidak boleh ditafsirkan sebagai validasi pada tiga lokasi geografis yang sepenuhnya terpisah. Selain itu, video direkam secara berurutan antarkamera pada rentang waktu berbeda, sehingga perbedaan waktu pengambilan dapat ikut memengaruhi variasi lalu lintas dan pencahayaan.
+
+\section{Hasil Sampling dan Deduplikasi}
+Himpunan \textit{Ground Truth} awal berjumlah 528 frame setelah tiga kandidat kosong tidak dipertahankan. Dari jumlah tersebut, 195 frame train ditampilkan pada subkoleksi overlay anotasi awal sesuai kebutuhan dokumentasi; frame \textit{Ground Truth} awal validasi dan \textit{Ground Truth} manual test tetap digunakan pada dataset gabungan akhir.
+
+Pool otomatis putaran pertama menghasilkan 279 frame train untuk proposal model. Sebanyak 312 kandidat ditolak oleh dHash dan 9 kandidat ditolak oleh SSIM pada manifest sampling yang digunakan. Sampling putaran kedua menghasilkan 726 frame train dan 266 frame validasi setelah penerapan jarak temporal dan ambang kemiripan yang berbeda. Mekanisme \textit{Retensi Manual Operator} melengkapi proses otomatis dengan mempertahankan kejadian yang dianggap penting meskipun melanggar batas jarak atau dHash. Rincian mekanisme deduplikasi, studi kasus visual, dan ringkasan audit sampling pada kelima titik CCTV disajikan pada dua halaman berikut.
+
+\includepdf[pages=-,pagecommand={\thispagestyle{fancy}}]{review_annotasi_02/assets/sampling_audit_a5_31.pdf}
+
+\section{Hasil Anotasi Bertahap}
+\ref{tab:jumlah_tahapan} merangkum frame pada anotasi awal, proposal model, hasil koreksi manusia, dan dataset gabungan. Jumlah proposal dan koreksi tidak dijumlahkan sebagai data terpisah karena proposal serta hasil koreksi menunjuk ke frame yang sama.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Jumlah frame pada setiap tahap penyusunan dataset.}
+\label{tab:jumlah_tahapan}
+\begin{tabular}{|L{3.5cm}|r|r|r|r|}
+\hline
+\textbf{Tahap} & \textbf{Train} & \textbf{Validasi} & \textbf{Test} & \textbf{Total} \\
+\hline
+\textit{Ground Truth} Awal & 195 & 79 & 254 & 528 \\
+Proposal model putaran 1 & 278 & 0 & 0 & 278 \\
+Koreksi manusia putaran 1 & 277 & 0 & 0 & 277 \\
+Proposal model putaran 2 & 726 & 266 & 0 & 992 \\
+Koreksi manusia putaran 2 & 719 & 266 & 0 & 985 \\
+\textbf{Dataset final} & \textbf{1.191} & \textbf{345} & \textbf{254} & \textbf{1.790} \\
+\hline
+\end{tabular}
+\end{table}
+
+Perbedaan jumlah proposal dan koreksi menunjukkan bahwa tidak seluruh hasil model dipertahankan. Anotator meninjau lokasi serta kelas kotak, menghapus deteksi yang tidak sesuai, dan mengubah anotasi bila diperlukan. Contoh perbandingan proposal dengan hasil koreksi pada frame yang sama ditampilkan pada \ref{fig:contoh_koreksi}; warna kelas tidak berubah antar-tahap.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{datasets/figures/fig05_contoh_proposal_koreksi.png}
+\caption{Contoh proposal model dan koreksi manusia pada frame yang sama.}
+\label{fig:contoh_koreksi}
+\end{figure}
+
+\section{Hasil Pembagian Data}
+Rasio perencanaan adalah 65\% train, 20\% validasi, dan 15\% test. Setelah pemisahan berdasarkan kamera dan penggabungan frame yang telah ditinjau, komposisi aktual menjadi 1.191 frame train (66,5\%), 345 frame validasi (19,3\%), dan 254 frame test (14,2\%). Selisih kecil dari target terjadi karena unit pembagian adalah aliran kamera utuh dan jumlah frame yang tersedia pada tiap aliran tidak dapat dipecah secara acak.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Komposisi dataset final menurut sumber anotasi dan kamera.}
+\label{tab:komposisi_split}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|L{2.0cm}|L{3.0cm}|r|r|r|r|}
+\hline
+\textbf{Split} & \textbf{Kamera} & \shortstack{\textbf{Ground Truth}\\\textbf{Awal}} & \textbf{Koreksi 1} & \textbf{Koreksi 2} & \textbf{Total \textit{frame}} \\
+\hline
+Train & Bappenda 1, Bappenda 3 & 195 & 277 & 719 & 1.191 \\
+Validasi & Pemda 2 & 79 & 0 & 266 & 345 \\
+Test & Bappenda 2, PDAM 2 & 254 & 0 & 0 & 254 \\
+\hline
+\textbf{Total} & \textbf{5 aliran kamera} & \textbf{528} & \textbf{277} & \textbf{985} & \textbf{1.790} \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+Visualisasi alur anotasi pada \textit{frame} identik (mulai dari citra belum teranotasi, hasil model pembantu, hingga \textit{Ground Truth} final) untuk kelima titik CCTV ditampilkan secara berurutan pada lima halaman berikut. Pada tahap hasil model pembantu dan \textit{Ground Truth} final, panel berlabel teks disandingkan langsung (\textit{side-by-side}) dengan panel kotak tanpa teks agar visual objek lampu tetap terlihat jelas.
+
+\includepdf[pages=-,pagecommand={\thispagestyle{fancy}}]{review_annotasi_02/assets/cctv_flow_a5_33.pdf}
+
+\section{Komposisi Kelas dan Format Dataset}
+Dataset final memuat 10.306 kotak \texttt{Standar} dan 6.588 kotak \texttt{TidakStandar}, sehingga jumlah keseluruhan adalah 16.894 \textit{bounding box}. Rinciannya menurut split ditampilkan pada \ref{tab:distribusi_bbox_final}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Jumlah bounding box pada dataset final.}
+\label{tab:distribusi_bbox_final}
+\begin{tabular}{|L{3.2cm}|r|r|r|r|}
+\hline
+\textbf{Kelas} & \textbf{Train} & \textbf{Validasi} & \textbf{Test} & \textbf{Total} \\
+\hline
+\texttt{Standar} & 6.056 & 3.506 & 744 & 10.306 \\
+\texttt{TidakStandar} & 3.412 & 1.767 & 1.409 & 6.588 \\
+\hline
+\textbf{Total} & \textbf{9.468} & \textbf{5.273} & \textbf{2.153} & \textbf{16.894} \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{datasets/figures/fig04_distribusi_bbox_final.png}
+\caption{Distribusi kelas bounding box pada split dataset final.}
+\label{fig:distribusi_bbox}
+\end{figure}
+
+Setiap citra ROI disertai label teks berformat YOLO: ID kelas diikuti titik pusat, lebar, dan tinggi kotak ternormalisasi. Kelas 0 adalah \texttt{Standar}, sedangkan kelas 1 adalah \texttt{TidakStandar}. Berkas konfigurasi mencatat jumlah kelas dan nama kelas; gambar, label, dan \textit{overlay} dokumentasi disusun dengan nama identitas \textit{frame} yang konsisten.
+
+Analisis proporsi kelas pada \ref{tab:distribusi_bbox_final} memperlihatkan fenomena pergeseran prior kelas (\textit{class prior shift}) antar-split: pada \textit{train} dan validasi, kelas \texttt{Standar} mendominasi masing-masing sebesar 64,0\% (6.056 dari 9.468 kotak) dan 66,5\% (3.506 dari 5.273 kotak), sedangkan pada \textit{test} justru kelas \texttt{TidakStandar} mendominasi sebesar 65,4\% (1.409 dari 2.153 kotak). Perbedaan ini mencerminkan perbedaan sudut pandang serta karakteristik lalu lintas pada kamera uji (Bappenda 2 dan PDAM 2). Dalam konteks pelatihan \textit{deep learning}, ketidakseimbangan dan pergeseran distribusi semacam ini menuntut perhatian khusus pada tahap pemodelan lanjutan---misalnya melalui pembobotan \textit{loss} per kelas, kalibrasi ambang kepercayaan di validasi, serta penggunaan metrik evaluasi per kelas seperti AP@50 dan F1-score alih-alih sekadar akurasi menyeluruh.
+
+\section{Analisis Keterbatasan Dataset}
+Dataset merepresentasikan lima aliran kamera pada satu malam perekaman, bukan sampel acak seluruh kendaraan atau seluruh waktu operasi CCTV. Kamera Bappenda memiliki metadata koordinat berimpit, sehingga hasil pemisahan tidak dapat dipakai untuk mengklaim generalisasi geografis murni. Perekaman kamera secara berurutan juga mengaitkan identitas kamera dengan waktu pengambilan. Selain itu, label \texttt{Standar}/\texttt{TidakStandar} merupakan kategori operasional berbasis tampilan lampu pada citra; anotasi visual tidak mengukur intensitas cahaya fisik atau menguji kendaraan secara langsung.
+
+Meskipun demikian, dataset menyimpan pemisahan kamera, split, kelas, serta sumber anotasi secara eksplisit. Struktur ini memungkinkan pemeriksaan kembali atas jumlah frame dan kotak, sementara seluruh test tetap berasal dari anotasi manual dan tidak memperoleh koreksi HITL.

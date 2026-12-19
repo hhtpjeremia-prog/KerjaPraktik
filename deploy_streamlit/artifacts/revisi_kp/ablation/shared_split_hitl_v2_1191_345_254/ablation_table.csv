@@ -1,0 +1,6 @@
+model_name,train_data,test_mAP50,test_precision_macro,test_recall_macro,test_f1_macro,ap50_Standar,ap50_TidakStandar,fp_on_reflection,reflection_trigger_rate,model_size_mb,fps,ms_per_frame
+Teacher v1 (Grounding DINO-tiny),Gold 195 train,0.3,0.4095,0.4201,0.4109,0.0925,0.5075,39,0.047,657.89,3.55,281.74
+Teacher v2 (Grounding DINO-tiny),Gold + HITL v1,0.4341,0.5453,0.6114,0.5575,0.4021,0.466,57,0.0688,657.89,3.65,274.07
+Teacher v3 (Grounding DINO-tiny),Gold + HITL v1/v2,0.4518,0.6059,0.6036,0.5394,0.5156,0.388,32,0.0386,657.89,3.69,270.84
+YOLO baseline supervised,"Gold + HITL v1/v2 (1,191 train)",0.3834,0.5594,0.5326,0.4603,0.3999,0.3668,50,0.0603,5.24,51.41,19.45
+YOLO offline distilled,"Gold + HITL v1/v2 (1,191 train) + KD",0.3928,0.5677,0.5234,0.461,0.4621,0.3236,51,0.0615,5.24,54.85,18.23

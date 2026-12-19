@@ -1,0 +1,334 @@
+\documentclass{files/KP-ITS}
+\makeatletter
+\def\cleardoublepage{\clearpage%
+	\if@twoside
+	\ifodd\c@page\else
+	\vspace*{\fill}
+	\hfill
+	\begin{center}
+		\emph{ }
+	\end{center}
+	\vspace{\fill}
+	\thispagestyle{empty}
+	\newpage
+	\if@twocolumn\hbox{}\newpage\fi
+	\fi
+	\fi
+}
+\makeatother
+\newtheorem{defn}{Definisi}[section]
+\newtheorem{teo}[defn]{Teorema}
+\newtheorem{thm}{Teorema}[section]
+\newtheorem{lemma}[defn]{Lemma}
+\newtheorem{lemmas}[thm]{Lemma}
+\newtheorem{cor}[defn]{Akibat}
+\theoremstyle{definition}
+\newtheorem{con}[defn]{Contoh}
+\theoremstyle{definition}
+\theoremstyle{plain}
+\newtheorem{prop}[defn]{Proposisi}
+\renewcommand{\proofname}{Bukti}
+\renewcommand{\thethm}{\arabic{chapter}.\arabic{thm}}
+\renewcommand{\thedefn}{\arabic{chapter}.\arabic{defn}}
+
+\newcommand{\norm}[1]{\left\|#1\right\|} 
+\newcommand{\bracket}[2]{\left<#1 |#2\right>} 
+\newcommand{\ket}[1]{\left|#1\right>}
+\newcommand{\bra}[1]{\left<#1\right|} 
+
+
+\setlength{\parindent}{1cm} % Indentasi pada tiap paragraf
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhf{}
+\cfoot{\thepage}
+
+% \usepackage{ifthen}
+% \fancyfoot[R]{\ifthenelse{\isodd{\value{page}}}{\thepage}{}}
+% \fancyfoot[L]{\ifthenelse{\isodd{\value{page}}}{}{\thepage}}
+
+\usepackage{wrapfig}
+
+\usepackage[labelsep=quad]{caption}
+% \captionsetup[figure]{justification=raggedright,singlelinecheck=false}
+% \captionsetup[subfigure]{justification=centering,singlelinecheck=false}
+% \captionsetup[table]{justification=raggedright,singlelinecheck=false}
+% \captionsetup[table]{skip=5pt}
+\usepackage{subcaption}
+
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+
+%%% Pewarnaan code
+\usepackage{color,soul}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+% \usepackage[shortlabels]{enumitem}
+\floatname{algorithm}{Algoritma}
+\algnewcommand\AND{\textbf{ and }}
+\algnewcommand\OR{\textbf{ or }}
+\algnewcommand\TO{\textbf{ to }}
+\algnewcommand\IN{\textbf{ in }}
+
+%%% Pewarnaan code
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codeblack}{rgb}{0,0,0}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codeblack},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+% %  Gunakan jika tidak ingin ada penggalan kata di paragraf
+% \tolerance=1
+% \emergencystretch = \maxdimen
+% \hyphenpenalty=10000
+% \hbadness=1000
+
+% \renewcommand{\BOthers}{vd.\hbox{}}%
+% \AtBeginDocument{%
+%   \renewcommand{\BOthers}{dkk}%
+% }
+
+\hypersetup{ % Merubah warna link
+    colorlinks,
+    linkcolor={black},
+    citecolor={black},
+    urlcolor={blue}
+}
+
+\begin{document}
+
+% input data
+\input{files/KP-data}
+\BagianAwal
+\Cover
+\LembarJudul
+\TitlePage
+
+\LembarPengesahanI
+\ApprovalSheetI
+\LembarPengesahanII
+\ApprovalSheetII
+
+% \LembarPengesahanIFile % Jika sudah ada filenya
+% \ApprovalSheetIFile
+% \LembarPengesahanIIFile
+% \ApprovalSheetIIFile
+
+\LembarOrisinalitas
+\OriginalitySheet
+%%%%%%%%%%%%%%%%%%%%%%%%  Abstrak  %%%%%%%%%%%%%%%%%%%%%%%%%
+% --- Kerja Praktek Tidak Perlu Abstrak
+
+% \begin{Abstrak}
+% Uraian singkat atau abstrak berisi tentang hal-hal yang telah dikerjakan pada pelaksanaan Kerja Praktek yang terdiri dari 200 - 300 kata. Ringkasan rencana penelitian/rencana rancangan/proyek, yang berisi jawaban atas pertanyaan, apa, mengapa, dan bagaimana penelitian/rancangan yang telah dilakukan.
+
+% \katakunci{Kata Kunci 1, \textit{Kata Kunci 2}, Kata \textit{Kunci} 3, \textit{Kata} Kunci 4, Kata Kunci \textit{5}.}
+
+% \end{Abstrak}
+
+% \begin{Abstract}
+% A brief description or abstract containing the things that will be done in the implementation of the Practical Work, consisting of 200 - 300 words. A summary of the research plan/design plan/project, which contains answers to the questions of what, why, and how the research/design will be carried out.
+
+% \keywords{Keyword 1, Keyword 2, Keyword 3, Keyword 4, Keyword 5.}
+
+% \end{Abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Abstrak  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Kata Pengantar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\KataPengantar
+Puji syukur kehadirat Allah SWT karena atas berkah, rahmat dan Ridho-Nya sehingga penulis dapat menyelesaikan laporan Kerja Praktek dengan judul :
+\begin{center}
+“\MakeUppercase{Judul Kerja Praktek Ditulis Singkat, Jelas, dan Menggambarkan Tema Pokok}"
+\end{center}
+sebagai salah satu persyaratan akademis dalam menyelesaikan mata kuliah
+Kerja Praktek Program Sarjana Departemen Matematika, Fakultas Sains dan Analitika Data, Institut Teknologi Sepuluh Nopember Surabaya. Kerja Praktek ini dapat diselesaikan dengan baik berkat kerja sama, bantuan, dan dukungan dari banyak pihak. Sehubungan dengan hal itu, penulis ingin mengucapkan
+terima kasih kepada :
+\begin{enumerate}[noitemsep]
+\item Bapak Kepala Departemen Matematika Institut Teknologi Sepuluh Nopember beserta jajarannya yang telah membantu dan mendukung kami semasa berkuliah.
+
+\item Bapak (Nama Dosen Pembimbing 1) selaku dosen pembimbing yang telah memberikan arahan dengan penuh kesabaran kepada penulis untuk menyelesaikan Kerja Praktek ini dengan hasil yang maksimal.
+
+\item Ibu (Nama Pembimbing Mitra) selaku pembimbing mitra yang telah memberikan arahan dan saran yang membangun sehingga Kerja Praktek ini dapat diselesaikan dengan baik.
+
+\item Ibu (Nama Dosen Wali) selaku dosen wali yang telah memberikan arahan dengan penuh kesabaran kepada penulis selama masa perkuliahan dan perwalian.
+
+\item Bapak dan Ibu dosen pengajar yang telah memberikan ilmu dan pengalaman bermanfaat kepada penulis, serta segenap Karyawan, Tendik, dan keluarga besar Departemen Matematika Institut Teknologi Sepuluh Nopember telah memberikan dukungan dan bantuan untuk menyelesaikan masa perkuliahan.
+
+\end{enumerate}
+
+Penulis menyadari laporan Kerja Praktek ini masih jauh dari kesempurnaan. Oleh karena itu, penulis mengharapkan saran dan kritik dari pembaca. Akhir kata, semoga laporan Kerja Praktek ini bermanfaat bagi semua pihak yang berkepentingan.\\
+
+\begin{flushright}
+\begin{tabular}{r}
+	 Surabaya, 17 Juli 2026\vspace{1cm}\\\\\\
+	Nama Mahasiswa
+\end{tabular}
+\end{flushright}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Kata Pengantar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\DaftarIsi\raggedbottom
+
+\DaftarGambar
+
+\DaftarTabel
+
+\DaftarSimbol
+{
+% \setstretch{1.5}
+\begin{flushleft}
+\begin{tabular}{lrl}
+	 $|x|$ &:& Harga mutlak dari $x$\\
+$\norm{x}$ &:& Norma Euclid dari $x$\\
+$\max$ &:& Maksimum\\
+$\exp(x)$ &:& Eksponen dari $x$\\
+\end{tabular}
+\end{flushleft}
+}
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\BagianInti
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab I  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\chapter{PENDAHULUAN}
+
+\section{Latar Belakang}
+Bagian ini secara umum berisi latar belakang dan alasan penulis memilih obyek penelitian/perancangan. Uraian dimulai dengan penjelasan mengenai hal yang bersifat umum terkait dengan topik Kerja Praktek, kemudian diarahkan kepada hal yang lebih khusus yaitu judul Kerja Praktek. Obyek yang telah diteliti harus dijelaskan secara konkret sebagai pengantar menuju permasalahan, dan sebagai hasil kajian/studi terdahulu/hasil analisis atas data sekunder, tentang obyek yang telah diteliti/dirancang, disertai alasan mengapa masalah tersebut perlu diteliti atau mengapa obyek tersebut perlu dirancang baik secara teoritis maupun praktis. Print laporan Kerja Praktek dalam kertas HVS 80 gram ukuran A5 (148 mm x 210 mm), serta ketebalan kulit muka dan kulit belakang tidak lebih dari 1 mm (soft cover).
+
+\section{Tujuan Kerja Praktek}
+Pada Kerja Praktek ini, tujuan yang telah dicapai adalah sebagai berikut:
+\subsection{Tujuan Umum}
+Mengenali system kerja di tempat Kerja Praktek
+\subsection{Tujuan Khusus}
+Menyelesaikan tugas khusus yang diberikan di tempat Kerja Praktek (bila ada), dan atau mengidentifikasi serta memperkenalkan ilmu matematika yang dapat digunakan.
+
+\section{Manfaat}
+Kebermanfaatan dari Kerja Praktek ini adalah sebagai berikut:
+\begin{enumerate} 
+    \item Bagi Instansi, \dots
+    \item Bagi Departemen Matematika, \dots
+    \item Bagi Mahasiswa, \dots
+\end{enumerate}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab I  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab II  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagebreak
+\chapter{GAMBARAN UMUM}
+\section{Sejarah Tempat Kerja Praktek}
+\section{Struktur Organisasi}
+\begin{figure}[H]
+	\centering\includegraphics[width=0.8\textwidth]{figs/strukturorganisasi.jpg}
+	\caption{Struktur Organisasi.}
+	\label{fig:langkahumum}
+\end{figure}
+\section{Kegiatan Perusahaan  (\texttt{Huruf besar setiap kata kecuali kata sambung})}
+\subsection{Kegiatan pekerja tetap (\texttt{Huruf besar pada kata pertama saja})}
+% Jika ada sub-sub lagi, formatnya sama dengan subsection
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab II  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab III  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagebreak
+\chapter{PELAKSANAAN KERJA PRAKTEK}
+\section{Pelaksanaan Kerja Praktek}
+Berisi waktu, tempat pelaksanaan, kegiatan Kerja Praktek (log book) dan jadwal Kerja Praktek yang disahkan oleh pembimbing lapangan 
+(sebagai lampirkan).
+
+\section{Metodologi Penyelesaian Tugas Khusus}
+Menjelaskan ilmu matematika yang digunakan untuk menyelesaikan Tugas Khusus dan langkah-langkah penyelesaian. 
+
+\subsection{Dasar Teori}
+Pada saat membuat kalimat, kata yang berasal dari bahasa asing dan tidak diterjemahkan harus ditulis miring (\textit{italic}). Pemanggilan subbab, persamaan, gambar, dan tabel harus diawali dengan label referensinya, seperti \textbf{Subbab~1.1} dan \textbf{Persamaan~(2.1)}. Setiap singkatan, harus dituliskan saat pertama kali singkatan itu muncul. Gunakan \textbf{\textbackslash cite} untuk mereferensi pustaka di akhir kalimat dan gunakan \textbf{\textbackslash citet} untuk referensi pada awal kalimat. Contoh: 
+
+Klasifikasi citra merupakan salah satu bidang penelitian utama yang mendorong perkembangan teknologi serta memiliki peran penting dalam berbagai aplikasi, seperti pengenalan wajah \cite{gupta2024building}, diagnosis medis \cite{el2024eye}, dan deteksi kecelakaan \cite{chen2025so}. \ref{tab:referensi} menunjukkan referensi utama yang digunakan pada Kerja Praktek ini\footnote{Manfaatkan website \url{https://www.tablesgenerator.com/} untuk mempermudah pembuatan tabel.}. Pada penelitian terkini, metode klasifikasi citra sudah mulai dikembangkan dengan komputasi kuantum. \citet{wijaya2026hybrid} mengusulkan sebuah arsitektur yang menggantikan \textit{classical vote transformations} dengan \textit{quantum transformation circuit} untuk meningkatkan kapabilitas representasi citra. Transformasi fitur yang digunakan adalah \textit{angle embedding} pada Persamaan \eqref{eq:persamaan}.
+
+\begin{align}
+\ket{\psi(\boldsymbol{u})}
+=\boldsymbol{U}_{\mathrm{ang}}^{(\tau)}(\boldsymbol{u})\ket{0}^{\otimes n}=
+\left(\bigotimes_{\ell=1}^{n} R_{\tau}(u_\ell)\right)\ket{0}^{\otimes n}.
+\label{eq:persamaan}
+\end{align}
+
+\begin{table}[htbp!]
+\scriptsize
+	\caption{Referensi. (\texttt{Huruf besar setiap kata kecuali kata sambung})}
+    \label{tab:referensi}
+	\centering
+	\begin{tabular}{|L{2cm}|L{3.5cm}|L{3.5cm}|}
+		\hline
+		\textbf{Ref.} & \textbf{Judul} & \textbf{Rangkuman} \\ 
+		\hline
+		\cite{wijaya2026hybrid}  & Hybrid Quantum Capsule Network: Quantum Transformation Circuit as Vote Transformation in Image Classification & Mengusulkan sebuah arsitektur yang menggantikan \textit{classical vote transformations} dengan \textit{quantum transformation circuit}\\
+		\hline
+	\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab III  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab IV  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagebreak
+\chapter{HASIL KERJA PRAKTEK}  
+Pada bagian ini berisikan hasil tinjauan kasus (masalah), analisis dan solusi terkait dengan Tujuan Khusus Kerja Praktek dengan metode seperti yang telah diuraikan.  
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab IV  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab V  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\pagebreak
+\chapter{PENUTUP}
+Penutup dari Laporan Kerja praktek adalah kesimpulan hasil analisis dari Tugas Khusus dan saran berdasarkan hasil analisis atau kendala yang dihadapi saat melakukan analisis.
+\section{Kesimpulan}
+\section{Saran}
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab V  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Dapus  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagebreak
+\DaftarPustaka
+\cleardoublepage\thispagestyle{empty}
+%%%%%%%%%%%%%%%%%%%%%%%%  Dapus  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\DaftarLampiran
+\section{Kode Program}
+\section{Logbook dan Data pendukung}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Biodata  %%%%%%%%%%%%%%%%%%%%%%%%%%
+	
+\Biodata{figs/fotoMahasiswa}
+Tulis biodata penulis meliputi tempat dan tanggal lahir, riwayat pendidikan, aktivitas yang menonjol, organisasi, prestasi yang pernah diraih, kontak yang bisa dihubungi, dll. Pada sudut kiri atas ditampilkan foto terbaru closed-up penulis ukuran (4 x 6) cm dan dianjurkan foto warna.
+\cleardoublepage\thispagestyle{empty}
+%%%%%%%%%%%%%%%%%%%%%%%%  Biodata  %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}

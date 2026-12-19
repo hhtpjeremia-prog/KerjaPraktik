@@ -1,0 +1,56 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Lampiran  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\DaftarLampiran
+
+\section{Logbook Kegiatan Kerja Praktek (Form KP-05) dan Dokumentasi Harian}
+Empat formulir mingguan resmi Laporan Mingguan Kerja Praktek/Magang Departemen Matematika ITS (Form KP-05, Edisi Mei 2024) berikut telah ditandatangani dan disusun secara kronologis. Setiap formulir mingguan ditampilkan berdampingan (\textit{side-by-side}) dengan foto dokumentasi kegiatan harian pada periode yang sama.
+
+\includepdf[pages=-,pagecommand={\thispagestyle{fancy}}]{review_annotasi_02/assets/logbook_appendix_a5_32.pdf}
+
+\clearpage
+
+\section{Kode Program}
+Kode berikut merupakan salinan sumber program yang digunakan untuk membentuk ROI, sampling dan deduplikasi, mengelola koreksi anotasi, memetakan kotak ke format YOLO, serta menyusun dataset gabungan. Listing disertakan sebagai dokumentasi implementasi; konfigurasi kelas, kamera, dan split dijelaskan pada Bab III--IV.
+
+\subsection{ROI dan Metrik Deduplikasi}
+Fungsi berikut melakukan crop berdasarkan poligon, menghitung \textit{difference hash}, jarak Hamming, dan SSIM.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\tiny,breaklines=true,caption={Implementasi ROI, dHash, dan SSIM},label={lst:roi_code}]{kode_program/roi.py}
+
+\subsection{Sampling Kandidat Frame}
+Implementasi berikut membentuk pool kandidat secara deterministik dan menerapkan jarak temporal serta filter kemiripan.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\tiny,breaklines=true,caption={Implementasi sampling dan deduplikasi kandidat},label={lst:sampler_code}]{kode_program/unlabeled_sampler.py}
+
+\subsection{Pengelolaan Koreksi Manusia}
+Kode ini mengelola penyimpanan anotasi yang ditinjau, status perubahan kotak, dan riwayat koreksi.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\tiny,breaklines=true,firstline=1,lastline=227,caption={Implementasi penyimpanan dan kurasi HITL},label={lst:hitl_code}]{kode_program/hitl_curator.py}
+
+\subsection{Validasi Split dan Ekspor Label YOLO}
+Kode berikut memuat anotasi yang telah ditinjau, memeriksa konsistensi split kamera, mengubah format kotak, dan mengekspor data YOLO.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\tiny,breaklines=true,caption={Implementasi pemuatan anotasi dan ekspor dataset YOLO},label={lst:gold_code}]{kode_program/gold_dataset.py}
+
+\subsection{Agregasi Dataset Final}
+Listing terakhir memperlihatkan validasi jumlah 1.191/345/254, pencegahan kebocoran kamera dan frame, penggabungan sumber \textit{Ground Truth} awal dan koreksi manusia (HITL), serta penulisan manifest dataset.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\tiny,breaklines=true,caption={Implementasi agregasi dataset final dan pemeriksaan split},label={lst:aggregate_code}]{kode_program/agregasi_dataset_shared.py}
+
+\section{Data dan Skema Anotasi}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Ringkasan elemen data pada paket dokumentasi.}
+\label{tab:kamus_data}
+\begin{tabularx}{\textwidth}{|p{2.6cm}|X|}
+\hline
+\textbf{Elemen} & \textbf{Isi} \\
+\hline
+Citra & Crop ROI RGB dari satu frame sumber CCTV. \\
+Label & Satu baris per kotak: ID kelas, pusat $x,y$, lebar, tinggi; nilai koordinat ternormalisasi. \\
+ID kelas 0 & \texttt{Standar}. \\
+ID kelas 1 & \texttt{TidakStandar}. \\
+Overlay & Frame CCTV utuh dengan kotak yang dipetakan dari crop ROI; warna kelas konsisten hijau dan merah. \\
+Split & Train: Bappenda 1 dan 3; validasi: Pemda 2; test: Bappenda 2 dan PDAM 2. \\
+\hline
+\end{tabularx}
+\end{table}
+
+Paket kode sumber dan konfigurasi ROI serta pembagian kamera disertakan bersama laporan untuk membantu pemeriksaan implementasi. Akuisisi aliran video dilakukan menggunakan FFmpeg dan dijelaskan pada Bab III; lampiran ini memuat kode Python yang tersedia untuk tahapan pembentukan dataset.

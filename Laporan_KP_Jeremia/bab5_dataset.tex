@@ -1,0 +1,20 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab V  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PENUTUP}
+
+\section{Kesimpulan}
+Berdasarkan proses penyusunan dataset citra lampu kendaraan dari rekaman CCTV ATCS, dapat ditarik kesimpulan berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Akuisisi lima aliran CCTV malam menghasilkan 67.790 frame sumber dengan resolusi yang bervariasi. Area pengamatan dibatasi menggunakan poligon ROI per kamera agar crop berfokus pada jalur kendaraan.
+    \item Sampling menggabungkan pemilihan manual kejadian penting dengan sampling otomatis ber-seed tetap. dHash digunakan untuk menyaring kemiripan visual secara cepat, sedangkan SSIM membandingkan luminansi, kontras, dan struktur lokal crop grayscale. Ambang kedua metrik disesuaikan menurut batch.
+    \item Proposal \textit{foundation model} mempercepat anotasi pada frame tambahan, sementara koreksi manusia menetapkan kotak dan kelas yang dipertahankan. Dataset akhir terdiri atas 1.790 frame dengan 16.894 kotak dalam dua kelas.
+    \item Pembagian kamera menghasilkan 1.191 frame train, 345 validasi, dan 254 test. Komposisi aktual mendekati target 65\%/20\%/15\%, dengan test tetap berisi anotasi manual dan terpisah dari frame koreksi HITL.
+\end{enumerate}
+
+\section{Saran}
+Berdasarkan keterbatasan yang teridentifikasi selama penyusunan dataset, saran pengembangan lanjutan dirumuskan sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Pencatatan log deduplikasi menyeluruh}: menyimpan nilai jarak Hamming, skor SSIM, dan alasan penolakan setiap kandidat \textit{frame} sejak awal proses sampling agar audit historis dapat dilakukan tanpa perhitungan ulang.
+    \item \textbf{Validasi konsistensi antar-anotator}: melibatkan lebih dari satu anotator pada sebagian sampel secara independen untuk mengukur tingkat kesepakatan pelabelan (\textit{inter-annotator agreement}) pada batas kelas \texttt{Standar} dan \texttt{TidakStandar}.
+    \item \textbf{Perluasan variasi lokasi dan kondisi lingkungan}: mengumpulkan rekaman dari lokasi simpang yang terpisah secara geografis serta variasi cuaca dan jam operasi yang sebanding apabila penelitian lanjutan memerlukan klaim generalisasi lintas lokasi.
+    \item \textbf{Integrasi ke tahap pemodelan detektor ringan}: memanfaatkan dataset terstruktur ini untuk pelatihan serta evaluasi model deteksi objek ringan dengan tetap mempertahankan isolasi \textit{test} berbasis \textit{Ground Truth} manual.
+\end{enumerate}

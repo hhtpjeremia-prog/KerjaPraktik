@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.streamlit/secrets.toml
+*.mp4
+*.avi
+*.pt
+.DS_Store
+Thumbs.db

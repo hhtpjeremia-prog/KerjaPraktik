@@ -1,0 +1,47 @@
+{
+  "classes": [
+    "MobilStandar",
+    "MobilTidakStandar",
+    "MotorStandar",
+    "MotorTidakStandar",
+    "PantulanCahaya"
+  ],
+  "matrix": [
+    [
+      50,
+      171,
+      3,
+      6,
+      7
+    ],
+    [
+      41,
+      381,
+      4,
+      12,
+      26
+    ],
+    [
+      2,
+      5,
+      296,
+      158,
+      46
+    ],
+    [
+      3,
+      17,
+      240,
+      507,
+      178
+    ],
+    [
+      4,
+      26,
+      8,
+      19,
+      772
+    ]
+  ],
+  "accuracy": 0.6727028839704896
+}

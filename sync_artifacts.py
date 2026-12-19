@@ -9,10 +9,10 @@ import shutil
 from pathlib import Path
 
 DEPLOY_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = DEPLOY_ROOT.parent
-SRC_OUTPUT = PROJECT_ROOT / "output"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC_OUTPUT = PROJECT_ROOT / "pseudo-labelingMethods" / "output"
 DST_ARTIFACTS = DEPLOY_ROOT / "artifacts"
-DEFAULT_REVISI_KP_ROOT = Path(r"C:\Users\Public\LocalProjects\Revisi-KP")
+DEFAULT_REVISI_KP_ROOT = PROJECT_ROOT / "Knowledge-DistillationMethods"
 REVISI_KP_MODELS = ("teacher_v3", "student_baseline", "student_distilled")
 REVISI_KP_CURVE_SUBPATHS = (
     Path("student_baseline_shared_hitl_v2_yolo11n_cosine_full60_v1")

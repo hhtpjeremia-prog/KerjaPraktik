@@ -318,6 +318,9 @@ def _resolve_project_path(raw_path: object) -> Path | None:
     in_nb06 = resolve_nb06_root() / candidate
     if in_nb06.exists():
         return in_nb06
+    in_pl_output = APP_ROOT.parent / "pseudo-labelingMethods" / "output" / "nb06" / candidate
+    if in_pl_output.exists():
+        return in_pl_output
     in_parent_output = APP_ROOT.parent / "output" / "nb06" / candidate
     if in_parent_output.exists():
         return in_parent_output

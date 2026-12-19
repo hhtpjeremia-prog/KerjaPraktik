@@ -12,9 +12,10 @@ from typing import Any, Sequence
 import pandas as pd
 
 APP_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REVISI_KP_ARTIFACTS = APP_ROOT / "artifacts" / "revisi_kp"
 DEFAULT_QUANT_SUBDIR = "nb10_quantitative_stats"
-LOCAL_REVISI_KP_ROOT = Path(r"C:\Users\Public\LocalProjects\Revisi-KP")
+LOCAL_REVISI_KP_ROOT = PROJECT_ROOT / "Knowledge-DistillationMethods"
 LOCAL_REVISI_KP_OUTPUTS = LOCAL_REVISI_KP_ROOT / "outputs"
 REVISI_KP_ROOT_ENV_VAR = "REVISI_KP_ROOT"
 BYTETRACK_ROOT_ENV_VAR = "NB09_BYTETRACK_ROOT"

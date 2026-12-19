@@ -11,8 +11,10 @@ from pathlib import Path
 import pandas as pd
 
 APP_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = APP_ROOT.parent
 DEFAULT_ARTIFACTS_ROOT = APP_ROOT / "artifacts"
 DEFAULT_NB06_ROOT = DEFAULT_ARTIFACTS_ROOT / "nb06"
+LOCAL_PL_NB06_ROOT = PROJECT_ROOT / "pseudo-labelingMethods" / "output" / "nb06"
 NB06_ROOT_ENV_VAR = "NB06_ROOT"
 
 CLASS_NAMES = [
@@ -90,10 +92,17 @@ def missing_artifact_names(nb06_root: Path = DEFAULT_NB06_ROOT) -> tuple[str, ..
 
 
 def resolve_nb06_root() -> Path:
-    """Direktori artefak NB06 aktif (default: deploy_streamlit/artifacts/nb06)."""
+    """Direktori artefak NB06 aktif (artifacts/nb06 atau fallback lokal pseudo-labelingMethods/output/nb06)."""
     override_root = os.environ.get(NB06_ROOT_ENV_VAR)
     if override_root:
         return Path(override_root)
+    if (DEFAULT_NB06_ROOT / COUNTING_SUMMARY_FILENAME).is_file():
+        return DEFAULT_NB06_ROOT
+    if (LOCAL_PL_NB06_ROOT / COUNTING_SUMMARY_FILENAME).is_file():
+        return LOCAL_PL_NB06_ROOT
+    legacy_local = PROJECT_ROOT / "output" / "nb06"
+    if (legacy_local / COUNTING_SUMMARY_FILENAME).is_file():
+        return legacy_local
     return DEFAULT_NB06_ROOT
 
 

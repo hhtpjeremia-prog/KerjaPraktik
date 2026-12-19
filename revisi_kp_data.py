@@ -105,6 +105,44 @@ COSINE_EVAL_SUBPATHS: tuple[Path, ...] = (
     Path("shared_split_hitl_v2_cosine_fullkd_20261201") / "evaluation_table.csv",
     Path("shared_split_hitl_v2_cosine_full60_20261201") / "evaluation_table.csv",
 )
+KD_ABLATION_5MODEL_CSV_SUBPATHS: tuple[Path, ...] = (
+    Path("shared_split_hitl_v2_feature_only_kd") / "evaluation_table.csv",
+    Path("shared_split_hitl_v2_hybrid_feature_kd") / "evaluation_table.csv",
+)
+KD_ABLATION_5MODEL_JSON_SUBPATHS: tuple[Path, ...] = (
+    Path("shared_split_hitl_v2_feature_only_kd") / "evaluation_summary.json",
+    Path("shared_split_hitl_v2_hybrid_feature_kd") / "evaluation_summary.json",
+)
+KD_ABLATION_5MODEL_ORDER: tuple[str, ...] = (
+    "Student Baseline",
+    "Response-Only KD",
+    "Feature-Only KD",
+    "Hybrid Feature+Response KD",
+    "Teacher v3",
+)
+KD_ABLATION_5MODEL_NAME_MAP: dict[str, str] = {
+    "student baseline": "Student Baseline",
+    "student distilled response-only": "Response-Only KD",
+    "student distilled (response-only)": "Response-Only KD",
+    "response-only kd": "Response-Only KD",
+    "student distilled feature-only": "Feature-Only KD",
+    "student distilled (feature-only)": "Feature-Only KD",
+    "feature-only kd": "Feature-Only KD",
+    "student distilled hybrid feature+response": "Hybrid Feature+Response KD",
+    "student distilled (hybrid feature + response kd)": "Hybrid Feature+Response KD",
+    "hybrid feature+response kd": "Hybrid Feature+Response KD",
+    "teacher v3": "Teacher v3",
+    "teacher v3 (grounding dino-tiny)": "Teacher v3",
+}
+KD_ABLATION_5MODEL_COLUMNS: tuple[str, ...] = (
+    "model",
+    "mAP50",
+    "mAP50_95",
+    "precision",
+    "recall",
+    "f1",
+    "fps",
+)
 TRAINING_CURVE_SUBPATHS: dict[str, Path] = {
     "student_baseline": (
         Path("student_baseline_shared_hitl_v2_yolo11n_cosine_full60_v1")
@@ -156,6 +194,7 @@ class DashboardBundle:
     comparison_summary: dict[str, Any] | None = None
     ablation_table: pd.DataFrame | None = None
     cosine_eval_table: pd.DataFrame | None = None
+    kd_ablation_5model: pd.DataFrame | None = None
     training_curves: dict[str, pd.DataFrame] = field(default_factory=dict)
     quantitative_stats: dict[str, Any] | None = None
     quantitative_tracks: pd.DataFrame | None = None
@@ -387,8 +426,80 @@ def load_model_snapshot(model_root: Path) -> CountingSnapshot:
 def _load_optional_csv(path: Path) -> pd.DataFrame | None:
     if not path.is_file():
         return None
-    frame = _read_csv_safe(path)
+    try:
+        frame = _read_csv_safe(path)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return None
     return None if frame.empty and len(frame.columns) == 0 else frame
+
+
+def _normalize_kd_5model_rows(raw_frame: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    if raw_frame.empty or "model" not in raw_frame.columns:
+        return {}
+    rows_by_model: dict[str, dict[str, Any]] = {}
+    for _, row in raw_frame.iterrows():
+        raw_name = str(row.get("model") or "").strip()
+        canonical = KD_ABLATION_5MODEL_NAME_MAP.get(raw_name.lower())
+        if canonical is None:
+            continue
+        entry: dict[str, Any] = {"model": canonical}
+        for col in ("mAP50", "mAP50_95", "precision", "recall", "f1", "fps"):
+            entry[col] = _to_finite_float(row[col]) if col in raw_frame.columns else None
+        existing = rows_by_model.get(canonical)
+        if existing is None:
+            rows_by_model[canonical] = entry
+        else:
+            for col in ("mAP50", "mAP50_95", "precision", "recall", "f1", "fps"):
+                if existing.get(col) is None and entry.get(col) is not None:
+                    existing[col] = entry[col]
+    return rows_by_model
+
+
+def load_kd_ablation_5model(ablation_root: Path) -> pd.DataFrame | None:
+    """Muat tabel perbandingan 5 model ablasi KD pada Split Test secara aman."""
+    if not ablation_root.is_dir():
+        return None
+
+    merged: dict[str, dict[str, Any]] = {}
+    candidates: list[pd.DataFrame] = []
+
+    for subpath in KD_ABLATION_5MODEL_CSV_SUBPATHS:
+        frame = _load_optional_csv(ablation_root / subpath)
+        if frame is not None and not frame.empty:
+            candidates.append(frame)
+
+    for subpath in KD_ABLATION_5MODEL_JSON_SUBPATHS:
+        json_path = ablation_root / subpath
+        if not json_path.is_file():
+            continue
+        try:
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        comp_rows = payload.get("split_test_comparison") if isinstance(payload, dict) else None
+        if isinstance(comp_rows, list) and comp_rows:
+            candidates.append(pd.DataFrame(comp_rows))
+
+    for candidate_df in candidates:
+        for canonical, entry in _normalize_kd_5model_rows(candidate_df).items():
+            if canonical not in merged:
+                merged[canonical] = entry
+            else:
+                for col in ("mAP50", "mAP50_95", "precision", "recall", "f1", "fps"):
+                    if merged[canonical].get(col) is None and entry.get(col) is not None:
+                        merged[canonical][col] = entry[col]
+
+    if not merged:
+        return None
+
+    ordered_rows = [
+        merged[model_name]
+        for model_name in KD_ABLATION_5MODEL_ORDER
+        if model_name in merged
+    ]
+    if not ordered_rows:
+        return None
+    return pd.DataFrame(ordered_rows, columns=list(KD_ABLATION_5MODEL_COLUMNS))
 
 
 def _load_training_curve(path: Path) -> pd.DataFrame | None:
@@ -482,6 +593,7 @@ def load_dashboard_bundle(
         cosine_eval_table = _load_optional_csv(resolved_ablation / subpath)
         if cosine_eval_table is not None:
             break
+    kd_ablation_5model = load_kd_ablation_5model(resolved_ablation)
 
     training_curves: dict[str, pd.DataFrame] = {}
     for model_key, rel_path in TRAINING_CURVE_SUBPATHS.items():
@@ -512,6 +624,7 @@ def load_dashboard_bundle(
         comparison_summary=comparison_summary,
         ablation_table=ablation_table,
         cosine_eval_table=cosine_eval_table,
+        kd_ablation_5model=kd_ablation_5model,
         training_curves=training_curves,
         quantitative_stats=quantitative_stats,
         quantitative_tracks=quantitative_tracks,

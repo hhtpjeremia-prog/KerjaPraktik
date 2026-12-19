@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 import base64
 import html
 import json
@@ -94,25 +94,43 @@ def render_revisi_kp_dashboard(
         ]
     )
     with tab_monitor:
-        render_comparison_overview(bundle)
-        st.divider()
-        render_playback(
+        render_general_monitoring_tab(
             bundle,
             video_base_url,
             get_local_video_server=get_local_video_server,
             build_remote_video_url=build_remote_video_url,
         )
-        st.divider()
-        render_event_footage(bundle)
-        st.divider()
-        render_camera_section(bundle)
     with tab_perf:
+        render_kd_ablation_5model(bundle)
+        st.divider()
         render_model_validation(bundle)
         st.divider()
         render_quality_section(bundle)
+        st.divider()
+        render_comparison_overview(bundle)
     with tab_quant:
         render_quantitative_survey_tab(bundle)
     render_footer()
+
+
+def render_general_monitoring_tab(
+    bundle: DashboardBundle,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+) -> None:
+    """Render Tab 1 Pemantauan Umum: Playback Video Overlay, Log Pelintasan Garis, dan Ringkasan Kamera."""
+    render_playback(
+        bundle,
+        video_base_url,
+        get_local_video_server=get_local_video_server,
+        build_remote_video_url=build_remote_video_url,
+    )
+    st.divider()
+    render_event_footage(bundle)
+    st.divider()
+    render_camera_section(bundle)
 
 
 def bundle_fingerprint(
@@ -142,6 +160,16 @@ def bundle_fingerprint(
             items.append((quant_key, q_stat.st_mtime_ns, q_stat.st_size))
         except OSError:
             items.append((quant_key, None, None))
+    ablation_root = root.parent / "ablation"
+    for abl_subpath in (
+        "shared_split_hitl_v2_feature_only_kd/evaluation_table.csv",
+        "shared_split_hitl_v2_hybrid_feature_kd/evaluation_summary.json",
+    ):
+        try:
+            a_stat = (ablation_root / abl_subpath).stat()
+            items.append((f"ablation/{abl_subpath}", a_stat.st_mtime_ns, a_stat.st_size))
+        except OSError:
+            items.append((f"ablation/{abl_subpath}", None, None))
     return tuple(items)
 
 
@@ -573,6 +601,62 @@ def _serialize_timeline_events(
     return events
 
 
+def format_mmss(ts_seconds: float) -> str:
+    """Format detik menjadi MM:SS.d tanpa pembulatan ke 60.0."""
+    total_tenths = max(0, round(float(ts_seconds) * 10))
+    mins, rem_tenths = divmod(total_tenths, 600)
+    return f"{mins:02d}:{rem_tenths / 10:04.1f}"
+
+
+def extract_selected_row_index(selection_state: Any, total_rows: int) -> int | None:
+    """Ambil indeks baris terpilih dari state st.dataframe(..., on_select='rerun')."""
+    if not isinstance(selection_state, Mapping):
+        return None
+    sel = selection_state.get("selection")
+    if not isinstance(sel, Mapping):
+        return None
+    rows = sel.get("rows")
+    if not isinstance(rows, list) or not rows:
+        return None
+    idx = rows[0]
+    if isinstance(idx, int) and 0 <= idx < total_rows:
+        return idx
+    return None
+
+
+@st.dialog("Detail Pelintasan Garis")
+def show_crossing_detail_dialog(detail: dict[str, Any]) -> None:
+    """Popup detail pelintasan garis: crop kendaraan ukuran besar & metadata lengkap."""
+    crop_path_str = detail.get("crop_path")
+    crop_file = Path(crop_path_str) if crop_path_str else None
+    track_label = str(detail.get("track_label") or NOT_AVAILABLE_LABEL)
+    class_label = str(detail.get("class_label") or NOT_AVAILABLE_LABEL)
+    if crop_file is not None and crop_file.is_file():
+        st.image(
+            str(crop_file),
+            caption=f"{track_label} · {class_label}",
+            width="stretch",
+        )
+    else:
+        st.info("Gambar crop kendaraan tidak tersedia untuk event ini.")
+
+    ts_val = _safe_float(detail.get("ts"), 0.0)
+    frame_val = int(detail.get("frame", 0))
+    score_val = _safe_float(detail.get("score"), 0.0)
+    camera_label = str(detail.get("camera_label") or NOT_AVAILABLE_LABEL)
+
+    c1, c2 = st.columns(2, gap="small")
+    c1.metric("Track ID", track_label, border=True)
+    c2.metric("Confidence Score", f"{score_val:.1f}%", border=True)
+
+    st.markdown(f"**Kelas:** {class_label}")
+    st.markdown(f"**Waktu:** {format_mmss(ts_val)} (Frame {frame_val})")
+    st.markdown(f"**Kamera:** {camera_label}")
+    direction = detail.get("direction")
+    if direction:
+        st.markdown(f"**Arah melintas:** {direction}")
+
+
 def build_realtime_playback_html(
     *,
     video_url: str,
@@ -587,6 +671,8 @@ def build_realtime_playback_html(
     ms_per_frame: float | None = None,
     video_fps: float | None = None,
     show_standar_bbox: bool = False,
+    initial_seek_seconds: float | None = None,
+    pause_on_seek: bool = False,
 ) -> str:
     safe_fps = _safe_float(fps, 25.0)
     if safe_fps <= 0.0:
@@ -618,6 +704,7 @@ def build_realtime_playback_html(
         if show_standar_bbox
         else '<span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #5A635E;"></span>BBox Standar disembunyikan (default)</span>'
     )
+    seek_val = _finite_float_or_none(initial_seek_seconds)
     payload = {
         "videoUrl": video_url,
         "modelLabel": model_label,
@@ -628,6 +715,8 @@ def build_realtime_playback_html(
         "duration": safe_duration,
         "inferenceFpsNum": inf_fps_val,
         "targetRealtimeFps": target_realtime_fps,
+        "initialSeekSeconds": seek_val,
+        "pauseOnSeek": bool(pause_on_seek),
         "events": events,
     }
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
@@ -971,36 +1060,6 @@ def build_realtime_playback_html(
     outline: 1.5px solid var(--accent);
     background: var(--accent-soft);
   }}
-  .crop-preview {{
-    margin-top: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 10px;
-    display: none;
-    align-items: center;
-    gap: 12px;
-  }}
-  .crop-preview.visible {{
-    display: flex;
-  }}
-  .crop-thumb {{
-    width: 96px;
-    height: 72px;
-    object-fit: contain;
-    background: #111312;
-    border: 1px solid var(--border);
-    flex-shrink: 0;
-  }}
-  .crop-meta {{
-    font-size: 12px;
-    color: var(--text);
-    line-height: 1.45;
-  }}
-  .crop-meta-sub {{
-    font-size: 11px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }}
 </style>
 </head>
 <body>
@@ -1109,8 +1168,7 @@ def build_realtime_playback_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik baris log untuk melompat ke momen crossing dan melihat preview crop.</div>
-    <div class="crop-preview" id="cropPreview"></div>
+    <div class="jump-hint">Klik baris log untuk melompat &amp; pause pada momen crossing, atau pilih baris pada Tabel Log Pelintasan Garis di bawah untuk detail crop.</div>
   </div>
 </div>
 
@@ -1128,7 +1186,6 @@ const feedBody = document.getElementById("feedBody");
 const speedSelect = document.getElementById("speedSelect");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
-const cropPreview = document.getElementById("cropPreview");
 const fpsMonitorStatus = document.getElementById("fpsMonitorStatus");
 const fpsRatioVal = document.getElementById("fpsRatioVal");
 const fpsFrameVal = document.getElementById("fpsFrameVal");
@@ -1143,8 +1200,23 @@ let lastRenderedSignature = "";
 let pulseTimeout = null;
 let selectedSeq = null;
 
+function applyInitialSeek() {{
+  if (typeof DATA.initialSeekSeconds === "number" && Number.isFinite(DATA.initialSeekSeconds)) {{
+    const maxTime = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.05) : DATA.initialSeekSeconds;
+    video.currentTime = Math.min(Math.max(0, DATA.initialSeekSeconds), maxTime);
+    if (DATA.pauseOnSeek) {{
+      video.pause();
+    }}
+  }}
+  updateDisplay(true);
+}}
+
+video.addEventListener("loadedmetadata", applyInitialSeek, {{ once: true }});
 video.src = DATA.videoUrl;
 video.load();
+if (video.readyState >= 1) {{
+  applyInitialSeek();
+}}
 
 speedSelect.addEventListener("change", () => {{
   video.playbackRate = parseFloat(speedSelect.value || "1");
@@ -1195,40 +1267,6 @@ function setBannerSpans(...texts) {{
   }}
 }}
 
-function renderCropPreview(ev) {{
-  cropPreview.textContent = "";
-  if (!ev) {{
-    cropPreview.classList.remove("visible");
-    return;
-  }}
-  cropPreview.classList.add("visible");
-  const hasCrop = typeof ev.cropDataUri === "string" && ev.cropDataUri.startsWith("data:image/");
-  if (hasCrop) {{
-    const img = document.createElement("img");
-    img.className = "crop-thumb";
-    img.alt = "Crop T" + ev.track_id;
-    img.src = ev.cropDataUri;
-    cropPreview.appendChild(img);
-  }}
-  const info = document.createElement("div");
-  info.className = "crop-meta";
-  const title = document.createElement("div");
-  title.style.fontWeight = "600";
-  title.textContent = "Track T" + ev.track_id + " · " + ev.class_label;
-  const sub = document.createElement("div");
-  sub.className = "crop-meta-sub";
-  sub.textContent = "Detik " + ev.ts.toFixed(1) + " (frame " + ev.frame + ") · Arah " + ev.direction + " · Skor " + ev.score.toFixed(1) + "%";
-  info.appendChild(title);
-  info.appendChild(sub);
-  if (!hasCrop) {{
-    const missing = document.createElement("div");
-    missing.className = "crop-meta-sub";
-    missing.textContent = "Gambar crop tidak tersedia untuk track ini.";
-    info.appendChild(missing);
-  }}
-  cropPreview.appendChild(info);
-}}
-
 function renderFeed(passedCount, currentTime) {{
   const sourceList = feedMode === "passed"
     ? events.slice(0, passedCount).map((e, idx) => ({{ ...e, seq: idx + 1 }})).reverse()
@@ -1270,8 +1308,8 @@ function renderFeed(passedCount, currentTime) {{
     }}
     tr.addEventListener("click", () => {{
       selectedSeq = ev.seq;
-      renderCropPreview(ev);
       video.currentTime = ev.ts;
+      video.pause();
       updateDisplay(true);
     }});
     fragment.appendChild(tr);
@@ -1585,6 +1623,11 @@ def render_playback(
         camera_id=str(selected_camera),
         video_stem=video_stem,
     )
+    table_key = f"rk_crossing_log_{selected_model}_{selected_camera}_{video_stem}"
+    pre_selected_idx = extract_selected_row_index(st.session_state.get(table_key), len(events))
+    initial_seek_seconds = float(events[pre_selected_idx]["ts"]) if pre_selected_idx is not None else None
+    pause_on_seek = pre_selected_idx is not None
+
     player_html = build_realtime_playback_html(
         video_url=video_url,
         model_label=MODEL_LABELS.get(selected_model, selected_model),
@@ -1598,11 +1641,80 @@ def render_playback(
         ms_per_frame=ms_per_frame,
         video_fps=badge_video_fps,
         show_standar_bbox=active_show_standar,
+        initial_seek_seconds=initial_seek_seconds,
+        pause_on_seek=pause_on_seek,
     )
     if hasattr(st, "iframe"):
         st.iframe(player_html, height=790)
     else:
         components.html(player_html, height=790, scrolling=False)
+
+    st.markdown("#### Tabel Log Pelintasan Garis")
+    if not events:
+        st.info("Belum ada event pelintasan garis pada video ini.")
+        return
+
+    crop_by_track: dict[int, Path] = {}
+    if snapshot.event_clip_manifest:
+        for item in snapshot.event_clip_manifest:
+            item_cam = str(item.get("camera_id", ""))
+            item_stem = str(item.get("video_stem", ""))
+            if video_stem and item_stem and item_stem != video_stem:
+                continue
+            if str(selected_camera) and item_cam and item_cam != str(selected_camera):
+                continue
+            tid = item.get("track_id")
+            if tid is None:
+                continue
+            resolved_crop = _resolve_crop_path(item.get("crop_path"))
+            if resolved_crop is not None and resolved_crop.is_file():
+                crop_by_track[int(tid)] = resolved_crop
+
+    log_rows = [
+        {
+            "#": idx + 1,
+            "Waktu": format_mmss(ev["ts"]),
+            "Frame": int(ev["frame"]),
+            "Track ID": f"T{ev['track_id']}",
+            "Kelas": ev["class_label"],
+            "Arah": ev["direction"],
+            "Confidence": f"{ev['score']:.1f}%",
+        }
+        for idx, ev in enumerate(events)
+    ]
+    selection_state = st.dataframe(
+        pd.DataFrame(log_rows),
+        key=table_key,
+        on_select="rerun",
+        selection_mode="single-row",
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Pilih satu baris pada tabel untuk melompat & pause video pada momen crossing serta melihat detail crop."
+    )
+
+    active_idx = extract_selected_row_index(selection_state, len(events))
+    if active_idx is not None:
+        dialog_key = f"{table_key}:{active_idx}"
+        if st.session_state.get("last_dialog_key") != dialog_key:
+            st.session_state["last_dialog_key"] = dialog_key
+            chosen = events[active_idx]
+            crop_file = crop_by_track.get(int(chosen["track_id"]))
+            show_crossing_detail_dialog(
+                {
+                    "crop_path": str(crop_file) if crop_file is not None else None,
+                    "track_label": f"T{chosen['track_id']}",
+                    "class_label": chosen["class_label"],
+                    "ts": chosen["ts"],
+                    "frame": chosen["frame"],
+                    "score": chosen["score"],
+                    "camera_label": cam_label,
+                    "direction": chosen["direction"],
+                }
+            )
+    elif str(st.session_state.get("last_dialog_key") or "").startswith(f"{table_key}:"):
+        st.session_state["last_dialog_key"] = None
 
 
 def render_event_footage(bundle: DashboardBundle) -> None:
@@ -1767,6 +1879,122 @@ def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
         st.line_chart(curve_df[["epoch", *yolo_metric_cols]].set_index("epoch"), height=220)
     if yolo_loss_cols:
         st.line_chart(curve_df[["epoch", *yolo_loss_cols]].set_index("epoch"), height=180)
+
+
+def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
+    st.subheader("Perbandingan 5 Model Ablasi KD pada Data Uji (Split Test)")
+    df = bundle.kd_ablation_5model
+    if df is None or df.empty:
+        st.info(
+            "Tabel perbandingan 5 model ablasi KD pada Split Test belum ditemukan di `artifacts/revisi_kp/ablation/`."
+        )
+        return
+
+    chart_df = df.dropna(subset=["mAP50"]).copy()
+    if not chart_df.empty:
+        chart_df["mAP50_label"] = chart_df["mAP50"].map(lambda v: f"{float(v):.4f}")
+
+    table_rows: list[dict[str, str]] = []
+    for _, row in df.iterrows():
+        table_rows.append(
+            {
+                "Model": str(row["model"]),
+                "mAP@50": _format_decimal(row.get("mAP50"), 4),
+                "mAP@50-95": _format_decimal(row.get("mAP50_95"), 4),
+                "Precision": _format_decimal(row.get("precision"), 4),
+                "Recall": _format_decimal(row.get("recall"), 4),
+                "F1": _format_decimal(row.get("f1"), 4),
+                "FPS": format_fps(row.get("fps")),
+            }
+        )
+
+    left_col, right_col = st.columns([1.05, 1.35], gap="medium")
+    with left_col:
+        if not chart_df.empty:
+            model_order = [str(m) for m in df["model"].tolist()]
+            max_map50 = max(0.50, float(chart_df["mAP50"].max()) * 1.15)
+            st.vega_lite_chart(
+                chart_df,
+                {
+                    "height": 240,
+                    "encoding": {
+                        "y": {
+                            "field": "model",
+                            "type": "nominal",
+                            "sort": model_order,
+                            "title": None,
+                            "axis": {"labelLimit": 220},
+                        }
+                    },
+                    "layer": [
+                        {
+                            "mark": {"type": "bar", "cornerRadiusEnd": 4},
+                            "encoding": {
+                                "x": {
+                                    "field": "mAP50",
+                                    "type": "quantitative",
+                                    "title": "mAP@50 (Split Test)",
+                                    "scale": {"domain": [0, round(max_map50, 2)]},
+                                },
+                                "color": {
+                                    "field": "model",
+                                    "type": "nominal",
+                                    "legend": None,
+                                    "scale": {
+                                        "domain": [
+                                            "Student Baseline",
+                                            "Response-Only KD",
+                                            "Feature-Only KD",
+                                            "Hybrid Feature+Response KD",
+                                            "Teacher v3",
+                                        ],
+                                        "range": [
+                                            "#64748B",
+                                            "#3B82F6",
+                                            "#F59E0B",
+                                            "#1F7A4D",
+                                            "#0F172A",
+                                        ],
+                                    },
+                                },
+                                "tooltip": [
+                                    {"field": "model", "type": "nominal", "title": "Model"},
+                                    {"field": "mAP50", "type": "quantitative", "title": "mAP@50", "format": ".4f"},
+                                    {"field": "mAP50_95", "type": "quantitative", "title": "mAP@50-95", "format": ".4f"},
+                                    {"field": "precision", "type": "quantitative", "title": "Precision", "format": ".4f"},
+                                    {"field": "recall", "type": "quantitative", "title": "Recall", "format": ".4f"},
+                                    {"field": "f1", "type": "quantitative", "title": "F1", "format": ".4f"},
+                                    {"field": "fps", "type": "quantitative", "title": "FPS", "format": ".2f"},
+                                ],
+                            },
+                        },
+                        {
+                            "mark": {
+                                "type": "text",
+                                "align": "left",
+                                "baseline": "middle",
+                                "dx": 6,
+                                "fontSize": 11,
+                                "fontWeight": "bold",
+                            },
+                            "encoding": {
+                                "x": {"field": "mAP50", "type": "quantitative"},
+                                "text": {"field": "mAP50_label", "type": "nominal"},
+                            },
+                        },
+                    ],
+                },
+                width="stretch",
+            )
+        else:
+            st.info("Nilai mAP@50 belum tersedia untuk grafik.")
+    with right_col:
+        st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
+
+    st.caption(
+        "Evaluasi pada Split Test bersama (254 frame dari Bappenda 2 & PDAM 2). "
+        "Kolom `mAP@50-95` untuk Teacher v3 bernilai `n/a` karena evaluator Grounding DINO menggunakan protokol IoU 0.50."
+    )
 
 
 def render_model_validation(bundle: DashboardBundle) -> None:

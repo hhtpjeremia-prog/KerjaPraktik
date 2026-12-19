@@ -31,7 +31,12 @@ from data import (
 )
 from media_server import LocalVideoServer
 from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
-from revisi_kp_view import render_revisi_kp_dashboard
+from revisi_kp_view import (
+    extract_selected_row_index,
+    format_mmss,
+    render_revisi_kp_dashboard,
+    show_crossing_detail_dialog,
+)
 
 PAGE_TITLE = "Hasil Hitung Kendaraan — CCTV Kab. Bogor"
 APPROACH_NEWSTYLE = "Metode One-Shot Pseudo-Labeling"
@@ -441,7 +446,14 @@ def build_realtime_playback_html(
     fps: float,
     duration_seconds: float,
     events: list[dict],
+    initial_seek_seconds: float | None = None,
+    pause_on_seek: bool = False,
 ) -> str:
+    seek_val = (
+        float(initial_seek_seconds)
+        if initial_seek_seconds is not None and pd.notna(initial_seek_seconds)
+        else None
+    )
     payload = {
         "urlWithMask": video_url_with_mask or "",
         "urlWithoutMask": video_url_without_mask or "",
@@ -449,6 +461,8 @@ def build_realtime_playback_html(
         "videoStem": video_stem,
         "fps": fps,
         "duration": duration_seconds,
+        "initialSeekSeconds": seek_val,
+        "pauseOnSeek": bool(pause_on_seek),
         "events": events,
     }
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
@@ -737,38 +751,6 @@ def build_realtime_playback_html(
     outline: 1.5px solid var(--accent);
     background: var(--accent-soft);
   }}
-  .crop-preview {{
-    margin-top: 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--surface);
-    padding: 10px;
-    display: none;
-    align-items: center;
-    gap: 12px;
-  }}
-  .crop-preview.visible {{
-    display: flex;
-  }}
-  .crop-thumb {{
-    width: 96px;
-    height: 72px;
-    object-fit: contain;
-    background: #111312;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    flex-shrink: 0;
-  }}
-  .crop-meta {{
-    font-size: 12px;
-    color: var(--text);
-    line-height: 1.45;
-  }}
-  .crop-meta-sub {{
-    font-size: 11px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }}
 </style>
 </head>
 <body>
@@ -851,8 +833,7 @@ def build_realtime_playback_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik baris mana saja pada log untuk melompat ke momen crossing dan melihat preview crop.</div>
-    <div class="crop-preview" id="cropPreview"></div>
+    <div class="jump-hint">Klik baris pada log untuk melompat &amp; pause pada momen crossing, atau pilih baris pada Tabel Log Pelintasan Garis di bawah untuk detail crop.</div>
   </div>
 </div>
 
@@ -875,7 +856,6 @@ const btnMaskOn = document.getElementById("btnMaskOn");
 const btnMaskOff = document.getElementById("btnMaskOff");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
-const cropPreview = document.getElementById("cropPreview");
 
 const events = DATA.events || [];
 let feedMode = "passed";
@@ -884,25 +864,41 @@ let lastRenderedSignature = "";
 let pulseTimeout = null;
 let maskEnabled = Boolean(DATA.urlWithMask);
 let selectedEvent = null;
+let initialSeekApplied = false;
 
 function setVideoSource(url, preserveTime) {{
   if (!url) return;
   const savedTime = preserveTime ? video.currentTime : 0;
   const wasPlaying = preserveTime && !video.paused && !video.ended;
   const savedRate = parseFloat(speedSelect.value || "1");
-  video.src = url;
-  video.load();
+  const shouldInitialSeek =
+    !preserveTime &&
+    !initialSeekApplied &&
+    typeof DATA.initialSeekSeconds === "number" &&
+    Number.isFinite(DATA.initialSeekSeconds);
   const restore = () => {{
     video.playbackRate = savedRate;
-    if (savedTime > 0 && Number.isFinite(video.duration)) {{
+    if (shouldInitialSeek) {{
+      initialSeekApplied = true;
+      const maxTime = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.05) : DATA.initialSeekSeconds;
+      video.currentTime = Math.min(Math.max(0, DATA.initialSeekSeconds), maxTime);
+      if (DATA.pauseOnSeek) {{
+        video.pause();
+      }}
+    }} else if (savedTime > 0 && Number.isFinite(video.duration)) {{
       video.currentTime = Math.min(savedTime, Math.max(0, video.duration - 0.05));
     }}
-    if (wasPlaying) {{
+    if (wasPlaying && !(shouldInitialSeek && DATA.pauseOnSeek)) {{
       video.play().catch(() => {{}});
     }}
     updateDisplay(true);
   }};
   video.addEventListener("loadedmetadata", restore, {{ once: true }});
+  video.src = url;
+  video.load();
+  if (video.readyState >= 1) {{
+    restore();
+  }}
 }}
 
 if (btnMaskOn && btnMaskOff) {{
@@ -912,7 +908,6 @@ if (btnMaskOn && btnMaskOff) {{
     btnMaskOn.classList.add("active");
     btnMaskOff.classList.remove("active");
     setVideoSource(DATA.urlWithMask, true);
-    renderCropPreview(selectedEvent);
   }});
   btnMaskOff.addEventListener("click", () => {{
     if (btnMaskOff.classList.contains("active")) return;
@@ -920,7 +915,6 @@ if (btnMaskOn && btnMaskOff) {{
     btnMaskOff.classList.add("active");
     btnMaskOn.classList.remove("active");
     setVideoSource(DATA.urlWithoutMask, true);
-    renderCropPreview(selectedEvent);
   }});
 }}
 
@@ -977,43 +971,6 @@ function setBannerSpans(...texts) {{
   }}
 }}
 
-function renderCropPreview(ev) {{
-  cropPreview.textContent = "";
-  if (!ev) {{
-    cropPreview.classList.remove("visible");
-    return;
-  }}
-  cropPreview.classList.add("visible");
-  const cropUri = maskEnabled
-    ? (ev.cropWithMask || ev.cropWithoutMask || "")
-    : (ev.cropWithoutMask || ev.cropWithMask || "");
-  const hasCrop = typeof cropUri === "string" && cropUri.startsWith("data:image/");
-  if (hasCrop) {{
-    const img = document.createElement("img");
-    img.className = "crop-thumb";
-    img.alt = "Crop ID " + ev.vehicle_id;
-    img.src = cropUri;
-    cropPreview.appendChild(img);
-  }}
-  const info = document.createElement("div");
-  info.className = "crop-meta";
-  const title = document.createElement("div");
-  title.style.fontWeight = "600";
-  title.textContent = "ID " + ev.vehicle_id + " · " + ev.class_label;
-  const sub = document.createElement("div");
-  sub.className = "crop-meta-sub";
-  sub.textContent = "Detik " + ev.ts.toFixed(1) + " (frame " + ev.frame + ") · Arah " + ev.direction + " · Conf " + ev.score.toFixed(1) + "%";
-  info.appendChild(title);
-  info.appendChild(sub);
-  if (!hasCrop) {{
-    const missing = document.createElement("div");
-    missing.className = "crop-meta-sub";
-    missing.textContent = "Gambar crop tidak tersedia untuk ID ini.";
-    info.appendChild(missing);
-  }}
-  cropPreview.appendChild(info);
-}}
-
 function renderFeed(passedCount, currentTime) {{
   const sourceList = feedMode === "passed"
     ? events.slice(0, passedCount).map((e, idx) => ({{ ...e, seq: idx + 1 }})).reverse()
@@ -1054,8 +1011,8 @@ function renderFeed(passedCount, currentTime) {{
     }}
     tr.addEventListener("click", () => {{
       selectedEvent = ev;
-      renderCropPreview(ev);
       video.currentTime = ev.ts;
+      video.pause();
       updateDisplay(true);
     }});
     fragment.appendChild(tr);
@@ -1263,6 +1220,10 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         event_clip_manifest=snapshot.event_clip_manifest,
         video_stem=str(selected_video),
     )
+    table_key = f"nb06_crossing_log_{selected_video}"
+    pre_selected_idx = extract_selected_row_index(st.session_state.get(table_key), len(events))
+    initial_seek_seconds = float(events[pre_selected_idx]["ts"]) if pre_selected_idx is not None else None
+    pause_on_seek = pre_selected_idx is not None
 
     player_html = build_realtime_playback_html(
         video_url_with_mask=url_with_mask,
@@ -1272,6 +1233,8 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         fps=fps,
         duration_seconds=duration_seconds,
         events=events,
+        initial_seek_seconds=initial_seek_seconds,
+        pause_on_seek=pause_on_seek,
     )
     if hasattr(st, "iframe"):
         st.iframe(player_html, height=710)
@@ -1282,6 +1245,84 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         "(`counting_timeline.csv`). Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "
         "klasifikasi maupun jumlah kendaraan."
     )
+
+    st.markdown("#### Tabel Log Pelintasan Garis")
+    if not events:
+        st.info("Belum ada event pelintasan garis pada video ini.")
+        return
+
+    crop_by_vehicle: dict[int, Path] = {}
+    if snapshot.event_clip_manifest:
+        for item in snapshot.event_clip_manifest:
+            item_stem = str(item.get("video_stem", ""))
+            if str(selected_video) and item_stem and item_stem != str(selected_video):
+                continue
+            vid = item.get("vehicle_id")
+            if vid is None:
+                continue
+            for raw_candidate in (
+                _pick_nonempty_value(item.get("crop_path_with_mask")),
+                _pick_nonempty_value(item.get("crop_path_without_mask"), item.get("crop_path")),
+            ):
+                candidate_path = _resolve_project_path(raw_candidate)
+                if candidate_path is not None and candidate_path.is_file():
+                    crop_by_vehicle[int(vid)] = candidate_path
+                    break
+
+    log_rows = [
+        {
+            "#": idx + 1,
+            "Waktu": format_mmss(ev["ts"]),
+            "Frame": int(ev["frame"]),
+            "Track ID": (
+                f"T{ev['track_id']}"
+                if ev["track_id"] == ev["vehicle_id"] or ev["vehicle_id"] == 0
+                else f"T{ev['track_id']} (ID {ev['vehicle_id']})"
+            ),
+            "Kelas": ev["class_label"],
+            "Arah": ev["direction"],
+            "Confidence": f"{ev['score']:.1f}%",
+        }
+        for idx, ev in enumerate(events)
+    ]
+    selection_state = st.dataframe(
+        pd.DataFrame(log_rows),
+        key=table_key,
+        on_select="rerun",
+        selection_mode="single-row",
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Pilih satu baris pada tabel untuk melompat & pause video pada momen crossing serta melihat detail crop."
+    )
+
+    active_idx = extract_selected_row_index(selection_state, len(events))
+    if active_idx is not None:
+        dialog_key = f"{table_key}:{active_idx}"
+        if st.session_state.get("last_dialog_key") != dialog_key:
+            st.session_state["last_dialog_key"] = dialog_key
+            chosen = events[active_idx]
+            crop_file = crop_by_vehicle.get(int(chosen["vehicle_id"]))
+            track_label = (
+                f"T{chosen['track_id']}"
+                if chosen["track_id"] == chosen["vehicle_id"] or chosen["vehicle_id"] == 0
+                else f"T{chosen['track_id']} (ID {chosen['vehicle_id']})"
+            )
+            show_crossing_detail_dialog(
+                {
+                    "crop_path": str(crop_file) if crop_file is not None else None,
+                    "track_label": track_label,
+                    "class_label": chosen["class_label"],
+                    "ts": chosen["ts"],
+                    "frame": chosen["frame"],
+                    "score": chosen["score"],
+                    "camera_label": format_camera_label(str(video_row["camera_id"])),
+                    "direction": chosen["direction"],
+                }
+            )
+    elif str(st.session_state.get("last_dialog_key") or "").startswith(f"{table_key}:"):
+        st.session_state["last_dialog_key"] = None
 
 
 def render_model_validation(snapshot: CountingSnapshot) -> None:

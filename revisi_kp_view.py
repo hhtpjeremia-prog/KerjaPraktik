@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 import base64
 import html
 import json
@@ -284,6 +284,55 @@ def _finite_float_or_none(value: object) -> float | None:
     return numeric if math.isfinite(numeric) else None
 
 
+def _clean_finite_chart_df(df: pd.DataFrame | None, numeric_cols: Sequence[str]) -> pd.DataFrame:
+    """Coerce numeric chart columns and drop rows with NaN/Inf so Vega-Lite never sees empty/infinite extents."""
+    if df is None or df.empty:
+        return pd.DataFrame()
+    clean = df.copy()
+    for col in numeric_cols:
+        if col not in clean.columns:
+            return pd.DataFrame()
+        clean[col] = pd.to_numeric(clean[col], errors="coerce")
+    mask = pd.Series(True, index=clean.index)
+    for col in numeric_cols:
+        vals = clean[col]
+        mask &= vals.notna() & vals.map(lambda v: math.isfinite(float(v)))
+    return clean.loc[mask].copy()
+
+
+def _finite_domain(
+    df: pd.DataFrame,
+    cols: Sequence[str],
+    *,
+    zero_floor: bool = False,
+    min_span: float = 1e-3,
+    pad_ratio: float = 0.08,
+    min_upper: float | None = None,
+) -> list[float]:
+    """Compute a finite [lo, hi] domain for quantitative Vega-Lite scales."""
+    vals: list[float] = []
+    for col in cols:
+        if col in df.columns:
+            vals.extend(float(v) for v in df[col].tolist() if v is not None and math.isfinite(float(v)))
+    if not vals:
+        return [0.0, max(1.0, float(min_upper or 1.0))]
+    lo = min(vals)
+    hi = max(vals)
+    span = hi - lo
+    if zero_floor:
+        lo = 0.0 if lo >= 0.0 else lo - max(min_span, abs(span) * pad_ratio)
+        hi = max(hi * (1.0 + pad_ratio), hi + min_span)
+    else:
+        pad = max(min_span, span * pad_ratio) if span > 0.0 else max(min_span, abs(lo) * 0.1, 0.1)
+        lo = lo - pad if lo < 0.0 or lo > pad else max(0.0, lo - pad)
+        hi = hi + pad
+    if min_upper is not None:
+        hi = max(hi, float(min_upper))
+    if hi <= lo:
+        hi = lo + max(min_span, 1.0)
+    return [round(lo, 4), round(hi, 4)]
+
+
 def render_comparison_overview(bundle: DashboardBundle) -> None:
     st.subheader("Ringkasan perbandingan model (ByteTrack)")
     teacher_val = _model_crossing_test(bundle, "teacher_v3")
@@ -340,8 +389,42 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                     "Status Real-Time (≥ 25 FPS)": rt_status,
                 }
             )
-        if chart_rows:
-            st.bar_chart(pd.DataFrame(chart_rows).set_index("Model"), height=210)
+        fps_chart_df = _clean_finite_chart_df(pd.DataFrame(chart_rows), ["FPS Inferensi"])
+        if not fps_chart_df.empty:
+            st.vega_lite_chart(
+                fps_chart_df,
+                {
+                    "height": 210,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
+                    "encoding": {
+                        "x": {
+                            "field": "Model",
+                            "type": "nominal",
+                            "sort": [r["Model"] for r in chart_rows],
+                            "title": None,
+                            "axis": {"labelAngle": -15, "labelLimit": 180},
+                        },
+                        "y": {
+                            "field": "FPS Inferensi",
+                            "type": "quantitative",
+                            "title": "FPS Inferensi",
+                            "scale": {
+                                "domain": _finite_domain(
+                                    fps_chart_df,
+                                    ["FPS Inferensi"],
+                                    zero_floor=True,
+                                    min_upper=25.0,
+                                )
+                            },
+                        },
+                        "tooltip": [
+                            {"field": "Model", "type": "nominal"},
+                            {"field": "FPS Inferensi", "type": "quantitative", "format": ".2f"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
         else:
             st.info("Data FPS inferensi belum tersedia untuk grafik.")
         st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
@@ -1197,6 +1280,42 @@ def build_realtime_playback_html(
   .modal-btn:hover {{
     filter: brightness(0.96);
   }}
+  .video-fallback {{
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid #F5C2C7;
+    background: #FFF5F5;
+    color: #842029;
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }}
+  .video-fallback.stalled {{
+    border-color: #FDE68A;
+    background: #FFFBEB;
+    color: #92400E;
+  }}
+  .video-fallback-actions {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }}
+  .video-fallback-btn {{
+    display: inline-block;
+    border: 1px solid currentColor;
+    background: #FFFFFF;
+    color: inherit;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }}
 </style>
 </head>
 <body>
@@ -1219,6 +1338,13 @@ def build_realtime_playback_html(
       </select>
     </div>
     <video id="overlayVideo" controls playsinline preload="metadata" crossorigin="anonymous"></video>
+    <div id="videoFallback" class="video-fallback" style="display:none;" role="status">
+      <span id="videoFallbackMsg"></span>
+      <div class="video-fallback-actions">
+        <button type="button" id="videoRetryBtn" class="video-fallback-btn">Muat ulang</button>
+        <a id="videoFallbackLink" class="video-fallback-btn" target="_blank" rel="noopener noreferrer" style="display:none;">Buka / Unduh Video Langsung</a>
+      </div>
+    </div>
     <div class="progress-wrap">
       <span>Penghitung bertambah sinkron saat track TidakStandar melewati garis kuning.</span>
       <span>Total video: {len(events)} crossing</span>
@@ -1356,6 +1482,10 @@ const feedBody = document.getElementById("feedBody");
 const speedSelect = document.getElementById("speedSelect");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
+const videoFallback = document.getElementById("videoFallback");
+const videoFallbackMsg = document.getElementById("videoFallbackMsg");
+const videoRetryBtn = document.getElementById("videoRetryBtn");
+const videoFallbackLink = document.getElementById("videoFallbackLink");
 const fpsMonitorStatus = document.getElementById("fpsMonitorStatus");
 const fpsRatioVal = document.getElementById("fpsRatioVal");
 const fpsFrameVal = document.getElementById("fpsFrameVal");
@@ -1384,6 +1514,49 @@ let lastRenderedSignature = "";
 let pulseTimeout = null;
 let selectedSeq = null;
 let activeModalEvent = null;
+let stallTimer = null;
+
+function clearStallTimer() {{
+  if (stallTimer !== null) {{
+    clearTimeout(stallTimer);
+    stallTimer = null;
+  }}
+}}
+
+function showVideoFallback(message, isError) {{
+  if (!videoFallback || !videoFallbackMsg) return;
+  videoFallbackMsg.textContent = message;
+  videoFallback.classList.toggle("stalled", !isError);
+  videoFallback.style.display = "flex";
+  if (videoFallbackLink) {{
+    const url = DATA.videoUrl || "";
+    const lowerUrl = String(url).toLowerCase();
+    const isRemote = lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://");
+    if (isRemote) {{
+      videoFallbackLink.href = url;
+      videoFallbackLink.style.display = "inline-block";
+    }} else {{
+      videoFallbackLink.removeAttribute("href");
+      videoFallbackLink.style.display = "none";
+    }}
+  }}
+}}
+
+function hideVideoFallback() {{
+  clearStallTimer();
+  if (videoFallback) {{
+    videoFallback.style.display = "none";
+  }}
+}}
+
+function armStallTimer() {{
+  clearStallTimer();
+  stallTimer = setTimeout(() => {{
+    if (video.readyState < 2 && !video.error) {{
+      showVideoFallback("Koneksi ke server video lambat/tersendat. Menunggu buffer atau buka video langsung.", false);
+    }}
+  }}, 12000);
+}}
 
 function formatClock(sec) {{
   const total = Math.max(0, Math.floor(sec));
@@ -1456,12 +1629,22 @@ function applyInitialSeek() {{
   updateDisplay(true);
 }}
 
-video.addEventListener("loadedmetadata", applyInitialSeek, {{ once: true }});
-video.src = DATA.videoUrl;
-video.load();
-if (video.readyState >= 1) {{
-  applyInitialSeek();
+function loadActiveVideoSource() {{
+  if (!DATA.videoUrl) {{
+    showVideoFallback("URL video belum tersedia.", true);
+    return;
+  }}
+  hideVideoFallback();
+  armStallTimer();
+  video.addEventListener("loadedmetadata", applyInitialSeek, {{ once: true }});
+  video.src = DATA.videoUrl;
+  video.load();
+  if (video.readyState >= 1) {{
+    applyInitialSeek();
+  }}
 }}
+
+loadActiveVideoSource();
 
 speedSelect.addEventListener("change", () => {{
   video.playbackRate = parseFloat(speedSelect.value || "1");
@@ -1691,6 +1874,22 @@ video.addEventListener("ended", () => {{
 }});
 video.addEventListener("timeupdate", () => updateDisplay(false));
 video.addEventListener("seeked", () => updateDisplay(true));
+video.addEventListener("loadeddata", hideVideoFallback);
+video.addEventListener("canplay", hideVideoFallback);
+video.addEventListener("playing", hideVideoFallback);
+video.addEventListener("waiting", armStallTimer);
+video.addEventListener("stalled", () => {{
+  if (video.readyState < 3) {{
+    showVideoFallback("Jaringan ke server video tersendat. Anda dapat menunggu atau membuka video langsung.", false);
+  }}
+}});
+video.addEventListener("error", () => {{
+  clearStallTimer();
+  showVideoFallback("Video gagal dimuat (jaringan terputus/CORS atau format tidak didukung).", true);
+}});
+if (videoRetryBtn) {{
+  videoRetryBtn.addEventListener("click", loadActiveVideoSource);
+}}
 
 updateDisplay(true);
 </script>
@@ -1889,6 +2088,12 @@ def render_playback(
         st.iframe(player_html, height=790)
     else:
         components.html(player_html, height=790, scrolling=False)
+    if (
+        video_base_url
+        and isinstance(video_url, str)
+        and video_url.startswith(("http://", "https://"))
+    ):
+        st.link_button("Buka / Unduh Video Langsung", video_url)
 
 
 def render_event_footage(bundle: DashboardBundle) -> None:
@@ -2045,11 +2250,12 @@ def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
     if model_key == "teacher_v3":
         val_cols = [c for c in ("val_mAP50", "val_f1_macro") if c in curve_df.columns]
         if val_cols:
-            val_df = curve_df[["epoch", *val_cols]].dropna(subset=val_cols, how="all").set_index("epoch")
+            val_df = _clean_finite_chart_df(curve_df[["epoch", *val_cols]], ["epoch"])
+            val_df = val_df.dropna(subset=val_cols, how="all").set_index("epoch")
             if not val_df.empty:
                 st.line_chart(val_df, height=200)
         if "train_loss" in curve_df.columns:
-            loss_df = curve_df[["epoch", "train_loss"]].dropna().set_index("epoch")
+            loss_df = _clean_finite_chart_df(curve_df[["epoch", "train_loss"]], ["epoch", "train_loss"]).set_index("epoch")
             if not loss_df.empty:
                 st.line_chart(loss_df, height=165)
         return
@@ -2070,9 +2276,13 @@ def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
         if c in curve_df.columns
     ]
     if yolo_metric_cols:
-        st.line_chart(curve_df[["epoch", *yolo_metric_cols]].set_index("epoch"), height=200)
+        metric_df = _clean_finite_chart_df(curve_df[["epoch", *yolo_metric_cols]], ["epoch", *yolo_metric_cols])
+        if not metric_df.empty:
+            st.line_chart(metric_df.set_index("epoch"), height=200)
     if yolo_loss_cols:
-        st.line_chart(curve_df[["epoch", *yolo_loss_cols]].set_index("epoch"), height=165)
+        loss_df = _clean_finite_chart_df(curve_df[["epoch", *yolo_loss_cols]], ["epoch", *yolo_loss_cols])
+        if not loss_df.empty:
+            st.line_chart(loss_df.set_index("epoch"), height=165)
 
 
 def render_perf_efficiency_tab(bundle: DashboardBundle) -> None:
@@ -2274,19 +2484,27 @@ def render_training_curves_5model(bundle: DashboardBundle) -> None:
 
     left_col, right_col = st.columns([1.25, 1.0], gap="medium")
     with left_col:
-        if combined_rows:
+        combined_df = _clean_finite_chart_df(pd.DataFrame(combined_rows), ["Epoch", "Val mAP@50"])
+        if not combined_df.empty:
+            epoch_domain = _finite_domain(combined_df, ["Epoch"], zero_floor=False, min_span=1.0, pad_ratio=0.02)
+            map_domain = _finite_domain(combined_df, ["Val mAP@50"], zero_floor=False, min_span=0.02, pad_ratio=0.08)
             st.vega_lite_chart(
-                pd.DataFrame(combined_rows),
+                combined_df,
                 {
                     "height": 240,
                     "mark": {"type": "line", "point": True, "strokeWidth": 2.2},
                     "encoding": {
-                        "x": {"field": "Epoch", "type": "quantitative", "title": "Epoch"},
+                        "x": {
+                            "field": "Epoch",
+                            "type": "quantitative",
+                            "title": "Epoch",
+                            "scale": {"domain": epoch_domain},
+                        },
                         "y": {
                             "field": "Val mAP@50",
                             "type": "quantitative",
                             "title": "Validation mAP@50",
-                            "scale": {"zero": False},
+                            "scale": {"domain": map_domain},
                         },
                         "color": {
                             "field": "Model",
@@ -2305,6 +2523,8 @@ def render_training_curves_5model(bundle: DashboardBundle) -> None:
                 },
                 width="stretch",
             )
+        else:
+            st.info("Data kurva validasi per epoch belum tersedia untuk grafik.")
     with right_col:
         st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
 
@@ -2490,29 +2710,38 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
             )
         c_left, c_right = st.columns([1.0, 1.35], gap="medium")
         with c_left:
-            st.vega_lite_chart(
-                pd.DataFrame(refl_chart_rows),
-                {
-                    "height": 230,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 3},
-                    "encoding": {
-                        "y": {"field": "Model", "type": "nominal", "sort": list(MODEL_PALETTE.keys()), "title": None},
-                        "yOffset": {"field": "Metrik"},
-                        "x": {"field": "Persen", "type": "quantitative", "title": "Persentase (%)"},
-                        "color": {
-                            "field": "Metrik",
-                            "type": "nominal",
-                            "scale": {"range": ["#1F7A4D", "#D97706"]},
+            refl_df = _clean_finite_chart_df(pd.DataFrame(refl_chart_rows), ["Persen"])
+            if not refl_df.empty:
+                st.vega_lite_chart(
+                    refl_df,
+                    {
+                        "height": 230,
+                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "encoding": {
+                            "y": {"field": "Model", "type": "nominal", "sort": list(MODEL_PALETTE.keys()), "title": None},
+                            "yOffset": {"field": "Metrik"},
+                            "x": {
+                                "field": "Persen",
+                                "type": "quantitative",
+                                "title": "Persentase (%)",
+                                "scale": {"domain": _finite_domain(refl_df, ["Persen"], zero_floor=True, min_upper=10.0)},
+                            },
+                            "color": {
+                                "field": "Metrik",
+                                "type": "nominal",
+                                "scale": {"range": ["#1F7A4D", "#D97706"]},
+                            },
+                            "tooltip": [
+                                {"field": "Model", "type": "nominal"},
+                                {"field": "Metrik", "type": "nominal"},
+                                {"field": "Persen", "type": "quantitative", "format": ".2f"},
+                            ],
                         },
-                        "tooltip": [
-                            {"field": "Model", "type": "nominal"},
-                            {"field": "Metrik", "type": "nominal"},
-                            {"field": "Persen", "type": "quantitative", "format": ".2f"},
-                        ],
                     },
-                },
-                width="stretch",
-            )
+                    width="stretch",
+                )
+            else:
+                st.info("Data audit refleksi belum tersedia untuk grafik.")
         with c_right:
             st.dataframe(pd.DataFrame(refl_table_rows), hide_index=True, width="stretch")
 
@@ -2539,25 +2768,33 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
             )
         p_left, p_right = st.columns([0.95, 1.35], gap="medium")
         with p_left:
-            st.vega_lite_chart(
-                pd.DataFrame(prog_chart_rows),
-                {
-                    "height": 200,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 3},
-                    "encoding": {
-                        "x": {"field": "Tahap", "type": "nominal", "sort": None, "title": None},
-                        "xOffset": {"field": "Metrik"},
-                        "y": {"field": "Nilai", "type": "quantitative", "scale": {"domain": [0, 0.7]}},
-                        "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#0F172A", "#1F7A4D"]}},
-                        "tooltip": [
-                            {"field": "Tahap", "type": "nominal"},
-                            {"field": "Metrik", "type": "nominal"},
-                            {"field": "Nilai", "type": "quantitative", "format": ".4f"},
-                        ],
+            prog_df = _clean_finite_chart_df(pd.DataFrame(prog_chart_rows), ["Nilai"])
+            if not prog_df.empty:
+                st.vega_lite_chart(
+                    prog_df,
+                    {
+                        "height": 200,
+                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "encoding": {
+                            "x": {"field": "Tahap", "type": "nominal", "sort": None, "title": None},
+                            "xOffset": {"field": "Metrik"},
+                            "y": {
+                                "field": "Nilai",
+                                "type": "quantitative",
+                                "scale": {"domain": _finite_domain(prog_df, ["Nilai"], zero_floor=True, min_upper=0.7)},
+                            },
+                            "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#0F172A", "#1F7A4D"]}},
+                            "tooltip": [
+                                {"field": "Tahap", "type": "nominal"},
+                                {"field": "Metrik", "type": "nominal"},
+                                {"field": "Nilai", "type": "quantitative", "format": ".4f"},
+                            ],
+                        },
                     },
-                },
-                width="stretch",
-            )
+                    width="stretch",
+                )
+            else:
+                st.info("Data progresi Teacher belum tersedia untuk grafik.")
         with p_right:
             st.dataframe(pd.DataFrame(prog_table_rows), hide_index=True, width="stretch")
 
@@ -2587,7 +2824,7 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
         )
         return
 
-    chart_df = df.dropna(subset=["mAP50"]).copy()
+    chart_df = _clean_finite_chart_df(df, ["mAP50"])
     if not chart_df.empty:
         chart_df["mAP50_label"] = chart_df["mAP50"].map(lambda v: f"{float(v):.4f}")
 
@@ -2849,10 +3086,12 @@ def _render_mann_whitney_block(
             filtered = tracks_df
             if camera_id is not None and "camera_id" in filtered.columns:
                 filtered = filtered[filtered["camera_id"] == camera_id]
-            plot_df = filtered[["class_name", metric_col]].dropna(subset=[metric_col]).copy()
+            plot_df = filtered[["class_name", metric_col]].copy()
             plot_df = plot_df[plot_df["class_name"].isin(["TidakStandar", "Standar"])]
             plot_df = plot_df.rename(columns={"class_name": "Kelas", metric_col: "Nilai"})
+            plot_df = _clean_finite_chart_df(plot_df, ["Nilai"])
             if not plot_df.empty:
+                x_domain = _finite_domain(plot_df, ["Nilai"], zero_floor=False, min_span=0.01, pad_ratio=0.06)
                 st.vega_lite_chart(
                     plot_df,
                     {
@@ -2869,7 +3108,7 @@ def _render_mann_whitney_block(
                                 "field": "Nilai",
                                 "type": "quantitative",
                                 "title": axis_title,
-                                "scale": {"zero": False},
+                                "scale": {"domain": x_domain},
                             },
                             "color": {
                                 "field": "Kelas",
@@ -3029,54 +3268,74 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
     c_left, c_right = st.columns(2, gap="medium")
     with c_left:
         st.markdown("**Crossing TidakStandar (Split Test)**")
-        st.vega_lite_chart(
-            pd.DataFrame(crossing_chart_rows),
-            {
-                "height": 230,
-                "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
-                "encoding": {
-                    "y": {"field": "Sumber", "type": "nominal", "sort": "-x", "title": None},
-                    "x": {"field": "Crossing Test", "type": "quantitative", "title": "Jumlah Crossing (Split Test)"},
-                    "tooltip": [
-                        {"field": "Sumber", "type": "nominal"},
-                        {"field": "Crossing Test", "type": "quantitative"},
-                    ],
+        crossing_df = _clean_finite_chart_df(pd.DataFrame(crossing_chart_rows), ["Crossing Test"])
+        if not crossing_df.empty:
+            st.vega_lite_chart(
+                crossing_df,
+                {
+                    "height": 230,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
+                    "encoding": {
+                        "y": {"field": "Sumber", "type": "nominal", "sort": "-x", "title": None},
+                        "x": {
+                            "field": "Crossing Test",
+                            "type": "quantitative",
+                            "title": "Jumlah Crossing (Split Test)",
+                            "scale": {
+                                "domain": _finite_domain(
+                                    crossing_df,
+                                    ["Crossing Test"],
+                                    zero_floor=True,
+                                    min_upper=10.0,
+                                )
+                            },
+                        },
+                        "tooltip": [
+                            {"field": "Sumber", "type": "nominal"},
+                            {"field": "Crossing Test", "type": "quantitative"},
+                        ],
+                    },
                 },
-            },
-            width="stretch",
-        )
+                width="stretch",
+            )
+        else:
+            st.info("Data crossing Split Test belum tersedia untuk grafik.")
     with c_right:
         st.markdown("**Komposisi Proporsi Kelas (%) Lintas 7 Sumber**")
-        st.vega_lite_chart(
-            pd.DataFrame(share_chart_rows),
-            {
-                "height": 230,
-                "mark": {"type": "bar"},
-                "encoding": {
-                    "y": {
-                        "field": "Sumber",
-                        "type": "nominal",
-                        "sort": [r["Sumber"] for r in source_rows],
-                        "title": None,
-                    },
-                    "x": {"field": "Proporsi (%)", "type": "quantitative", "stack": "normalize", "title": "Proporsi Deteksi/BBox"},
-                    "color": {
-                        "field": "Kelas",
-                        "type": "nominal",
-                        "scale": {
-                            "domain": ["Standar", "TidakStandar", "PantulanCahaya"],
-                            "range": ["#3B82F6", "#D97706", "#94A3B8"],
+        share_df = _clean_finite_chart_df(pd.DataFrame(share_chart_rows), ["Proporsi (%)"])
+        if not share_df.empty:
+            st.vega_lite_chart(
+                share_df,
+                {
+                    "height": 230,
+                    "mark": {"type": "bar"},
+                    "encoding": {
+                        "y": {
+                            "field": "Sumber",
+                            "type": "nominal",
+                            "sort": [r["Sumber"] for r in source_rows],
+                            "title": None,
                         },
+                        "x": {"field": "Proporsi (%)", "type": "quantitative", "stack": "normalize", "title": "Proporsi Deteksi/BBox"},
+                        "color": {
+                            "field": "Kelas",
+                            "type": "nominal",
+                            "scale": {
+                                "domain": ["Standar", "TidakStandar", "PantulanCahaya"],
+                                "range": ["#3B82F6", "#D97706", "#94A3B8"],
+                            },
+                        },
+                        "tooltip": [
+                            {"field": "Sumber", "type": "nominal"},
+                            {"field": "Kelas", "type": "nominal"},
+                            {"field": "Proporsi (%)", "type": "quantitative", "format": ".2f"},
+                        ],
                     },
-                    "tooltip": [
-                        {"field": "Sumber", "type": "nominal"},
-                        {"field": "Kelas", "type": "nominal"},
-                        {"field": "Proporsi (%)", "type": "quantitative", "format": ".2f"},
-                    ],
                 },
-            },
-            width="stretch",
-        )
+                width="stretch",
+            )
+        else:
+            st.info("Data proporsi kelas belum tersedia untuk grafik.")
 
     formatted_table = [
         {
@@ -3221,11 +3480,18 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
             }
         )
 
-    if cam_chart_rows:
+    cam_df = _clean_finite_chart_df(pd.DataFrame(cam_chart_rows), ["Share (%)", "CI Low (%)", "CI High (%)"])
+    if not cam_df.empty:
+        x_domain = _finite_domain(
+            cam_df,
+            ["Share (%)", "CI Low (%)", "CI High (%)"],
+            zero_floor=True,
+            min_upper=10.0,
+        )
         b1_left, b1_right = st.columns([1.0, 1.35], gap="medium")
         with b1_left:
             st.vega_lite_chart(
-                pd.DataFrame(cam_chart_rows),
+                cam_df,
                 {
                     "height": 240,
                     "encoding": {
@@ -3239,6 +3505,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                                     "field": "Share (%)",
                                     "type": "quantitative",
                                     "title": "Proporsi TidakStandar (%) + 95% Wilson CI",
+                                    "scale": {"domain": x_domain},
                                 },
                                 "tooltip": [
                                     {"field": "Kamera", "type": "nominal"},
@@ -3251,7 +3518,11 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                         {
                             "mark": {"type": "rule", "strokeWidth": 2.5, "color": "#111827"},
                             "encoding": {
-                                "x": {"field": "CI Low (%)", "type": "quantitative"},
+                                "x": {
+                                    "field": "CI Low (%)",
+                                    "type": "quantitative",
+                                    "scale": {"domain": x_domain},
+                                },
                                 "x2": {"field": "CI High (%)"},
                             },
                         },
@@ -3261,6 +3532,9 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
             )
         with b1_right:
             st.dataframe(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
+    elif cam_table_rows:
+        st.info("Data proporsi per kamera belum memiliki nilai numerik valid untuk grafik.")
+        st.dataframe(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
     st.caption(
         f"Uji homogenitas proporsi 5 kamera: χ² = {_format_decimal(chi_sq.get('chi2'), 4)}, "
         f"df = {chi_sq.get('dof', 4)}, p = {_format_p_value(chi_sq.get('p_value'))}, "
@@ -3329,12 +3603,72 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
         )
     if rate_rows:
         rate_df = pd.DataFrame(rate_rows)
+        rate_long_rows = []
+        for row in rate_rows:
+            rate_long_rows.append(
+                {
+                    "Kamera": row["Kamera"],
+                    "Kelas": "Standar",
+                    "Laju (tracks/mnt)": row["Standar (tracks/mnt)"],
+                }
+            )
+            rate_long_rows.append(
+                {
+                    "Kamera": row["Kamera"],
+                    "Kelas": "TidakStandar",
+                    "Laju (tracks/mnt)": row["TidakStandar (tracks/mnt)"],
+                }
+            )
+        rate_long_df = _clean_finite_chart_df(pd.DataFrame(rate_long_rows), ["Laju (tracks/mnt)"])
         r_left, r_right = st.columns([1.0, 1.15], gap="medium")
         with r_left:
-            st.bar_chart(
-                rate_df.set_index("Kamera")[["Standar (tracks/mnt)", "TidakStandar (tracks/mnt)"]],
-                height=220,
-            )
+            if not rate_long_df.empty:
+                st.vega_lite_chart(
+                    rate_long_df,
+                    {
+                        "height": 220,
+                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "encoding": {
+                            "x": {
+                                "field": "Kamera",
+                                "type": "nominal",
+                                "sort": [r["Kamera"] for r in rate_rows],
+                                "title": None,
+                                "axis": {"labelAngle": -15},
+                            },
+                            "xOffset": {"field": "Kelas"},
+                            "y": {
+                                "field": "Laju (tracks/mnt)",
+                                "type": "quantitative",
+                                "title": "Laju Kemunculan (tracks/mnt)",
+                                "scale": {
+                                    "domain": _finite_domain(
+                                        rate_long_df,
+                                        ["Laju (tracks/mnt)"],
+                                        zero_floor=True,
+                                        min_upper=1.0,
+                                    )
+                                },
+                            },
+                            "color": {
+                                "field": "Kelas",
+                                "type": "nominal",
+                                "scale": {
+                                    "domain": ["Standar", "TidakStandar"],
+                                    "range": ["#3B82F6", "#D97706"],
+                                },
+                            },
+                            "tooltip": [
+                                {"field": "Kamera", "type": "nominal"},
+                                {"field": "Kelas", "type": "nominal"},
+                                {"field": "Laju (tracks/mnt)", "type": "quantitative", "format": ".2f"},
+                            ],
+                        },
+                    },
+                    width="stretch",
+                )
+            else:
+                st.info("Data laju kemunculan per kamera belum tersedia untuk grafik.")
         with r_right:
             st.dataframe(rate_df, hide_index=True, width="stretch")
 

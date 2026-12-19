@@ -1,0 +1,1471 @@
+{
+  "generated_at_utc": "2026-12-19T19:54:45.751176+00:00",
+  "ground_truth_dataset": {
+    "total_frames": 1790,
+    "total_Standar": 10306,
+    "total_TidakStandar": 6588,
+    "total_boxes": 16894,
+    "split_summaries": {
+      "train": {
+        "frames": 1191,
+        "boxes": {
+          "Standar": 6056,
+          "TidakStandar": 3412
+        }
+      },
+      "val": {
+        "frames": 345,
+        "boxes": {
+          "Standar": 3506,
+          "TidakStandar": 1767
+        }
+      },
+      "test": {
+        "frames": 254,
+        "boxes": {
+          "Standar": 744,
+          "TidakStandar": 1409
+        }
+      }
+    },
+    "source_frame_counts": {
+      "train": {
+        "gold": 195,
+        "hitl_v1": 277,
+        "hitl_v2": 719
+      },
+      "val": {
+        "gold": 79,
+        "hitl_v1": 0,
+        "hitl_v2": 266
+      },
+      "test": {
+        "gold": 254,
+        "hitl_v1": 0,
+        "hitl_v2": 0
+      }
+    },
+    "per_camera": [
+      {
+        "camera_id": "bogor-kab-bappenda1",
+        "split": "train",
+        "frames": 727,
+        "Standar": 3289,
+        "TidakStandar": 1872,
+        "total_boxes": 5161,
+        "sources": {
+          "gold": 136,
+          "hitl_v1": 163,
+          "hitl_v2": 428
+        }
+      },
+      {
+        "camera_id": "bogor-kab-bappenda3",
+        "split": "train",
+        "frames": 464,
+        "Standar": 2767,
+        "TidakStandar": 1540,
+        "total_boxes": 4307,
+        "sources": {
+          "gold": 59,
+          "hitl_v1": 114,
+          "hitl_v2": 291
+        }
+      },
+      {
+        "camera_id": "bogor-kab-pemda2",
+        "split": "val",
+        "frames": 345,
+        "Standar": 3506,
+        "TidakStandar": 1767,
+        "total_boxes": 5273,
+        "sources": {
+          "gold": 79,
+          "hitl_v2": 266
+        }
+      },
+      {
+        "camera_id": "bogor-kab-bappenda2",
+        "split": "test",
+        "frames": 160,
+        "Standar": 374,
+        "TidakStandar": 854,
+        "total_boxes": 1228,
+        "sources": {
+          "gold": 160
+        }
+      },
+      {
+        "camera_id": "bogor-kab-pdam2",
+        "split": "test",
+        "frames": 94,
+        "Standar": 370,
+        "TidakStandar": 555,
+        "total_boxes": 925,
+        "sources": {
+          "gold": 94
+        }
+      }
+    ]
+  },
+  "one_shot_pseudo_labeling_nb06": {
+    "counted_splits": [
+      "test"
+    ],
+    "frames_processed": 67789,
+    "raw_detections": 806095,
+    "thresholded_detections": 288189,
+    "tracks_total": 2263,
+    "vehicles_total": 2034,
+    "line_crossings_counted": 753,
+    "bbox_per_frame_nonstandard_detections": 205648,
+    "class_counts": {
+      "MobilStandar": 3326,
+      "MobilTidakStandar": 88491,
+      "MotorStandar": 36580,
+      "MotorTidakStandar": 117157,
+      "PantulanCahaya": 42635
+    },
+    "event_class_counts": {
+      "MobilStandar": 0,
+      "MobilTidakStandar": 244,
+      "MotorStandar": 0,
+      "MotorTidakStandar": 509,
+      "PantulanCahaya": 0
+    },
+    "per_video": [
+      {
+        "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+        "camera_id": "bogor-kab-bappenda2",
+        "crossings_counted": "493",
+        "bbox_per_frame_detections": "104452",
+        "MobilStandar": "607",
+        "MobilTidakStandar": "37714",
+        "MotorStandar": "15845",
+        "MotorTidakStandar": "66738",
+        "PantulanCahaya": "11809",
+        "jumlah_kendaraan_mobil_tidak_standar_melintasi_garis": "153",
+        "jumlah_kendaraan_motor_tidak_standar_melintasi_garis": "340"
+      },
+      {
+        "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+        "camera_id": "bogor-kab-pdam2",
+        "crossings_counted": "260",
+        "bbox_per_frame_detections": "101196",
+        "MobilStandar": "2719",
+        "MobilTidakStandar": "50777",
+        "MotorStandar": "20735",
+        "MotorTidakStandar": "50419",
+        "PantulanCahaya": "30826",
+        "jumlah_kendaraan_mobil_tidak_standar_melintasi_garis": "91",
+        "jumlah_kendaraan_motor_tidak_standar_melintasi_garis": "169"
+      }
+    ]
+  },
+  "kd_bytetrack_models_nb09": {
+    "models": {
+      "teacher_v3": {
+        "model_label": "Teacher v3 (Grounding DINO-tiny)",
+        "line_crossings_counted_test": 206,
+        "line_crossings_all_videos": 506,
+        "tracks_total": 4529,
+        "raw_detections": 671800,
+        "frames_processed": 33895,
+        "inference_fps": 3.63,
+        "ms_per_frame": 277.23,
+        "class_counts": {
+          "Standar": 303887,
+          "TidakStandar": 118871
+        }
+      },
+      "student_baseline": {
+        "model_label": "Student Baseline (YOLO11n)",
+        "line_crossings_counted_test": 135,
+        "line_crossings_all_videos": 483,
+        "tracks_total": 6860,
+        "raw_detections": 506073,
+        "frames_processed": 33895,
+        "inference_fps": 61.43,
+        "ms_per_frame": 17.17,
+        "class_counts": {
+          "Standar": 278802,
+          "TidakStandar": 101021
+        }
+      },
+      "student_distilled": {
+        "model_label": "Student Distilled — Response-Only KD (YOLO11n)",
+        "line_crossings_counted_test": 118,
+        "line_crossings_all_videos": 412,
+        "tracks_total": 6194,
+        "raw_detections": 463923,
+        "frames_processed": 33895,
+        "inference_fps": 69.75,
+        "ms_per_frame": 15.3,
+        "class_counts": {
+          "Standar": 289261,
+          "TidakStandar": 91039
+        }
+      },
+      "student_distilled_feature_only": {
+        "model_label": "Student Distilled — Feature-Only KD (YOLO11n)",
+        "line_crossings_counted_test": 73,
+        "line_crossings_all_videos": 280,
+        "tracks_total": 6270,
+        "raw_detections": 603831,
+        "frames_processed": 33895,
+        "inference_fps": 91.21,
+        "ms_per_frame": 10.97,
+        "class_counts": {
+          "Standar": 333664,
+          "TidakStandar": 76977
+        }
+      },
+      "student_distilled_hybrid": {
+        "model_label": "Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
+        "line_crossings_counted_test": 145,
+        "line_crossings_all_videos": 499,
+        "tracks_total": 7009,
+        "raw_detections": 518120,
+        "frames_processed": 33895,
+        "inference_fps": 90.52,
+        "ms_per_frame": 11.05,
+        "class_counts": {
+          "Standar": 302308,
+          "TidakStandar": 108036
+        }
+      }
+    },
+    "per_camera_crossings": {
+      "bogor-kab-bappenda1": {
+        "teacher_v3": 144,
+        "student_baseline": 156,
+        "student_distilled": 123,
+        "student_distilled_feature_only": 96,
+        "student_distilled_hybrid": 129
+      },
+      "bogor-kab-bappenda2": {
+        "teacher_v3": 104,
+        "student_baseline": 80,
+        "student_distilled": 77,
+        "student_distilled_feature_only": 44,
+        "student_distilled_hybrid": 84
+      },
+      "bogor-kab-bappenda3": {
+        "teacher_v3": 64,
+        "student_baseline": 51,
+        "student_distilled": 49,
+        "student_distilled_feature_only": 33,
+        "student_distilled_hybrid": 64
+      },
+      "bogor-kab-pdam2": {
+        "teacher_v3": 102,
+        "student_baseline": 55,
+        "student_distilled": 41,
+        "student_distilled_feature_only": 29,
+        "student_distilled_hybrid": 61
+      },
+      "bogor-kab-pemda2": {
+        "teacher_v3": 92,
+        "student_baseline": 141,
+        "student_distilled": 122,
+        "student_distilled_feature_only": 78,
+        "student_distilled_hybrid": 161
+      }
+    },
+    "student_vs_teacher_mimicry": {
+      "student_baseline": {
+        "count_mae_vs_teacher": 29.0,
+        "signed_delta_by_camera": {
+          "bogor-kab-bappenda1": 12,
+          "bogor-kab-bappenda2": -24,
+          "bogor-kab-bappenda3": -13,
+          "bogor-kab-pdam2": -47,
+          "bogor-kab-pemda2": 49
+        },
+        "abs_delta_by_camera": {
+          "bogor-kab-bappenda1": 12,
+          "bogor-kab-bappenda2": 24,
+          "bogor-kab-bappenda3": 13,
+          "bogor-kab-pdam2": 47,
+          "bogor-kab-pemda2": 49
+        },
+        "temporal_agreement": {
+          "tolerance_seconds": 2.0,
+          "teacher_events": 506,
+          "student_events": 483,
+          "matched_events": 372,
+          "temporal_recall": 0.7352,
+          "temporal_precision": 0.7702,
+          "temporal_f1": 0.7523
+        }
+      },
+      "student_distilled": {
+        "count_mae_vs_teacher": 30.8,
+        "signed_delta_by_camera": {
+          "bogor-kab-bappenda1": -21,
+          "bogor-kab-bappenda2": -27,
+          "bogor-kab-bappenda3": -15,
+          "bogor-kab-pdam2": -61,
+          "bogor-kab-pemda2": 30
+        },
+        "abs_delta_by_camera": {
+          "bogor-kab-bappenda1": 21,
+          "bogor-kab-bappenda2": 27,
+          "bogor-kab-bappenda3": 15,
+          "bogor-kab-pdam2": 61,
+          "bogor-kab-pemda2": 30
+        },
+        "temporal_agreement": {
+          "tolerance_seconds": 2.0,
+          "teacher_events": 506,
+          "student_events": 412,
+          "matched_events": 345,
+          "temporal_recall": 0.6818,
+          "temporal_precision": 0.8374,
+          "temporal_f1": 0.7516
+        }
+      },
+      "student_distilled_feature_only": {
+        "count_mae_vs_teacher": 45.2,
+        "signed_delta_by_camera": {
+          "bogor-kab-bappenda1": -48,
+          "bogor-kab-bappenda2": -60,
+          "bogor-kab-bappenda3": -31,
+          "bogor-kab-pdam2": -73,
+          "bogor-kab-pemda2": -14
+        },
+        "abs_delta_by_camera": {
+          "bogor-kab-bappenda1": 48,
+          "bogor-kab-bappenda2": 60,
+          "bogor-kab-bappenda3": 31,
+          "bogor-kab-pdam2": 73,
+          "bogor-kab-pemda2": 14
+        },
+        "temporal_agreement": {
+          "tolerance_seconds": 2.0,
+          "teacher_events": 506,
+          "student_events": 280,
+          "matched_events": 251,
+          "temporal_recall": 0.496,
+          "temporal_precision": 0.8964,
+          "temporal_f1": 0.6387
+        }
+      },
+      "student_distilled_hybrid": {
+        "count_mae_vs_teacher": 29.0,
+        "signed_delta_by_camera": {
+          "bogor-kab-bappenda1": -15,
+          "bogor-kab-bappenda2": -20,
+          "bogor-kab-bappenda3": 0,
+          "bogor-kab-pdam2": -41,
+          "bogor-kab-pemda2": 69
+        },
+        "abs_delta_by_camera": {
+          "bogor-kab-bappenda1": 15,
+          "bogor-kab-bappenda2": 20,
+          "bogor-kab-bappenda3": 0,
+          "bogor-kab-pdam2": 41,
+          "bogor-kab-pemda2": 69
+        },
+        "temporal_agreement": {
+          "tolerance_seconds": 2.0,
+          "teacher_events": 506,
+          "student_events": 499,
+          "matched_events": 383,
+          "temporal_recall": 0.7569,
+          "temporal_precision": 0.7675,
+          "temporal_f1": 0.7622
+        }
+      }
+    },
+    "per_video_by_model": {
+      "teacher_v3": [
+        {
+          "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+          "camera_id": "bogor-kab-bappenda1",
+          "split": "train",
+          "crossings_counted": "144",
+          "Standar": "40535",
+          "TidakStandar": "15479",
+          "tracks_total": "627",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.018",
+          "inference_fps": "3.63",
+          "ms_per_frame": "275.22"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+          "camera_id": "bogor-kab-bappenda2",
+          "split": "test",
+          "crossings_counted": "104",
+          "Standar": "55329",
+          "TidakStandar": "27327",
+          "tracks_total": "1043",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.016",
+          "inference_fps": "3.41",
+          "ms_per_frame": "293.14"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+          "camera_id": "bogor-kab-bappenda3",
+          "split": "train",
+          "crossings_counted": "64",
+          "Standar": "80219",
+          "TidakStandar": "33903",
+          "tracks_total": "917",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.015",
+          "inference_fps": "3.64",
+          "ms_per_frame": "274.68"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+          "camera_id": "bogor-kab-pdam2",
+          "split": "test",
+          "crossings_counted": "102",
+          "Standar": "71909",
+          "TidakStandar": "25721",
+          "tracks_total": "877",
+          "frames_processed": "7475",
+          "fps": "24.917",
+          "duration_seconds": "600.0",
+          "inference_fps": "4.13",
+          "ms_per_frame": "242.31"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+          "camera_id": "bogor-kab-pemda2",
+          "split": "val",
+          "crossings_counted": "92",
+          "Standar": "55895",
+          "TidakStandar": "16441",
+          "tracks_total": "1065",
+          "frames_processed": "3920",
+          "fps": "25.0",
+          "duration_seconds": "313.602",
+          "inference_fps": "3.32",
+          "ms_per_frame": "300.81"
+        }
+      ],
+      "student_baseline": [
+        {
+          "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+          "camera_id": "bogor-kab-bappenda1",
+          "split": "train",
+          "crossings_counted": "156",
+          "Standar": "40726",
+          "TidakStandar": "17964",
+          "tracks_total": "1021",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.018",
+          "inference_fps": "83.75",
+          "ms_per_frame": "11.94"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+          "camera_id": "bogor-kab-bappenda2",
+          "split": "test",
+          "crossings_counted": "80",
+          "Standar": "57448",
+          "TidakStandar": "15649",
+          "tracks_total": "1381",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.016",
+          "inference_fps": "65.4",
+          "ms_per_frame": "15.29"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+          "camera_id": "bogor-kab-bappenda3",
+          "split": "train",
+          "crossings_counted": "51",
+          "Standar": "80332",
+          "TidakStandar": "32765",
+          "tracks_total": "1641",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.015",
+          "inference_fps": "44.45",
+          "ms_per_frame": "22.5"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+          "camera_id": "bogor-kab-pdam2",
+          "split": "test",
+          "crossings_counted": "55",
+          "Standar": "57236",
+          "TidakStandar": "11364",
+          "tracks_total": "1111",
+          "frames_processed": "7475",
+          "fps": "24.917",
+          "duration_seconds": "600.0",
+          "inference_fps": "65.72",
+          "ms_per_frame": "15.22"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+          "camera_id": "bogor-kab-pemda2",
+          "split": "val",
+          "crossings_counted": "141",
+          "Standar": "43060",
+          "TidakStandar": "23279",
+          "tracks_total": "1706",
+          "frames_processed": "3920",
+          "fps": "25.0",
+          "duration_seconds": "313.602",
+          "inference_fps": "47.83",
+          "ms_per_frame": "20.91"
+        }
+      ],
+      "student_distilled": [
+        {
+          "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+          "camera_id": "bogor-kab-bappenda1",
+          "split": "train",
+          "crossings_counted": "123",
+          "Standar": "41329",
+          "TidakStandar": "14553",
+          "tracks_total": "772",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.018",
+          "inference_fps": "45.3",
+          "ms_per_frame": "22.08"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+          "camera_id": "bogor-kab-bappenda2",
+          "split": "test",
+          "crossings_counted": "77",
+          "Standar": "58072",
+          "TidakStandar": "14738",
+          "tracks_total": "1319",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.016",
+          "inference_fps": "57.82",
+          "ms_per_frame": "17.3"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+          "camera_id": "bogor-kab-bappenda3",
+          "split": "train",
+          "crossings_counted": "49",
+          "Standar": "78204",
+          "TidakStandar": "30336",
+          "tracks_total": "1307",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.015",
+          "inference_fps": "71.25",
+          "ms_per_frame": "14.04"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+          "camera_id": "bogor-kab-pdam2",
+          "split": "test",
+          "crossings_counted": "41",
+          "Standar": "63801",
+          "TidakStandar": "10038",
+          "tracks_total": "1077",
+          "frames_processed": "7475",
+          "fps": "24.917",
+          "duration_seconds": "600.0",
+          "inference_fps": "80.75",
+          "ms_per_frame": "12.38"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+          "camera_id": "bogor-kab-pemda2",
+          "split": "val",
+          "crossings_counted": "122",
+          "Standar": "47855",
+          "TidakStandar": "21374",
+          "tracks_total": "1719",
+          "frames_processed": "3920",
+          "fps": "25.0",
+          "duration_seconds": "313.602",
+          "inference_fps": "93.61",
+          "ms_per_frame": "10.68"
+        }
+      ],
+      "student_distilled_feature_only": [
+        {
+          "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+          "camera_id": "bogor-kab-bappenda1",
+          "split": "train",
+          "crossings_counted": "96",
+          "Standar": "45548",
+          "TidakStandar": "14394",
+          "tracks_total": "973",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.018",
+          "inference_fps": "88.58",
+          "ms_per_frame": "11.29"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+          "camera_id": "bogor-kab-bappenda2",
+          "split": "test",
+          "crossings_counted": "44",
+          "Standar": "66485",
+          "TidakStandar": "10638",
+          "tracks_total": "1271",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.016",
+          "inference_fps": "93.21",
+          "ms_per_frame": "10.73"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+          "camera_id": "bogor-kab-bappenda3",
+          "split": "train",
+          "crossings_counted": "33",
+          "Standar": "92351",
+          "TidakStandar": "27623",
+          "tracks_total": "1423",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.015",
+          "inference_fps": "88.24",
+          "ms_per_frame": "11.33"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+          "camera_id": "bogor-kab-pdam2",
+          "split": "test",
+          "crossings_counted": "29",
+          "Standar": "73238",
+          "TidakStandar": "9740",
+          "tracks_total": "1130",
+          "frames_processed": "7475",
+          "fps": "24.917",
+          "duration_seconds": "600.0",
+          "inference_fps": "94.07",
+          "ms_per_frame": "10.63"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+          "camera_id": "bogor-kab-pemda2",
+          "split": "val",
+          "crossings_counted": "78",
+          "Standar": "56042",
+          "TidakStandar": "14582",
+          "tracks_total": "1473",
+          "frames_processed": "3920",
+          "fps": "25.0",
+          "duration_seconds": "313.602",
+          "inference_fps": "91.97",
+          "ms_per_frame": "10.87"
+        }
+      ],
+      "student_distilled_hybrid": [
+        {
+          "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+          "camera_id": "bogor-kab-bappenda1",
+          "split": "train",
+          "crossings_counted": "129",
+          "Standar": "42532",
+          "TidakStandar": "15563",
+          "tracks_total": "843",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.018",
+          "inference_fps": "89.72",
+          "ms_per_frame": "11.15"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+          "camera_id": "bogor-kab-bappenda2",
+          "split": "test",
+          "crossings_counted": "84",
+          "Standar": "59034",
+          "TidakStandar": "20703",
+          "tracks_total": "1636",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.016",
+          "inference_fps": "93.68",
+          "ms_per_frame": "10.67"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+          "camera_id": "bogor-kab-bappenda3",
+          "split": "train",
+          "crossings_counted": "64",
+          "Standar": "80019",
+          "TidakStandar": "33716",
+          "tracks_total": "1487",
+          "frames_processed": "7500",
+          "fps": "24.999",
+          "duration_seconds": "600.015",
+          "inference_fps": "87.84",
+          "ms_per_frame": "11.38"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+          "camera_id": "bogor-kab-pdam2",
+          "split": "test",
+          "crossings_counted": "61",
+          "Standar": "77560",
+          "TidakStandar": "11892",
+          "tracks_total": "1229",
+          "frames_processed": "7475",
+          "fps": "24.917",
+          "duration_seconds": "600.0",
+          "inference_fps": "90.37",
+          "ms_per_frame": "11.07"
+        },
+        {
+          "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+          "camera_id": "bogor-kab-pemda2",
+          "split": "val",
+          "crossings_counted": "161",
+          "Standar": "43163",
+          "TidakStandar": "26162",
+          "tracks_total": "1814",
+          "frames_processed": "3920",
+          "fps": "25.0",
+          "duration_seconds": "313.602",
+          "inference_fps": "91.0",
+          "ms_per_frame": "10.99"
+        }
+      ]
+    }
+  },
+  "quantitative_stats_nb10": {
+    "metadata": {
+      "weights_path": "C:\\Users\\Public\\LocalProjects\\Revisi-KP\\outputs\\student_distilled_shared_hitl_v2_yolo11n_fullkd_cosine_full60_v1\\best.pt",
+      "roi_config_path": "C:\\Users\\Public\\LocalProjects\\Revisi-KP\\data\\config\\roi_config.json",
+      "stride": 2,
+      "min_track_hits": 3,
+      "moving_track_criteria": "abs(y_end - y_start) >= 0.12 * H_roi and duration_s >= 0.24",
+      "virtual_gate_zone": "[0.35 * H_roi, 0.70 * H_roi]",
+      "n_videos": 5,
+      "total_frames_processed": 33895,
+      "total_duration_seconds": 2713.651,
+      "total_duration_minutes": 45.2275,
+      "total_tracks_raw": 6310,
+      "total_tracks_valid": 5109
+    },
+    "overall": {
+      "tracks_total": 5109,
+      "Standar": 3784,
+      "TidakStandar": 1325,
+      "tidak_standar_share": 0.259346,
+      "tidak_standar_wilson_ci95": {
+        "p": 0.259346,
+        "ci_low": 0.247512,
+        "ci_high": 0.271542
+      },
+      "arrival_rate_per_min": {
+        "Standar": 83.6659,
+        "TidakStandar": 29.2963,
+        "total": 112.9622
+      },
+      "exposure_mean_mann_whitney": {
+        "u_statistic": 2633848.5,
+        "p_value": 0.0060068412206856926,
+        "rank_biserial_r": 0.05064,
+        "TidakStandar": {
+          "n": 1325,
+          "median": 13.5,
+          "q25": 7.257576,
+          "q75": 18.666667,
+          "iqr": 11.409091,
+          "mean": 13.360654,
+          "std": 7.194006
+        },
+        "Standar": {
+          "n": 3784,
+          "median": 12.524027,
+          "q25": 7.312273,
+          "q75": 17.287202,
+          "iqr": 9.97493,
+          "mean": 12.75138,
+          "std": 6.676069
+        }
+      },
+      "exposure_max_mann_whitney": {
+        "u_statistic": 2504469.0,
+        "p_value": 0.9580165888447059,
+        "rank_biserial_r": -0.00097,
+        "TidakStandar": {
+          "n": 1325,
+          "median": 15.0,
+          "q25": 9.0,
+          "q75": 21.0,
+          "iqr": 12.0,
+          "mean": 15.243019,
+          "std": 7.830326
+        },
+        "Standar": {
+          "n": 3784,
+          "median": 15.0,
+          "q25": 9.0,
+          "q75": 20.0,
+          "iqr": 11.0,
+          "mean": 15.260307,
+          "std": 7.402849
+        }
+      },
+      "moving_tracks": {
+        "Standar": 2488,
+        "TidakStandar": 559,
+        "total": 3047
+      },
+      "speed_norm_per_s_mann_whitney": {
+        "u_statistic": 745206.0,
+        "p_value": 0.008046508552116223,
+        "rank_biserial_r": 0.071628,
+        "TidakStandar": {
+          "n": 559,
+          "median": 0.180746,
+          "q25": 0.102144,
+          "q75": 0.259949,
+          "iqr": 0.157805,
+          "mean": 0.185722,
+          "std": 0.110753
+        },
+        "Standar": {
+          "n": 2488,
+          "median": 0.165319,
+          "q25": 0.1021,
+          "q75": 0.234617,
+          "iqr": 0.132517,
+          "mean": 0.170731,
+          "std": 0.09505
+        }
+      },
+      "gate_speed_norm_per_s_mann_whitney": {
+        "u_statistic": 503186.5,
+        "p_value": 0.08271707330137458,
+        "rank_biserial_r": 0.051882,
+        "TidakStandar": {
+          "n": 453,
+          "median": 0.256837,
+          "q25": 0.146912,
+          "q75": 0.393363,
+          "iqr": 0.246451,
+          "mean": 0.273091,
+          "std": 0.154707
+        },
+        "Standar": {
+          "n": 2112,
+          "median": 0.242478,
+          "q25": 0.149547,
+          "q75": 0.355216,
+          "iqr": 0.205668,
+          "mean": 0.257524,
+          "std": 0.139223
+        }
+      }
+    },
+    "chi_square_across_cameras": {
+      "cameras_order": [
+        "bogor-kab-bappenda1",
+        "bogor-kab-bappenda3",
+        "bogor-kab-pemda2",
+        "bogor-kab-bappenda2",
+        "bogor-kab-pdam2"
+      ],
+      "contingency_table_standar_vs_tidak_standar": [
+        [
+          450,
+          203
+        ],
+        [
+          852,
+          242
+        ],
+        [
+          972,
+          402
+        ],
+        [
+          790,
+          301
+        ],
+        [
+          720,
+          177
+        ]
+      ],
+      "chi2": 44.7276,
+      "dof": 4,
+      "p_value": 4.529585257475144e-09,
+      "cramers_v": 0.093566,
+      "min_expected_freq": 169.35
+    },
+    "per_camera": {
+      "bogor-kab-bappenda1": {
+        "video_stem": "atcs_bogor-kab-bappenda1_20261002_185759",
+        "camera_id": "bogor-kab-bappenda1",
+        "split": "train",
+        "roi_width": 527,
+        "roi_height": 440,
+        "fps": 24.999,
+        "total_frames": 15000,
+        "frames_processed": 7500,
+        "duration_seconds": 600.018,
+        "duration_minutes": 10.0003,
+        "inference_wall_seconds": 121.96,
+        "inference_fps": 61.5,
+        "tracks_raw": 785,
+        "tracks_valid": 653,
+        "Standar": 450,
+        "TidakStandar": 203,
+        "tidak_standar_share": 0.310873,
+        "tidak_standar_wilson_ci95": {
+          "p": 0.310873,
+          "ci_low": 0.276565,
+          "ci_high": 0.347393
+        },
+        "arrival_rate_per_min": {
+          "Standar": 44.9987,
+          "TidakStandar": 20.2994,
+          "total": 65.298
+        },
+        "exposure_mean_overall": {
+          "n": 653,
+          "median": 6.66,
+          "q25": 4.064516,
+          "q75": 10.0,
+          "iqr": 5.935484,
+          "mean": 7.200382,
+          "std": 3.665473
+        },
+        "exposure_mean_mann_whitney": {
+          "u_statistic": 42947.5,
+          "p_value": 0.2216398563444153,
+          "rank_biserial_r": -0.059715,
+          "TidakStandar": {
+            "n": 203,
+            "median": 6.745098,
+            "q25": 3.932539,
+            "q75": 10.1,
+            "iqr": 6.167461,
+            "mean": 6.949996,
+            "std": 3.767421
+          },
+          "Standar": {
+            "n": 450,
+            "median": 6.650513,
+            "q25": 4.247035,
+            "q75": 9.995186,
+            "iqr": 5.748151,
+            "mean": 7.313333,
+            "std": 3.617122
+          }
+        },
+        "moving_tracks": {
+          "Standar": 369,
+          "TidakStandar": 141,
+          "total": 510
+        },
+        "speed_norm_per_s_mann_whitney": {
+          "u_statistic": 28482.0,
+          "p_value": 0.0974392108479139,
+          "rank_biserial_r": 0.094851,
+          "TidakStandar": {
+            "n": 141,
+            "median": 0.242882,
+            "q25": 0.167212,
+            "q75": 0.301896,
+            "iqr": 0.134684,
+            "mean": 0.232086,
+            "std": 0.105341
+          },
+          "Standar": {
+            "n": 369,
+            "median": 0.223378,
+            "q25": 0.158557,
+            "q75": 0.277835,
+            "iqr": 0.119278,
+            "mean": 0.212916,
+            "std": 0.095906
+          }
+        },
+        "gate_speed_norm_per_s_mann_whitney": {
+          "u_statistic": 25281.0,
+          "p_value": 0.010842238896805112,
+          "rank_biserial_r": 0.15312,
+          "TidakStandar": {
+            "n": 126,
+            "median": 0.347863,
+            "q25": 0.272029,
+            "q75": 0.425867,
+            "iqr": 0.153838,
+            "mean": 0.345106,
+            "std": 0.113617
+          },
+          "Standar": {
+            "n": 348,
+            "median": 0.316306,
+            "q25": 0.252457,
+            "q75": 0.388046,
+            "iqr": 0.135589,
+            "mean": 0.31515,
+            "std": 0.114472
+          }
+        }
+      },
+      "bogor-kab-bappenda3": {
+        "video_stem": "atcs_bogor-kab-bappenda3_20261002_191842",
+        "camera_id": "bogor-kab-bappenda3",
+        "split": "train",
+        "roi_width": 406,
+        "roi_height": 347,
+        "fps": 24.999,
+        "total_frames": 15000,
+        "frames_processed": 7500,
+        "duration_seconds": 600.015,
+        "duration_minutes": 10.00025,
+        "inference_wall_seconds": 111.12,
+        "inference_fps": 67.5,
+        "tracks_raw": 1326,
+        "tracks_valid": 1094,
+        "Standar": 852,
+        "TidakStandar": 242,
+        "tidak_standar_share": 0.221207,
+        "tidak_standar_wilson_ci95": {
+          "p": 0.221207,
+          "ci_low": 0.197611,
+          "ci_high": 0.246754
+        },
+        "arrival_rate_per_min": {
+          "Standar": 85.1979,
+          "TidakStandar": 24.1994,
+          "total": 109.3973
+        },
+        "exposure_mean_overall": {
+          "n": 1094,
+          "median": 16.682906,
+          "q25": 9.607895,
+          "q75": 21.931295,
+          "iqr": 12.3234,
+          "mean": 16.071366,
+          "std": 8.049191
+        },
+        "exposure_mean_mann_whitney": {
+          "u_statistic": 114193.5,
+          "p_value": 0.010488724385159232,
+          "rank_biserial_r": 0.107685,
+          "TidakStandar": {
+            "n": 242,
+            "median": 19.0,
+            "q25": 8.900944,
+            "q75": 24.314516,
+            "iqr": 15.413572,
+            "mean": 17.195342,
+            "std": 8.956181
+          },
+          "Standar": {
+            "n": 852,
+            "median": 16.038462,
+            "q25": 9.666667,
+            "q75": 21.507812,
+            "iqr": 11.841145,
+            "mean": 15.752115,
+            "std": 7.748314
+          }
+        },
+        "moving_tracks": {
+          "Standar": 536,
+          "TidakStandar": 88,
+          "total": 624
+        },
+        "speed_norm_per_s_mann_whitney": {
+          "u_statistic": 19123.0,
+          "p_value": 0.0044294482588847685,
+          "rank_biserial_r": -0.189154,
+          "TidakStandar": {
+            "n": 88,
+            "median": 0.101218,
+            "q25": 0.016675,
+            "q75": 0.178872,
+            "iqr": 0.162197,
+            "mean": 0.112731,
+            "std": 0.093049
+          },
+          "Standar": {
+            "n": 536,
+            "median": 0.139007,
+            "q25": 0.085339,
+            "q75": 0.189829,
+            "iqr": 0.104489,
+            "mean": 0.137459,
+            "std": 0.077268
+          }
+        },
+        "gate_speed_norm_per_s_mann_whitney": {
+          "u_statistic": 11690.0,
+          "p_value": 0.0007260317162246867,
+          "rank_biserial_r": -0.251121,
+          "TidakStandar": {
+            "n": 70,
+            "median": 0.190862,
+            "q25": 0.108197,
+            "q75": 0.29608,
+            "iqr": 0.187883,
+            "mean": 0.208566,
+            "std": 0.157704
+          },
+          "Standar": {
+            "n": 446,
+            "median": 0.262155,
+            "q25": 0.182545,
+            "q75": 0.333831,
+            "iqr": 0.151286,
+            "mean": 0.262158,
+            "std": 0.126816
+          }
+        }
+      },
+      "bogor-kab-pemda2": {
+        "video_stem": "atcs_bogor-kab-pemda2_20261002_193906",
+        "camera_id": "bogor-kab-pemda2",
+        "split": "val",
+        "roi_width": 508,
+        "roi_height": 401,
+        "fps": 25.0,
+        "total_frames": 7840,
+        "frames_processed": 3920,
+        "duration_seconds": 313.602,
+        "duration_minutes": 5.2267,
+        "inference_wall_seconds": 58.19,
+        "inference_fps": 67.37,
+        "tracks_raw": 1745,
+        "tracks_valid": 1374,
+        "Standar": 972,
+        "TidakStandar": 402,
+        "tidak_standar_share": 0.292576,
+        "tidak_standar_wilson_ci95": {
+          "p": 0.292576,
+          "ci_low": 0.269126,
+          "ci_high": 0.317184
+        },
+        "arrival_rate_per_min": {
+          "Standar": 185.9682,
+          "TidakStandar": 76.9128,
+          "total": 262.881
+        },
+        "exposure_mean_overall": {
+          "n": 1374,
+          "median": 16.33688,
+          "q25": 14.035862,
+          "q75": 20.011194,
+          "iqr": 5.975332,
+          "mean": 17.074711,
+          "std": 4.406452
+        },
+        "exposure_mean_mann_whitney": {
+          "u_statistic": 197126.5,
+          "p_value": 0.793217516220726,
+          "rank_biserial_r": 0.00898,
+          "TidakStandar": {
+            "n": 402,
+            "median": 16.743852,
+            "q25": 14.006579,
+            "q75": 20.125,
+            "iqr": 6.118421,
+            "mean": 17.070725,
+            "std": 4.525951
+          },
+          "Standar": {
+            "n": 972,
+            "median": 16.25,
+            "q25": 14.099691,
+            "q75": 20.0,
+            "iqr": 5.900309,
+            "mean": 17.076359,
+            "std": 4.35844
+          }
+        },
+        "moving_tracks": {
+          "Standar": 539,
+          "TidakStandar": 157,
+          "total": 696
+        },
+        "speed_norm_per_s_mann_whitney": {
+          "u_statistic": 47911.0,
+          "p_value": 0.011554693007412237,
+          "rank_biserial_r": 0.13234,
+          "TidakStandar": {
+            "n": 157,
+            "median": 0.141405,
+            "q25": 0.09379,
+            "q75": 0.200119,
+            "iqr": 0.106329,
+            "mean": 0.151389,
+            "std": 0.076157
+          },
+          "Standar": {
+            "n": 539,
+            "median": 0.123537,
+            "q25": 0.089722,
+            "q75": 0.16888,
+            "iqr": 0.079157,
+            "mean": 0.133934,
+            "std": 0.065869
+          }
+        },
+        "gate_speed_norm_per_s_mann_whitney": {
+          "u_statistic": 25333.5,
+          "p_value": 0.7109034901981405,
+          "rank_biserial_r": 0.022337,
+          "TidakStandar": {
+            "n": 118,
+            "median": 0.135601,
+            "q25": 0.114747,
+            "q75": 0.187413,
+            "iqr": 0.072666,
+            "mean": 0.153075,
+            "std": 0.065412
+          },
+          "Standar": {
+            "n": 420,
+            "median": 0.139365,
+            "q25": 0.112555,
+            "q75": 0.185274,
+            "iqr": 0.07272,
+            "mean": 0.148131,
+            "std": 0.053077
+          }
+        }
+      },
+      "bogor-kab-bappenda2": {
+        "video_stem": "atcs_bogor-kab-bappenda2_20261002_190817",
+        "camera_id": "bogor-kab-bappenda2",
+        "split": "test",
+        "roi_width": 514,
+        "roi_height": 356,
+        "fps": 24.999,
+        "total_frames": 15000,
+        "frames_processed": 7500,
+        "duration_seconds": 600.016,
+        "duration_minutes": 10.000267,
+        "inference_wall_seconds": 104.24,
+        "inference_fps": 71.95,
+        "tracks_raw": 1350,
+        "tracks_valid": 1091,
+        "Standar": 790,
+        "TidakStandar": 301,
+        "tidak_standar_share": 0.275894,
+        "tidak_standar_wilson_ci95": {
+          "p": 0.275894,
+          "ci_low": 0.250193,
+          "ci_high": 0.303167
+        },
+        "arrival_rate_per_min": {
+          "Standar": 78.9979,
+          "TidakStandar": 30.0992,
+          "total": 109.0971
+        },
+        "exposure_mean_overall": {
+          "n": 1091,
+          "median": 9.4,
+          "q25": 5.287059,
+          "q75": 14.0,
+          "iqr": 8.712941,
+          "mean": 9.696163,
+          "std": 5.120068
+        },
+        "exposure_mean_mann_whitney": {
+          "u_statistic": 123115.5,
+          "p_value": 0.3643083888193631,
+          "rank_biserial_r": 0.035498,
+          "TidakStandar": {
+            "n": 301,
+            "median": 10.0,
+            "q25": 5.0,
+            "q75": 14.8,
+            "iqr": 9.8,
+            "mean": 9.942088,
+            "std": 5.505394
+          },
+          "Standar": {
+            "n": 790,
+            "median": 9.201754,
+            "q25": 5.346774,
+            "q75": 13.662465,
+            "iqr": 8.315691,
+            "mean": 9.602463,
+            "std": 4.965854
+          }
+        },
+        "moving_tracks": {
+          "Standar": 572,
+          "TidakStandar": 119,
+          "total": 691
+        },
+        "speed_norm_per_s_mann_whitney": {
+          "u_statistic": 36392.0,
+          "p_value": 0.23407781321779098,
+          "rank_biserial_r": 0.069284,
+          "TidakStandar": {
+            "n": 119,
+            "median": 0.236386,
+            "q25": 0.117747,
+            "q75": 0.298721,
+            "iqr": 0.180974,
+            "mean": 0.217996,
+            "std": 0.119642
+          },
+          "Standar": {
+            "n": 572,
+            "median": 0.217584,
+            "q25": 0.141939,
+            "q75": 0.276436,
+            "iqr": 0.134497,
+            "mean": 0.206439,
+            "std": 0.098657
+          }
+        },
+        "gate_speed_norm_per_s_mann_whitney": {
+          "u_statistic": 27669.0,
+          "p_value": 0.0028389546820432616,
+          "rank_biserial_r": 0.194844,
+          "TidakStandar": {
+            "n": 93,
+            "median": 0.393342,
+            "q25": 0.288117,
+            "q75": 0.504972,
+            "iqr": 0.216855,
+            "mean": 0.378154,
+            "std": 0.166615
+          },
+          "Standar": {
+            "n": 498,
+            "median": 0.352963,
+            "q25": 0.190007,
+            "q75": 0.44952,
+            "iqr": 0.259513,
+            "mean": 0.32527,
+            "std": 0.153317
+          }
+        }
+      },
+      "bogor-kab-pdam2": {
+        "video_stem": "atcs_bogor-kab-pdam2_20261002_192854",
+        "camera_id": "bogor-kab-pdam2",
+        "split": "test",
+        "roi_width": 622,
+        "roi_height": 334,
+        "fps": 24.917,
+        "total_frames": 14950,
+        "frames_processed": 7475,
+        "duration_seconds": 600.0,
+        "duration_minutes": 10.0,
+        "inference_wall_seconds": 105.89,
+        "inference_fps": 70.59,
+        "tracks_raw": 1104,
+        "tracks_valid": 897,
+        "Standar": 720,
+        "TidakStandar": 177,
+        "tidak_standar_share": 0.197324,
+        "tidak_standar_wilson_ci95": {
+          "p": 0.197324,
+          "ci_low": 0.172594,
+          "ci_high": 0.224636
+        },
+        "arrival_rate_per_min": {
+          "Standar": 72.0,
+          "TidakStandar": 17.7,
+          "total": 89.7
+        },
+        "exposure_mean_overall": {
+          "n": 897,
+          "median": 10.25,
+          "q25": 6.25641,
+          "q75": 14.666667,
+          "iqr": 8.410257,
+          "mean": 10.736897,
+          "std": 5.894126
+        },
+        "exposure_mean_mann_whitney": {
+          "u_statistic": 78284.5,
+          "p_value": 2.4043155044244113e-06,
+          "rank_biserial_r": 0.22857,
+          "TidakStandar": {
+            "n": 177,
+            "median": 12.304348,
+            "q25": 7.0,
+            "q75": 18.782609,
+            "iqr": 11.782609,
+            "mean": 12.857317,
+            "std": 6.750184
+          },
+          "Standar": {
+            "n": 720,
+            "median": 9.817017,
+            "q25": 5.961216,
+            "q75": 14.0,
+            "iqr": 8.038784,
+            "mean": 10.215627,
+            "std": 5.546213
+          }
+        },
+        "moving_tracks": {
+          "Standar": 472,
+          "TidakStandar": 54,
+          "total": 526
+        },
+        "speed_norm_per_s_mann_whitney": {
+          "u_statistic": 15128.0,
+          "p_value": 0.024268502009033244,
+          "rank_biserial_r": 0.187068,
+          "TidakStandar": {
+            "n": 54,
+            "median": 0.196543,
+            "q25": 0.154965,
+            "q75": 0.259488,
+            "iqr": 0.104524,
+            "mean": 0.212312,
+            "std": 0.124751
+          },
+          "Standar": {
+            "n": 472,
+            "median": 0.170995,
+            "q25": 0.102534,
+            "q75": 0.238518,
+            "iqr": 0.135984,
+            "mean": 0.174281,
+            "std": 0.105909
+          }
+        },
+        "gate_speed_norm_per_s_mann_whitney": {
+          "u_statistic": 11049.0,
+          "p_value": 0.02556295168764273,
+          "rank_biserial_r": 0.200978,
+          "TidakStandar": {
+            "n": 46,
+            "median": 0.26985,
+            "q25": 0.186648,
+            "q75": 0.320481,
+            "iqr": 0.133832,
+            "mean": 0.269479,
+            "std": 0.13016
+          },
+          "Standar": {
+            "n": 400,
+            "median": 0.200453,
+            "q25": 0.146504,
+            "q75": 0.305529,
+            "iqr": 0.159025,
+            "mean": 0.23274,
+            "std": 0.138272
+          }
+        }
+      }
+    }
+  }
+}

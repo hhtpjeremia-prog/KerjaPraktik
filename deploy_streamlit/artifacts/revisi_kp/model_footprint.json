@@ -1,0 +1,113 @@
+{
+  "generated_at_utc": "2026-12-19T19:54:25.356748+00:00",
+  "teacher": {
+    "key": "teacher_v3",
+    "label": "Teacher v3 (Grounding DINO-tiny)",
+    "architecture": "Swin-Tiny vision backbone + BERT text encoder + DETR cross-modality decoder",
+    "checkpoint_dir": "outputs/teacher_dino_v3/best_checkpoint",
+    "model_type": "grounding-dino",
+    "params_total": 172250626,
+    "params_trainable": 172250626,
+    "dir_size_bytes": 689848719,
+    "dir_size_mb_decimal": 689.85,
+    "dir_size_mib": 657.89,
+    "weights_safetensors_bytes": 689133016,
+    "weights_safetensors_mb_decimal": 689.13
+  },
+  "students": {
+    "student_baseline": {
+      "label": "Student Baseline",
+      "architecture": "YOLO11n (single-stage CNN)",
+      "checkpoint": "outputs/student_baseline_shared_hitl_v2_yolo11n_cosine_full60_v1/best.pt",
+      "params_total": 2605126,
+      "size_bytes": 5499866,
+      "size_mb_decimal": 5.5,
+      "size_mib": 5.25,
+      "param_compression_vs_teacher": 66.12,
+      "disk_compression_vs_teacher": 125.43
+    },
+    "student_distilled": {
+      "label": "Response-Only KD",
+      "architecture": "YOLO11n (single-stage CNN)",
+      "checkpoint": "outputs/student_distilled_shared_hitl_v2_yolo11n_fullkd_cosine_full60_v1/best.pt",
+      "params_total": 2605126,
+      "size_bytes": 5501786,
+      "size_mb_decimal": 5.5,
+      "size_mib": 5.25,
+      "param_compression_vs_teacher": 66.12,
+      "disk_compression_vs_teacher": 125.39
+    },
+    "student_distilled_feature_only": {
+      "label": "Feature-Only KD",
+      "architecture": "YOLO11n (single-stage CNN)",
+      "checkpoint": "outputs/student_distilled_feature_only_kd_yolo11n_v1/best.pt",
+      "params_total": 2605126,
+      "size_bytes": 5502810,
+      "size_mb_decimal": 5.5,
+      "size_mib": 5.25,
+      "param_compression_vs_teacher": 66.12,
+      "disk_compression_vs_teacher": 125.36
+    },
+    "student_distilled_hybrid": {
+      "label": "Hybrid Feature+Response KD",
+      "architecture": "YOLO11n (single-stage CNN)",
+      "checkpoint": "outputs/student_distilled_hybrid_feature_kd_yolo11n_v1/best.pt",
+      "params_total": 2605126,
+      "size_bytes": 5502810,
+      "size_mb_decimal": 5.5,
+      "size_mib": 5.25,
+      "param_compression_vs_teacher": 66.12,
+      "disk_compression_vs_teacher": 125.36
+    }
+  },
+  "summary_comparison": {
+    "teacher_params": 172250626,
+    "student_params": 2605126,
+    "param_reduction_factor": 66.12,
+    "param_reduction_pct": 98.49,
+    "teacher_disk_mb_decimal": 689.85,
+    "student_disk_mb_decimal_range": [
+      5.5,
+      5.5
+    ],
+    "disk_reduction_factor_avg": 125.39
+  },
+  "inference_package_footprint": {
+    "teacher_inference_stack": {
+      "runtime": "PyTorch + CUDA + HuggingFace Transformers + timm (Swin-T + BERT)",
+      "core_packages": [
+        "torch",
+        "torchvision",
+        "transformers",
+        "timm",
+        "tokenizers",
+        "safetensors"
+      ],
+      "requires_gpu_for_realtime": true,
+      "observed_gpu_fps_bytetrack": 3.63,
+      "notes": "Heavy multimodal transformer stack (~690 MB weights + multi-GB PyTorch/CUDA runtime); impractical for real-time edge CCTV."
+    },
+    "student_edge_stack": {
+      "runtime": "Ultralytics YOLO11n or ONNX Runtime / TensorRT",
+      "core_packages": [
+        "ultralytics (or onnxruntime + opencv-python-headless)"
+      ],
+      "requires_gpu_for_realtime": false,
+      "observed_gpu_fps_bytetrack_range": [
+        61.43,
+        91.21
+      ],
+      "notes": "Single-stage CNN (~5.5 MB `.pt` weights, 2.61M params); runs real-time >=25 FPS CCTV stream and exports cleanly to ONNX."
+    },
+    "cloud_streamlit_dashboard": {
+      "runtime": "Pure Python visualization runtime (no PyTorch / CUDA / Ultralytics / Transformers)",
+      "requirements_txt": [
+        "streamlit>=1.45.0,<2.0.0",
+        "pandas>=2.2.0,<3.0.0",
+        "pillow>=10.0.0,<12.0.0"
+      ],
+      "torch_installed_on_cloud": false,
+      "notes": "Streamlit Cloud serves precomputed JSON/CSV/JPEG artifacts using only streamlit, pandas, and pillow."
+    }
+  }
+}

@@ -35,6 +35,7 @@ from revisi_kp_data import (
     STATE_ERROR,
     STATE_PARTIAL,
     STATE_READY,
+    TRAINING_CURVE_SUBPATHS,
     CountingSnapshot,
     DashboardBundle,
     build_bytetrack_comparison_numeric_table,
@@ -75,6 +76,23 @@ MAX_CROP_FILE_BYTES = 128 * 1024
 MAX_TOTAL_CROP_BYTES = 4 * 1024 * 1024
 
 
+SHORT_MODEL_LABELS: dict[str, str] = {
+    "teacher_v3": "Teacher v3",
+    "student_baseline": "Student Baseline",
+    "student_distilled": "Response-Only KD",
+    "student_distilled_feature_only": "Feature-Only KD",
+    "student_distilled_hybrid": "Hybrid Feature+Response KD",
+}
+
+MODEL_PALETTE: dict[str, str] = {
+    "Student Baseline": "#64748B",
+    "Response-Only KD": "#3B82F6",
+    "Feature-Only KD": "#F59E0B",
+    "Hybrid Feature+Response KD": "#1F7A4D",
+    "Teacher v3": "#0F172A",
+}
+
+
 def render_revisi_kp_dashboard(
     video_base_url: str | None,
     *,
@@ -86,10 +104,11 @@ def render_revisi_kp_dashboard(
     render_header(bundle)
     if not render_state_notice(bundle):
         return
-    tab_monitor, tab_perf, tab_quant = st.tabs(
+    tab_monitor, tab_perf, tab_evidence, tab_quant = st.tabs(
         [
             "Pemantauan Umum",
-            "Performa Model pada Data Uji",
+            "Performa & Efisiensi Model",
+            "Bukti Visual & Ground Truth",
             "Analisis Kuantitatif & Survei",
         ]
     )
@@ -101,13 +120,9 @@ def render_revisi_kp_dashboard(
             build_remote_video_url=build_remote_video_url,
         )
     with tab_perf:
-        render_kd_ablation_5model(bundle)
-        st.divider()
-        render_model_validation(bundle)
-        st.divider()
-        render_quality_section(bundle)
-        st.divider()
-        render_comparison_overview(bundle)
+        render_perf_efficiency_tab(bundle)
+    with tab_evidence:
+        render_visual_evidence_tab(bundle)
     with tab_quant:
         render_quantitative_survey_tab(bundle)
     render_footer()
@@ -133,6 +148,14 @@ def render_general_monitoring_tab(
     render_camera_section(bundle)
 
 
+def _stat_item(key: str, path: Path) -> tuple[str, int | None, int | None]:
+    try:
+        stat = path.stat()
+        return (key, stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return (key, None, None)
+
+
 def bundle_fingerprint(
     root: Path,
     quant_root: Path | None = None,
@@ -141,35 +164,27 @@ def bundle_fingerprint(
     for model_key in MODEL_ORDER:
         model_dir = root / model_key
         for filename in FINGERPRINT_FILES:
-            key = f"{model_key}/{filename}"
-            try:
-                stat = (model_dir / filename).stat()
-                items.append((key, stat.st_mtime_ns, stat.st_size))
-            except OSError:
-                items.append((key, None, None))
-    try:
-        comp_stat = (root / COMPARISON_SUMMARY_FILENAME).stat()
-        items.append((COMPARISON_SUMMARY_FILENAME, comp_stat.st_mtime_ns, comp_stat.st_size))
-    except OSError:
-        items.append((COMPARISON_SUMMARY_FILENAME, None, None))
+            items.append(_stat_item(f"{model_key}/{filename}", model_dir / filename))
+    items.append(_stat_item(COMPARISON_SUMMARY_FILENAME, root / COMPARISON_SUMMARY_FILENAME))
     resolved_quant = (root.parent / DEFAULT_QUANT_SUBDIR) if quant_root is None else quant_root
     for quant_filename in (QUANT_SUMMARY_FILENAME, QUANT_TRACKS_FILENAME):
-        quant_key = f"{DEFAULT_QUANT_SUBDIR}/{quant_filename}"
-        try:
-            q_stat = (resolved_quant / quant_filename).stat()
-            items.append((quant_key, q_stat.st_mtime_ns, q_stat.st_size))
-        except OSError:
-            items.append((quant_key, None, None))
-    ablation_root = root.parent / "ablation"
+        items.append(_stat_item(f"{DEFAULT_QUANT_SUBDIR}/{quant_filename}", resolved_quant / quant_filename))
+    outputs_root = root.parent
+    ablation_root = outputs_root / "ablation"
     for abl_subpath in (
         "shared_split_hitl_v2_feature_only_kd/evaluation_table.csv",
         "shared_split_hitl_v2_hybrid_feature_kd/evaluation_summary.json",
     ):
-        try:
-            a_stat = (ablation_root / abl_subpath).stat()
-            items.append((f"ablation/{abl_subpath}", a_stat.st_mtime_ns, a_stat.st_size))
-        except OSError:
-            items.append((f"ablation/{abl_subpath}", None, None))
+        items.append(_stat_item(f"ablation/{abl_subpath}", ablation_root / abl_subpath))
+    for extra_rel in (
+        "model_footprint.json",
+        "quantification_all_sources.json",
+        "cv_evidence/panels_manifest.json",
+        "cv_evidence/reflection_and_cv_proof.json",
+    ):
+        items.append(_stat_item(extra_rel, outputs_root / extra_rel))
+    for curve_key, curve_rel in TRAINING_CURVE_SUBPATHS.items():
+        items.append(_stat_item(f"curve/{curve_key}", outputs_root / curve_rel))
     return tuple(items)
 
 
@@ -2001,6 +2016,26 @@ def render_camera_section(bundle: DashboardBundle) -> None:
     )
 
 
+def _resolve_revisi_artifact(relpath: str) -> Path | None:
+    clean = str(relpath or "").strip().replace("\\", "/").lstrip("/")
+    if not clean:
+        return None
+    for base in (resolve_revisi_kp_root(), DEFAULT_REVISI_KP_ARTIFACTS, LOCAL_REVISI_KP_OUTPUTS):
+        candidate = base / clean
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _all_training_curves(bundle: DashboardBundle) -> dict[str, pd.DataFrame]:
+    curves = dict(bundle.training_curves or {})
+    if "student_distilled_feature_only" not in curves and bundle.feature_only_results_df is not None:
+        curves["student_distilled_feature_only"] = bundle.feature_only_results_df
+    if "student_distilled_hybrid" not in curves and bundle.hybrid_results_df is not None:
+        curves["student_distilled_hybrid"] = bundle.hybrid_results_df
+    return curves
+
+
 def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
     st.markdown(f"**{MODEL_LABELS.get(model_key, model_key)}**")
     if "epoch" not in curve_df.columns or curve_df.empty:
@@ -2012,11 +2047,11 @@ def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
         if val_cols:
             val_df = curve_df[["epoch", *val_cols]].dropna(subset=val_cols, how="all").set_index("epoch")
             if not val_df.empty:
-                st.line_chart(val_df, height=220)
+                st.line_chart(val_df, height=200)
         if "train_loss" in curve_df.columns:
             loss_df = curve_df[["epoch", "train_loss"]].dropna().set_index("epoch")
             if not loss_df.empty:
-                st.line_chart(loss_df, height=180)
+                st.line_chart(loss_df, height=165)
         return
 
     yolo_metric_cols = [
@@ -2035,9 +2070,512 @@ def _render_training_curve(model_key: str, curve_df: pd.DataFrame) -> None:
         if c in curve_df.columns
     ]
     if yolo_metric_cols:
-        st.line_chart(curve_df[["epoch", *yolo_metric_cols]].set_index("epoch"), height=220)
+        st.line_chart(curve_df[["epoch", *yolo_metric_cols]].set_index("epoch"), height=200)
     if yolo_loss_cols:
-        st.line_chart(curve_df[["epoch", *yolo_loss_cols]].set_index("epoch"), height=180)
+        st.line_chart(curve_df[["epoch", *yolo_loss_cols]].set_index("epoch"), height=165)
+
+
+def render_perf_efficiency_tab(bundle: DashboardBundle) -> None:
+    """Render Tab 2 Performa & Efisiensi Model dengan switcher 1-layar fokus."""
+    perf_view = st.radio(
+        "Tampilan Performa & Efisiensi",
+        options=[
+            "Ringkasan & Kompresi",
+            "Kurva Training 5 Model",
+            "Perbandingan 3 Aspek ByteTrack",
+        ],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="rk_perf_view",
+    )
+    if perf_view == "Ringkasan & Kompresi":
+        render_compression_summary(bundle)
+        st.divider()
+        render_kd_ablation_5model(bundle)
+    elif perf_view == "Kurva Training 5 Model":
+        render_training_curves_5model(bundle)
+    else:
+        render_comparison_overview(bundle)
+        render_quality_section(bundle)
+
+
+def render_compression_summary(bundle: DashboardBundle) -> None:
+    st.subheader("Ringkasan Efisiensi & Kompresi Model")
+    fp = bundle.model_footprint if isinstance(bundle.model_footprint, dict) else None
+    summary = fp.get("summary_comparison", {}) if fp else {}
+    teacher = fp.get("teacher", {}) if fp else {}
+    students = fp.get("students", {}) if fp else {}
+    pkg = fp.get("inference_package_footprint", {}) if fp else {}
+
+    t_params_m = _safe_float(teacher.get("params_total"), 172_250_626.0) / 1e6
+    s_params_m = _safe_float(summary.get("student_params"), 2_605_126.0) / 1e6
+    param_red = _safe_float(summary.get("param_reduction_factor"), 66.12)
+    param_pct = _safe_float(summary.get("param_reduction_pct"), 98.49)
+    t_mb = _safe_float(teacher.get("dir_size_mb_decimal"), 689.85)
+    s_mb_range = summary.get("student_disk_mb_decimal_range") or [5.5, 5.5]
+    s_mb = _safe_float(s_mb_range[0] if isinstance(s_mb_range, list) and s_mb_range else 5.5, 5.5)
+    disk_red = _safe_float(summary.get("disk_reduction_factor_avg"), 125.39)
+
+    hybrid_map50: float | None = None
+    if bundle.kd_ablation_5model is not None and not bundle.kd_ablation_5model.empty:
+        matched = bundle.kd_ablation_5model[
+            bundle.kd_ablation_5model["model"] == "Hybrid Feature+Response KD"
+        ]
+        if not matched.empty:
+            hybrid_map50 = _finite_float_or_none(matched.iloc[0].get("mAP50"))
+
+    cloud_info = pkg.get("cloud_streamlit_dashboard", {}) if isinstance(pkg, dict) else {}
+    raw_reqs = cloud_info.get("requirements_txt") or ["streamlit", "pandas", "pillow"]
+    cloud_pkg_label = " + ".join(str(r).split(">=")[0].split("==")[0].strip() for r in raw_reqs[:3])
+
+    kpi_cols = st.columns(4, gap="medium")
+    kpi_cols[0].metric(
+        "Reduksi Parameter",
+        f"{t_params_m:.2f}M → {s_params_m:.2f}M".replace(".", ","),
+        delta=f"{param_red:.1f}× lebih ringkas (-{param_pct:.2f}%)".replace(".", ","),
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[1].metric(
+        "Reduksi Bobot Model",
+        f"{t_mb:.2f} MB → {s_mb:.2f} MB".replace(".", ","),
+        delta=f"{disk_red:.1f}× lebih kecil".replace(".", ","),
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[2].metric(
+        "Hybrid KD mAP@50 (Test)",
+        f"{hybrid_map50:.4f}".replace(".", ",") if hybrid_map50 is not None else NOT_AVAILABLE_LABEL,
+        delta="Terbaik di antara 4 Student",
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[3].metric(
+        "Cloud Runtime Package",
+        cloud_pkg_label,
+        delta="Tanpa PyTorch / CUDA di Cloud",
+        delta_color="off",
+        border=True,
+    )
+
+    if not fp:
+        st.info("Artefak `model_footprint.json` belum ditemukan; menampilkan ringkasan standar.")
+        return
+
+    teacher_stack = pkg.get("teacher_inference_stack", {}) if isinstance(pkg, dict) else {}
+    student_stack = pkg.get("student_edge_stack", {}) if isinstance(pkg, dict) else {}
+    footprint_rows: list[dict[str, str]] = [
+        {
+            "Komponen / Model": str(teacher.get("label", "Teacher v3 (Grounding DINO-tiny)")),
+            "Arsitektur / Stack": str(teacher.get("architecture", "Swin-T + BERT + DETR")),
+            "Parameter": _format_int_id(teacher.get("params_total")),
+            "Ukuran Bobot": f"{t_mb:.2f} MB".replace(".", ","),
+            "Kompresi": "1,0× (acuan)",
+            "Runtime": str(teacher_stack.get("runtime", "PyTorch + CUDA + Transformers")),
+        }
+    ]
+    for s_key in ("student_baseline", "student_distilled", "student_distilled_feature_only", "student_distilled_hybrid"):
+        s_info = students.get(s_key, {})
+        if not isinstance(s_info, dict) or not s_info:
+            continue
+        p_comp = _safe_float(s_info.get("param_compression_vs_teacher"), param_red)
+        d_comp = _safe_float(s_info.get("disk_compression_vs_teacher"), disk_red)
+        s_size = _safe_float(s_info.get("size_mb_decimal"), s_mb)
+        footprint_rows.append(
+            {
+                "Komponen / Model": str(s_info.get("label", MODEL_LABELS.get(s_key, s_key))),
+                "Arsitektur / Stack": str(s_info.get("architecture", "YOLO11n")),
+                "Parameter": _format_int_id(s_info.get("params_total")),
+                "Ukuran Bobot": f"{s_size:.2f} MB".replace(".", ","),
+                "Kompresi": f"{p_comp:.1f}× param · {d_comp:.1f}× disk".replace(".", ","),
+                "Runtime": str(student_stack.get("runtime", "Ultralytics / ONNX Runtime")),
+            }
+        )
+    footprint_rows.append(
+        {
+            "Komponen / Model": "Cloud Runtime (Streamlit)",
+            "Arsitektur / Stack": "Artefak JSON/CSV/JPG precomputed",
+            "Parameter": "0 (tanpa bobot DL)",
+            "Ukuran Bobot": "—",
+            "Kompresi": "Tanpa GPU/CUDA",
+            "Runtime": cloud_pkg_label,
+        }
+    )
+    st.dataframe(pd.DataFrame(footprint_rows), hide_index=True, width="stretch")
+
+
+def render_training_curves_5model(bundle: DashboardBundle) -> None:
+    st.subheader("Kurva Pelatihan & Validasi 5 Model (Per Epoch)")
+    curves_by_model = _all_training_curves(bundle)
+    present_keys = [k for k in MODEL_ORDER if k in curves_by_model and not curves_by_model[k].empty]
+    if not present_keys:
+        st.info("Kurva pelatihan belum tersedia di `artifacts/revisi_kp/`.")
+        return
+
+    combined_rows: list[dict[str, Any]] = []
+    summary_rows: list[dict[str, str]] = []
+    for model_key in present_keys:
+        df = curves_by_model[model_key]
+        short_name = SHORT_MODEL_LABELS.get(model_key, MODEL_LABELS.get(model_key, model_key))
+        map_col = "val_mAP50" if model_key == "teacher_v3" else "metrics/mAP50(B)"
+        if "epoch" in df.columns and map_col in df.columns:
+            valid = df[["epoch", map_col]].dropna()
+            for _, row in valid.iterrows():
+                combined_rows.append(
+                    {
+                        "Epoch": int(row["epoch"]),
+                        "Model": short_name,
+                        "Val mAP@50": float(row[map_col]),
+                    }
+                )
+            best_idx = valid[map_col].idxmax() if not valid.empty else None
+            best_map = float(valid.loc[best_idx, map_col]) if best_idx is not None else None
+            best_ep = int(valid.loc[best_idx, "epoch"]) if best_idx is not None else None
+            final_map = float(valid.iloc[-1][map_col]) if not valid.empty else None
+        else:
+            best_map = best_ep = final_map = None
+
+        if model_key == "teacher_v3":
+            loss_col = "train_loss"
+            final_loss = (
+                _finite_float_or_none(df[loss_col].dropna().iloc[-1])
+                if loss_col in df.columns and not df[loss_col].dropna().empty
+                else None
+            )
+            loss_label = f"{final_loss:.4f} (train_loss)" if final_loss is not None else NOT_AVAILABLE_LABEL
+        else:
+            box_val = (
+                _finite_float_or_none(df["train/box_loss"].dropna().iloc[-1])
+                if "train/box_loss" in df.columns and not df["train/box_loss"].dropna().empty
+                else None
+            )
+            cls_val = (
+                _finite_float_or_none(df["train/cls_loss"].dropna().iloc[-1])
+                if "train/cls_loss" in df.columns and not df["train/cls_loss"].dropna().empty
+                else None
+            )
+            loss_label = (
+                f"box {box_val:.3f} · cls {cls_val:.3f}"
+                if box_val is not None and cls_val is not None
+                else NOT_AVAILABLE_LABEL
+            )
+
+        summary_rows.append(
+            {
+                "Model": short_name,
+                "Total Epoch": str(int(df["epoch"].max())) if "epoch" in df.columns else str(len(df)),
+                "Best Val mAP@50": (
+                    f"{best_map:.4f} (ep {best_ep})" if best_map is not None and best_ep is not None else NOT_AVAILABLE_LABEL
+                ),
+                "Final Val mAP@50": _format_decimal(final_map, 4),
+                "Final Train Loss": loss_label,
+            }
+        )
+
+    left_col, right_col = st.columns([1.25, 1.0], gap="medium")
+    with left_col:
+        if combined_rows:
+            st.vega_lite_chart(
+                pd.DataFrame(combined_rows),
+                {
+                    "height": 240,
+                    "mark": {"type": "line", "point": True, "strokeWidth": 2.2},
+                    "encoding": {
+                        "x": {"field": "Epoch", "type": "quantitative", "title": "Epoch"},
+                        "y": {
+                            "field": "Val mAP@50",
+                            "type": "quantitative",
+                            "title": "Validation mAP@50",
+                            "scale": {"zero": False},
+                        },
+                        "color": {
+                            "field": "Model",
+                            "type": "nominal",
+                            "scale": {
+                                "domain": list(MODEL_PALETTE.keys()),
+                                "range": list(MODEL_PALETTE.values()),
+                            },
+                        },
+                        "tooltip": [
+                            {"field": "Model", "type": "nominal"},
+                            {"field": "Epoch", "type": "quantitative"},
+                            {"field": "Val mAP@50", "type": "quantitative", "format": ".4f"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+    with right_col:
+        st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
+
+    st.caption(
+        "Kurva diambil langsung dari `train_progress.jsonl` (Teacher v3, 20 epoch) dan `results.csv` "
+        "(4 model Student YOLO11n, 60 epoch) pada split validasi selama pelatihan; konsisten dengan evaluasi Split Test pada tab Ringkasan."
+    )
+    for start in range(0, len(present_keys), 2):
+        chunk = present_keys[start : start + 2]
+        cols = st.columns(2, gap="medium")
+        for col, model_key in zip(cols, chunk):
+            with col:
+                with st.container(border=True):
+                    _render_training_curve(model_key, curves_by_model[model_key])
+
+
+def render_visual_evidence_tab(bundle: DashboardBundle) -> None:
+    """Render Tab 3 Bukti Visual & Ground Truth dengan switcher 1-layar fokus."""
+    ev_view = st.radio(
+        "Tampilan Bukti Visual",
+        options=[
+            "Inferensi 5 Model vs Ground Truth",
+            "Bukti CV: Refleksi, ROI & Deduplikasi",
+        ],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="rk_evidence_view",
+    )
+    if ev_view == "Inferensi 5 Model vs Ground Truth":
+        render_visual_panels_explorer(bundle)
+    else:
+        render_reflection_and_cv_proof(bundle)
+
+
+def render_visual_panels_explorer(bundle: DashboardBundle) -> None:
+    st.subheader("Perbandingan Visual Inferensi 5 Model vs Ground Truth")
+    manifest = bundle.cv_panels_manifest if isinstance(bundle.cv_panels_manifest, dict) else None
+    panels = manifest.get("panels") if manifest else None
+    if not isinstance(panels, list) or not panels:
+        st.info("Artefak panel visual (`cv_evidence/panels_manifest.json`) belum tersedia.")
+        return
+
+    cameras = manifest.get("cameras")
+    if not isinstance(cameras, list) or not cameras:
+        cameras = sorted({str(p.get("camera_id", "")) for p in panels if p.get("camera_id")})
+    if not cameras:
+        st.info("Tidak ada daftar kamera pada `panels_manifest.json`.")
+        return
+
+    sel_cols = st.columns([1.2, 1.0], gap="medium")
+    selected_camera = sel_cols[0].selectbox(
+        "Titik CCTV",
+        options=cameras,
+        index=0,
+        format_func=format_camera_label,
+        key="rk_panel_camera",
+    )
+    cam_panels = [p for p in panels if str(p.get("camera_id")) == str(selected_camera)]
+    cam_panels.sort(key=lambda p: int(p.get("sample_index", 0)))
+    sample_options = [int(p.get("sample_index", idx + 1)) for idx, p in enumerate(cam_panels)]
+    if not sample_options:
+        st.info("Belum ada sampel citra untuk titik CCTV ini.")
+        return
+
+    selected_sample = sel_cols[1].selectbox(
+        "Sampel Citra (1–5)",
+        options=sample_options,
+        index=0,
+        format_func=lambda idx: f"Sampel {idx}",
+        key="rk_panel_sample",
+    )
+    panel = next(
+        (p for p in cam_panels if int(p.get("sample_index", -1)) == int(selected_sample)),
+        cam_panels[0],
+    )
+    conf_thresh = _safe_float(manifest.get("conf_threshold"), 0.25)
+    st.caption(
+        f"Frame: `{panel.get('frame_stem', NOT_AVAILABLE_LABEL)}` | "
+        f"Split: `{panel.get('split', NOT_AVAILABLE_LABEL)}` | "
+        f"Resolusi asli: {panel.get('source_width', '?')}×{panel.get('source_height', '?')} | "
+        f"Ambang visualisasi: conf ≥ {conf_thresh:.2f}"
+    )
+
+    panel_path = _resolve_revisi_artifact(str(panel.get("panel_relpath", "")))
+    if panel_path is not None:
+        st.image(
+            str(panel_path),
+            caption=f"{format_camera_label(str(selected_camera))} — Sampel {selected_sample} (2×3 Grid: GT + 5 Model)",
+            width="stretch",
+        )
+    else:
+        st.warning(f"Gambar panel belum ditemukan: `{panel.get('panel_relpath', NOT_AVAILABLE_LABEL)}`.")
+
+    counts = panel.get("counts") if isinstance(panel.get("counts"), dict) else {}
+    gt_total = counts.get("ground_truth", {}).get("total") if isinstance(counts.get("ground_truth"), dict) else None
+    order_pairs = (
+        ("ground_truth", "Ground Truth (HITL)"),
+        ("teacher_v3", "Teacher v3"),
+        ("student_baseline", "Student Baseline"),
+        ("student_distilled", "Response-Only KD"),
+        ("student_distilled_feature_only", "Feature-Only KD"),
+        ("student_distilled_hybrid", "Hybrid Feature+Response KD"),
+    )
+    rows: list[dict[str, str]] = []
+    for key, label in order_pairs:
+        entry = counts.get(key) if isinstance(counts.get(key), dict) else {}
+        tot = entry.get("total")
+        delta_gt = (
+            "0 (acuan)"
+            if key == "ground_truth" and tot is not None
+            else (format_signed_delta(int(tot) - int(gt_total)) if tot is not None and gt_total is not None else NOT_AVAILABLE_LABEL)
+        )
+        mean_conf = _finite_float_or_none(entry.get("mean_conf"))
+        rows.append(
+            {
+                "Sumber / Model": label,
+                "Standar": _format_int_id(entry.get("Standar")),
+                "TidakStandar": _format_int_id(entry.get("TidakStandar")),
+                "Total BBox": _format_int_id(tot),
+                "Selisih vs GT": delta_gt,
+                "Mean Conf": f"{mean_conf:.3f}" if mean_conf is not None else NOT_AVAILABLE_LABEL,
+            }
+        )
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+
+def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
+    st.subheader("Bukti CV: Audit Refleksi Cahaya, Pembagian ROI & Deduplikasi")
+    proof = bundle.reflection_cv_proof if isinstance(bundle.reflection_cv_proof, dict) else None
+    if not proof:
+        st.info("Artefak `cv_evidence/reflection_and_cv_proof.json` belum tersedia.")
+        return
+
+    models_5 = proof.get("shared_split_5model_comparison") or []
+    prog_3 = proof.get("teacher_v1_to_v3_progression") or []
+
+    min_trigger_label = NOT_AVAILABLE_LABEL
+    if models_5:
+        best_refl = min(
+            models_5,
+            key=lambda m: _safe_float((m.get("reflection_audit") or {}).get("reflection_trigger_rate"), 1.0),
+        )
+        min_rate = _safe_float((best_refl.get("reflection_audit") or {}).get("reflection_trigger_rate"), 0.0) * 100.0
+        min_trigger_label = f"{best_refl.get('model', '')}: {min_rate:.2f}%".replace(".", ",")
+
+    kpi_cols = st.columns(4, gap="medium")
+    kpi_cols[0].metric("Frame Uji Bersama", _format_int_id(proof.get("test_frames")), delta="Bappenda 2 & PDAM 2", delta_color="off", border=True)
+    kpi_cols[1].metric("GT Kotak Refleksi", _format_int_id(proof.get("reflection_gt_boxes")), delta="Pantulan cahaya di jalan basah", delta_color="off", border=True)
+    kpi_cols[2].metric("Trigger Refleksi Terendah", min_trigger_label, delta="Dari 829 kotak refleksi GT", delta_color="off", border=True)
+    if len(prog_3) >= 2:
+        v1_map = _safe_float(prog_3[0].get("mAP50"), 0.0)
+        v3_map = _safe_float(prog_3[-1].get("mAP50"), 0.0)
+        kpi_cols[3].metric(
+            "Progresi Teacher v1 → v3",
+            f"{v1_map:.4f} → {v3_map:.4f}".replace(".", ","),
+            delta=f"+{v3_map - v1_map:.4f} mAP@50 via HITL".replace(".", ","),
+            delta_color="off",
+            border=True,
+        )
+
+    if models_5:
+        st.markdown("**1. Audit Refleksi Cahaya & False Positive — 5 Model (Split Test)**")
+        refl_chart_rows: list[dict[str, Any]] = []
+        refl_table_rows: list[dict[str, str]] = []
+        for item in models_5:
+            ra = item.get("reflection_audit") or {}
+            trig_pct = _safe_float(ra.get("reflection_trigger_rate"), 0.0) * 100.0
+            fp_share_pct = _safe_float(ra.get("reflection_share_of_fp"), 0.0) * 100.0
+            model_name = str(item.get("model", ""))
+            refl_chart_rows.append({"Model": model_name, "Metrik": "Trigger Rate Refleksi (%)", "Persen": round(trig_pct, 2)})
+            refl_chart_rows.append({"Model": model_name, "Metrik": "Porsi FP dari Refleksi (%)", "Persen": round(fp_share_pct, 2)})
+            refl_table_rows.append(
+                {
+                    "Model": model_name,
+                    "mAP@50": _format_decimal(item.get("mAP50"), 4),
+                    "Total Prediksi": _format_int_id(ra.get("total_predictions")),
+                    "Total FP": _format_int_id(ra.get("total_fp")),
+                    "FP di Refleksi": _format_int_id(ra.get("fp_on_reflection")),
+                    "Porsi FP Refleksi": f"{fp_share_pct:.2f}%",
+                    "Trigger Rate Refleksi": f"{trig_pct:.2f}%",
+                    "FPS": format_fps(item.get("fps")),
+                }
+            )
+        c_left, c_right = st.columns([1.0, 1.35], gap="medium")
+        with c_left:
+            st.vega_lite_chart(
+                pd.DataFrame(refl_chart_rows),
+                {
+                    "height": 230,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                    "encoding": {
+                        "y": {"field": "Model", "type": "nominal", "sort": list(MODEL_PALETTE.keys()), "title": None},
+                        "yOffset": {"field": "Metrik"},
+                        "x": {"field": "Persen", "type": "quantitative", "title": "Persentase (%)"},
+                        "color": {
+                            "field": "Metrik",
+                            "type": "nominal",
+                            "scale": {"range": ["#1F7A4D", "#D97706"]},
+                        },
+                        "tooltip": [
+                            {"field": "Model", "type": "nominal"},
+                            {"field": "Metrik", "type": "nominal"},
+                            {"field": "Persen", "type": "quantitative", "format": ".2f"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+        with c_right:
+            st.dataframe(pd.DataFrame(refl_table_rows), hide_index=True, width="stretch")
+
+    if prog_3:
+        st.divider()
+        st.markdown("**2. Progresi Teacher Grounding DINO (`v1 → v2 → v3`) via Human-in-the-Loop**")
+        prog_chart_rows: list[dict[str, Any]] = []
+        prog_table_rows: list[dict[str, str]] = []
+        for item in prog_3:
+            ra = item.get("reflection_audit") or {}
+            model_name = str(item.get("model", ""))
+            prog_chart_rows.append({"Tahap": model_name, "Metrik": "mAP@50", "Nilai": round(_safe_float(item.get("mAP50"), 0.0), 4)})
+            prog_chart_rows.append({"Tahap": model_name, "Metrik": "F1 Macro", "Nilai": round(_safe_float(item.get("f1_macro"), 0.0), 4)})
+            prog_table_rows.append(
+                {
+                    "Tahap Teacher": model_name,
+                    "mAP@50": _format_decimal(item.get("mAP50"), 4),
+                    "Standar AP@50": _format_decimal(item.get("Standar_ap50"), 4),
+                    "TidakStandar AP@50": _format_decimal(item.get("TidakStandar_ap50"), 4),
+                    "F1 Macro": _format_decimal(item.get("f1_macro"), 4),
+                    "Total Class FP": _format_int_id(item.get("total_class_fp")),
+                    "FP Refleksi": _format_int_id(ra.get("fp_on_reflection")),
+                }
+            )
+        p_left, p_right = st.columns([0.95, 1.35], gap="medium")
+        with p_left:
+            st.vega_lite_chart(
+                pd.DataFrame(prog_chart_rows),
+                {
+                    "height": 200,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                    "encoding": {
+                        "x": {"field": "Tahap", "type": "nominal", "sort": None, "title": None},
+                        "xOffset": {"field": "Metrik"},
+                        "y": {"field": "Nilai", "type": "quantitative", "scale": {"domain": [0, 0.7]}},
+                        "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#0F172A", "#1F7A4D"]}},
+                        "tooltip": [
+                            {"field": "Tahap", "type": "nominal"},
+                            {"field": "Metrik", "type": "nominal"},
+                            {"field": "Nilai", "type": "quantitative", "format": ".4f"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+        with p_right:
+            st.dataframe(pd.DataFrame(prog_table_rows), hide_index=True, width="stretch")
+
+    st.divider()
+    st.markdown("**3. Bukti Pembagian ROI 5 Kamera & Deduplikasi Frame (`dHash + SSIM`)**")
+    figs = proof.get("figures") or {}
+    fig_cols = st.columns(2, gap="medium")
+    fig_specs = (
+        (fig_cols[0], figs.get("roi_split", {}).get("relpath", "cv_evidence/fig02_kamera_roi_split_v20.png"), "Pembagian Region of Interest (ROI) & Split 5 Titik CCTV"),
+        (fig_cols[1], figs.get("dhash_ssim_dedup", {}).get("relpath", "cv_evidence/fig_dhash_ssim_mechanism.png"), "Mekanisme Deduplikasi Temporal dHash + SSIM pada Frame ATCS"),
+    )
+    for col, relpath, caption in fig_specs:
+        with col:
+            img_path = _resolve_revisi_artifact(str(relpath))
+            if img_path is not None:
+                st.image(str(img_path), caption=caption, width="stretch")
+            else:
+                st.info(f"Gambar bukti CV belum ditemukan: `{relpath}`.")
 
 
 def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
@@ -2154,32 +2692,6 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
         "Evaluasi pada Split Test bersama (254 frame dari Bappenda 2 & PDAM 2). "
         "Kolom `mAP@50-95` untuk Teacher v3 bernilai `n/a` karena evaluator Grounding DINO menggunakan protokol IoU 0.50."
     )
-
-
-def render_model_validation(bundle: DashboardBundle) -> None:
-    st.subheader("Evaluasi model holdout & kurva pelatihan")
-
-    if bundle.cosine_eval_table is not None:
-        st.caption("Evaluasi test cosine full60 (`shared_split_hitl_v2_cosine_fullkd_20261201`)")
-        st.dataframe(bundle.cosine_eval_table, hide_index=True, width="stretch")
-    else:
-        st.info("Tabel evaluasi cosine belum ditemukan.")
-
-    if bundle.ablation_table is not None:
-        st.caption("Tabel ablasi holdout (`holdout_with_teacher_v3`)")
-        st.dataframe(bundle.ablation_table, hide_index=True, width="stretch")
-    else:
-        st.info("Tabel ablasi `holdout_with_teacher_v3` belum ditemukan.")
-
-    if bundle.training_curves:
-        st.caption("Kurva pelatihan per epoch (train & validation; bukan evaluasi test)")
-        curve_keys = [k for k in MODEL_ORDER if k in bundle.training_curves]
-        curve_cols = st.columns(len(curve_keys), gap="medium")
-        for col, model_key in zip(curve_cols, curve_keys):
-            with col:
-                _render_training_curve(model_key, bundle.training_curves[model_key])
-    else:
-        st.info("Kurva pelatihan belum tersedia.")
 
 
 def render_quality_section(bundle: DashboardBundle) -> None:
@@ -2381,6 +2893,226 @@ def _render_mann_whitney_block(
 
 
 def render_quantitative_survey_tab(bundle: DashboardBundle) -> None:
+    """Render Tab 4 Analisis Kuantitatif & Survei dengan switcher 1-layar fokus."""
+    quant_view = st.radio(
+        "Tampilan Analisis Kuantitatif",
+        options=[
+            "Kuantifikasi Lintas Sumber",
+            "Uji Statistika & Prioritas Survei",
+        ],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="rk_quant_view",
+    )
+    if quant_view == "Kuantifikasi Lintas Sumber":
+        render_quantification_all_sources(bundle)
+    else:
+        render_quantitative_stats_blocks(bundle)
+
+
+def render_quantification_all_sources(bundle: DashboardBundle) -> None:
+    st.subheader("Kuantifikasi Lintas Sumber: Ground Truth, One-Shot (nb06), Teacher v3 & 4 Student (nb09)")
+    q = bundle.quantification_all_sources if isinstance(bundle.quantification_all_sources, dict) else None
+    if not q:
+        st.info("Artefak `quantification_all_sources.json` belum tersedia di `artifacts/revisi_kp/`.")
+        return
+
+    gt = q.get("ground_truth_dataset") or {}
+    nb06 = q.get("one_shot_pseudo_labeling_nb06") or {}
+    nb09_models = (q.get("kd_bytetrack_models_nb09") or {}).get("models") or {}
+
+    gt_std = int(gt.get("total_Standar", 0))
+    gt_ts = int(gt.get("total_TidakStandar", 0))
+    gt_tot = int(gt.get("total_boxes", gt_std + gt_ts))
+    nb06_cc = nb06.get("class_counts") or {}
+    nb06_std = int(nb06_cc.get("MobilStandar", 0)) + int(nb06_cc.get("MotorStandar", 0))
+    nb06_ts = int(nb06_cc.get("MobilTidakStandar", 0)) + int(nb06_cc.get("MotorTidakStandar", 0))
+    nb06_refl = int(nb06_cc.get("PantulanCahaya", 0))
+    nb06_tot = nb06_std + nb06_ts + nb06_refl
+
+    t_info = nb09_models.get("teacher_v3") or {}
+    h_info = nb09_models.get("student_distilled_hybrid") or {}
+
+    kpi_cols = st.columns(4, gap="medium")
+    kpi_cols[0].metric(
+        "Ground Truth (HITL)",
+        f"{_format_int_id(gt_tot)} bbox",
+        delta=f"{_format_int_id(gt.get('total_frames'))} frame · {_format_int_id(gt_ts)} TS",
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[1].metric(
+        "One-Shot Pseudo-Labeling (nb06)",
+        f"{_format_int_id(nb06.get('line_crossings_counted'))} crossing",
+        delta=f"{_format_int_id(nb06_refl)} PantulanCahaya (test)",
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[2].metric(
+        "Teacher v3 (nb09)",
+        f"{_format_int_id(t_info.get('line_crossings_counted_test'))} crossing (test)",
+        delta=f"{_format_int_id(t_info.get('line_crossings_all_videos'))} semua kamera · {format_fps(t_info.get('inference_fps'))} FPS",
+        delta_color="off",
+        border=True,
+    )
+    kpi_cols[3].metric(
+        "Hybrid KD Student (nb09)",
+        f"{_format_int_id(h_info.get('line_crossings_counted_test'))} crossing (test)",
+        delta=f"{_format_int_id(h_info.get('line_crossings_all_videos'))} semua kamera · {format_fps(h_info.get('inference_fps'))} FPS",
+        delta_color="off",
+        border=True,
+    )
+
+    source_rows: list[dict[str, Any]] = [
+        {
+            "Sumber": "Ground Truth (1.790 frame)",
+            "Frames": int(gt.get("total_frames", 0)),
+            "Standar": gt_std,
+            "TidakStandar": gt_ts,
+            "PantulanCahaya": 0,
+            "Total": gt_tot,
+            "Tracks": None,
+            "CrossingTest": None,
+            "CrossingAll": None,
+            "FPS": None,
+        },
+        {
+            "Sumber": "One-Shot Pseudo-Labeling (nb06)",
+            "Frames": int(nb06.get("frames_processed", 0)),
+            "Standar": nb06_std,
+            "TidakStandar": nb06_ts,
+            "PantulanCahaya": nb06_refl,
+            "Total": nb06_tot,
+            "Tracks": int(nb06.get("tracks_total", 0)),
+            "CrossingTest": int(nb06.get("line_crossings_counted", 0)),
+            "CrossingAll": None,
+            "FPS": None,
+        },
+    ]
+    for m_key in MODEL_ORDER:
+        m_data = nb09_models.get(m_key) or {}
+        cc = m_data.get("class_counts") or {}
+        s_cnt = int(cc.get("Standar", 0))
+        ts_cnt = int(cc.get("TidakStandar", 0))
+        source_rows.append(
+            {
+                "Sumber": SHORT_MODEL_LABELS.get(m_key, m_key),
+                "Frames": int(m_data.get("frames_processed", 0)),
+                "Standar": s_cnt,
+                "TidakStandar": ts_cnt,
+                "PantulanCahaya": 0,
+                "Total": s_cnt + ts_cnt,
+                "Tracks": int(m_data.get("tracks_total", 0)),
+                "CrossingTest": int(m_data.get("line_crossings_counted_test", 0)),
+                "CrossingAll": int(m_data.get("line_crossings_all_videos", 0)),
+                "FPS": _finite_float_or_none(m_data.get("inference_fps")),
+            }
+        )
+
+    crossing_chart_rows = [
+        {"Sumber": r["Sumber"], "Crossing Test": r["CrossingTest"]}
+        for r in source_rows
+        if r["CrossingTest"] is not None
+    ]
+    share_chart_rows: list[dict[str, Any]] = []
+    for r in source_rows:
+        tot = max(1, int(r["Total"]))
+        for cls_name in ("Standar", "TidakStandar", "PantulanCahaya"):
+            share_chart_rows.append(
+                {
+                    "Sumber": r["Sumber"],
+                    "Kelas": cls_name,
+                    "Proporsi (%)": round(100.0 * int(r[cls_name]) / tot, 2),
+                }
+            )
+
+    c_left, c_right = st.columns(2, gap="medium")
+    with c_left:
+        st.markdown("**Crossing TidakStandar (Split Test)**")
+        st.vega_lite_chart(
+            pd.DataFrame(crossing_chart_rows),
+            {
+                "height": 230,
+                "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
+                "encoding": {
+                    "y": {"field": "Sumber", "type": "nominal", "sort": "-x", "title": None},
+                    "x": {"field": "Crossing Test", "type": "quantitative", "title": "Jumlah Crossing (Split Test)"},
+                    "tooltip": [
+                        {"field": "Sumber", "type": "nominal"},
+                        {"field": "Crossing Test", "type": "quantitative"},
+                    ],
+                },
+            },
+            width="stretch",
+        )
+    with c_right:
+        st.markdown("**Komposisi Proporsi Kelas (%) Lintas 7 Sumber**")
+        st.vega_lite_chart(
+            pd.DataFrame(share_chart_rows),
+            {
+                "height": 230,
+                "mark": {"type": "bar"},
+                "encoding": {
+                    "y": {
+                        "field": "Sumber",
+                        "type": "nominal",
+                        "sort": [r["Sumber"] for r in source_rows],
+                        "title": None,
+                    },
+                    "x": {"field": "Proporsi (%)", "type": "quantitative", "stack": "normalize", "title": "Proporsi Deteksi/BBox"},
+                    "color": {
+                        "field": "Kelas",
+                        "type": "nominal",
+                        "scale": {
+                            "domain": ["Standar", "TidakStandar", "PantulanCahaya"],
+                            "range": ["#3B82F6", "#D97706", "#94A3B8"],
+                        },
+                    },
+                    "tooltip": [
+                        {"field": "Sumber", "type": "nominal"},
+                        {"field": "Kelas", "type": "nominal"},
+                        {"field": "Proporsi (%)", "type": "quantitative", "format": ".2f"},
+                    ],
+                },
+            },
+            width="stretch",
+        )
+
+    formatted_table = [
+        {
+            "Sumber / Model": r["Sumber"],
+            "Frame": _format_int_id(r["Frames"]),
+            "Standar": _format_int_id(r["Standar"]),
+            "TidakStandar": _format_int_id(r["TidakStandar"]),
+            "PantulanCahaya": _format_int_id(r["PantulanCahaya"]),
+            "Total BBox/Deteksi": _format_int_id(r["Total"]),
+            "Track": _format_int_id(r["Tracks"]) if r["Tracks"] is not None else "—",
+            "Crossing Test": _format_int_id(r["CrossingTest"]) if r["CrossingTest"] is not None else "—",
+            "Crossing Semua": _format_int_id(r["CrossingAll"]) if r["CrossingAll"] is not None else "—",
+            "FPS": format_fps(r["FPS"]) if r["FPS"] is not None else "—",
+        }
+        for r in source_rows
+    ]
+    st.dataframe(pd.DataFrame(formatted_table), hide_index=True, width="stretch")
+
+    gt_cams = gt.get("per_camera") or []
+    if gt_cams:
+        with st.expander("Rincian Dataset Ground Truth HITL (1.790 Frame · 16.894 BBox per Kamera)"):
+            gt_cam_rows = [
+                {
+                    "Titik CCTV": _short_camera_label(str(c.get("camera_id", ""))),
+                    "Split": str(c.get("split", "")),
+                    "Frame": _format_int_id(c.get("frames")),
+                    "Standar": _format_int_id(c.get("Standar")),
+                    "TidakStandar": _format_int_id(c.get("TidakStandar")),
+                    "Total BBox": _format_int_id(c.get("total_boxes")),
+                }
+                for c in gt_cams
+            ]
+            st.dataframe(pd.DataFrame(gt_cam_rows), hide_index=True, width="stretch")
+
+
+def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
     stats = bundle.quantitative_stats
     if stats is None:
         st.info(
@@ -2682,7 +3414,6 @@ def render_quantitative_survey_tab(bundle: DashboardBundle) -> None:
 
 def render_footer() -> None:
     st.caption(
-        "Sumber: `artifacts/revisi_kp/nb09_bytetrack/` (5 model: Teacher v3, Student Baseline, "
-        "Response-Only KD, Feature-Only KD, Hybrid Feature+Response KD), "
-        "`artifacts/revisi_kp/ablation/`, dan `artifacts/revisi_kp/nb10_quantitative_stats/`."
+        "Sumber: `artifacts/revisi_kp/` (`nb09_bytetrack/`, `ablation/`, `cv_evidence/`, "
+        "`nb10_quantitative_stats/`, `model_footprint.json`, `quantification_all_sources.json`)."
     )

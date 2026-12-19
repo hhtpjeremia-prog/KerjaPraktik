@@ -751,6 +751,141 @@ def build_realtime_playback_html(
     outline: 1.5px solid var(--accent);
     background: var(--accent-soft);
   }}
+  .crop-modal-backdrop {{
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 20, 0.56);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }}
+  .crop-modal-backdrop.open {{
+    display: flex;
+  }}
+  .crop-modal {{
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: min(560px, 100%);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
+    overflow: hidden;
+  }}
+  .crop-modal-header {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }}
+  .crop-modal-title {{
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }}
+  .crop-modal-close {{
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }}
+  .crop-modal-close:hover {{
+    background: #E2E7E4;
+    color: var(--text);
+  }}
+  .crop-modal-body {{
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 16px;
+    padding: 16px;
+    align-items: start;
+  }}
+  @media (max-width: 540px) {{
+    .crop-modal-body {{ grid-template-columns: 1fr; }}
+  }}
+  .crop-img-box {{
+    background: #141715;
+    border-radius: 8px;
+    min-height: 220px;
+    max-height: 270px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 8px;
+  }}
+  .crop-img-box img {{
+    width: 100%;
+    height: 240px;
+    object-fit: contain;
+    border-radius: 4px;
+    image-rendering: auto;
+  }}
+  .crop-img-empty {{
+    color: #CBD4CF;
+    font-size: 12px;
+    text-align: center;
+    padding: 16px;
+  }}
+  .crop-meta {{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+  }}
+  .crop-meta-row {{
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid #EEF2F0;
+    padding-bottom: 5px;
+  }}
+  .crop-meta-label {{
+    color: var(--muted);
+  }}
+  .crop-meta-val {{
+    color: var(--text);
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }}
+  .crop-modal-footer {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }}
+  .modal-actions {{
+    display: flex;
+    gap: 8px;
+  }}
+  .modal-btn {{
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }}
+  .modal-btn.primary {{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }}
+  .modal-btn:hover {{
+    filter: brightness(0.96);
+  }}
 </style>
 </head>
 <body>
@@ -833,7 +968,40 @@ def build_realtime_playback_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik baris pada log untuk melompat &amp; pause pada momen crossing, atau pilih baris pada Tabel Log Pelintasan Garis di bawah untuk detail crop.</div>
+    <div class="jump-hint">Klik baris pada log untuk menjeda video dan langsung melihat foto crop, atau pilih baris pada Tabel Log Pelintasan Garis di bawah.</div>
+  </div>
+</div>
+
+<div class="crop-modal-backdrop" id="cropModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cropModalTitle">
+  <div class="crop-modal">
+    <div class="crop-modal-header">
+      <span class="crop-modal-title" id="cropModalTitle">Foto Kendaraan</span>
+      <button type="button" class="crop-modal-close" id="cropModalClose" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="crop-modal-body">
+      <div class="crop-img-box" id="cropImgBox">
+        <img id="cropModalImg" alt="Foto crop kendaraan" />
+        <div class="crop-img-empty" id="cropImgEmpty" style="display:none;">Foto crop tidak tersedia untuk kendaraan ini.</div>
+      </div>
+      <div class="crop-meta">
+        <div class="crop-meta-row"><span class="crop-meta-label">ID Kendaraan</span><span class="crop-meta-val" id="metaVehicleId">—</span></div>
+        <div class="crop-meta-row"><span class="crop-meta-label">Tipe Lampu</span><span class="crop-meta-val" id="metaClass">—</span></div>
+        <div class="crop-meta-row"><span class="crop-meta-label">Lokasi CCTV</span><span class="crop-meta-val" id="metaCamera">{safe_camera}</span></div>
+        <div class="crop-meta-row"><span class="crop-meta-label">Waktu</span><span class="crop-meta-val" id="metaTime">—</span></div>
+        <div class="crop-meta-row"><span class="crop-meta-label">Arah</span><span class="crop-meta-val" id="metaDir">—</span></div>
+        <div class="crop-meta-row"><span class="crop-meta-label">Skor</span><span class="crop-meta-val" id="metaConf">—</span></div>
+      </div>
+    </div>
+    <div class="crop-modal-footer">
+      <div class="seg-toggle" id="modalMaskToggle" role="group" aria-label="Mode foto crop">
+        <button type="button" id="modalBtnMask" class="seg-btn active">Dengan highlight</button>
+        <button type="button" id="modalBtnRaw" class="seg-btn">Foto asli</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn primary" id="modalJumpPlay">Lompat &amp; Putar</button>
+        <button type="button" class="modal-btn" id="modalDismiss">Tutup (Tetap Jeda)</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -857,6 +1025,22 @@ const btnMaskOff = document.getElementById("btnMaskOff");
 const tabPassed = document.getElementById("tabPassed");
 const tabAll = document.getElementById("tabAll");
 
+const cropModalBackdrop = document.getElementById("cropModalBackdrop");
+const cropModalTitle = document.getElementById("cropModalTitle");
+const cropModalImg = document.getElementById("cropModalImg");
+const cropImgEmpty = document.getElementById("cropImgEmpty");
+const metaVehicleId = document.getElementById("metaVehicleId");
+const metaClass = document.getElementById("metaClass");
+const metaTime = document.getElementById("metaTime");
+const metaDir = document.getElementById("metaDir");
+const metaConf = document.getElementById("metaConf");
+const modalBtnMask = document.getElementById("modalBtnMask");
+const modalBtnRaw = document.getElementById("modalBtnRaw");
+const modalMaskToggle = document.getElementById("modalMaskToggle");
+const cropModalClose = document.getElementById("cropModalClose");
+const modalDismiss = document.getElementById("modalDismiss");
+const modalJumpPlay = document.getElementById("modalJumpPlay");
+
 const events = DATA.events || [];
 let feedMode = "passed";
 let lastCountedIndex = -1;
@@ -865,6 +1049,83 @@ let pulseTimeout = null;
 let maskEnabled = Boolean(DATA.urlWithMask);
 let selectedEvent = null;
 let initialSeekApplied = false;
+let activeModalEvent = null;
+let modalShowMask = true;
+
+function formatClock(sec) {{
+  const total = Math.max(0, Math.floor(sec));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}}
+
+function renderModalImage() {{
+  if (!activeModalEvent) return;
+  const maskSrc = activeModalEvent.cropWithMask || activeModalEvent.cropMask || "";
+  const rawSrc = activeModalEvent.cropWithoutMask || activeModalEvent.cropRaw || "";
+  const hasMask = Boolean(maskSrc);
+  const hasRaw = Boolean(rawSrc);
+  modalMaskToggle.style.display = (hasMask && hasRaw) ? "inline-flex" : "none";
+  const src = modalShowMask ? (maskSrc || rawSrc) : (rawSrc || maskSrc);
+  modalBtnMask.classList.toggle("active", modalShowMask);
+  modalBtnRaw.classList.toggle("active", !modalShowMask);
+  if (src) {{
+    cropModalImg.src = src;
+    cropModalImg.style.display = "block";
+    cropImgEmpty.style.display = "none";
+  }} else {{
+    cropModalImg.removeAttribute("src");
+    cropModalImg.style.display = "none";
+    cropImgEmpty.style.display = "block";
+  }}
+}}
+
+function openCropModal(ev) {{
+  if (!ev) return;
+  video.pause();
+  activeModalEvent = ev;
+  modalShowMask = !(btnMaskOff && btnMaskOff.classList.contains("active"));
+  cropModalTitle.textContent = "Foto Kendaraan — ID " + ev.vehicle_id;
+  metaVehicleId.textContent = "ID " + ev.vehicle_id;
+  metaClass.textContent = ev.class_label;
+  metaTime.textContent = formatClock(ev.ts) + " (" + ev.ts.toFixed(1) + " dtk)";
+  metaDir.textContent = ev.direction === "up" ? "Menuju atas" : "Menuju bawah";
+  metaConf.textContent = ev.score.toFixed(1) + "%";
+  renderModalImage();
+  cropModalBackdrop.classList.add("open");
+}}
+
+function closeCropModal() {{
+  cropModalBackdrop.classList.remove("open");
+  activeModalEvent = null;
+}}
+
+modalBtnMask.addEventListener("click", () => {{
+  modalShowMask = true;
+  renderModalImage();
+}});
+modalBtnRaw.addEventListener("click", () => {{
+  modalShowMask = false;
+  renderModalImage();
+}});
+cropModalClose.addEventListener("click", closeCropModal);
+modalDismiss.addEventListener("click", closeCropModal);
+cropModalBackdrop.addEventListener("click", (e) => {{
+  if (e.target === cropModalBackdrop) closeCropModal();
+}});
+document.addEventListener("keydown", (e) => {{
+  if (e.key === "Escape" && cropModalBackdrop.classList.contains("open")) {{
+    closeCropModal();
+  }}
+}});
+modalJumpPlay.addEventListener("click", () => {{
+  if (!activeModalEvent) return;
+  const targetTime = Math.max(0, activeModalEvent.ts - 0.6);
+  closeCropModal();
+  video.currentTime = targetTime;
+  video.play().catch(() => {{}});
+  updateDisplay(true);
+}});
 
 function setVideoSource(url, preserveTime) {{
   if (!url) return;
@@ -992,10 +1253,11 @@ function renderFeed(passedCount, currentTime) {{
   const fragment = document.createDocumentFragment();
   for (const ev of visibleRows) {{
     const tr = document.createElement("tr");
+    tr.className = "feed-item";
     if (selectedEvent && selectedEvent.seq === ev.seq) {{
-      tr.className = "selected";
+      tr.className = "feed-item selected";
     }} else if (ev.ts <= currentTime + 0.02 && currentTime - ev.ts <= 2.5) {{
-      tr.className = "recent";
+      tr.className = "feed-item recent";
     }}
     const cells = [
       String(ev.seq),
@@ -1011,8 +1273,9 @@ function renderFeed(passedCount, currentTime) {{
     }}
     tr.addEventListener("click", () => {{
       selectedEvent = ev;
-      video.currentTime = ev.ts;
       video.pause();
+      video.currentTime = ev.ts;
+      openCropModal(ev);
       updateDisplay(true);
     }});
     fragment.appendChild(tr);

@@ -1,0 +1,227 @@
+{
+  "generated_at_utc": "2026-12-19T19:54:45.402707+00:00",
+  "test_frames": 254,
+  "reflection_gt_boxes": 829,
+  "figures": {
+    "roi_split": {
+      "filename": "fig02_kamera_roi_split_v20.png",
+      "size_bytes": 172370,
+      "width": 1000,
+      "height": 449,
+      "resized": true,
+      "relpath": "cv_evidence/fig02_kamera_roi_split_v20.png"
+    },
+    "dhash_ssim_dedup": {
+      "filename": "fig_dhash_ssim_mechanism.png",
+      "size_bytes": 246647,
+      "width": 2668,
+      "height": 759,
+      "resized": false,
+      "relpath": "cv_evidence/fig_dhash_ssim_mechanism.png"
+    }
+  },
+  "shared_split_5model_comparison": [
+    {
+      "model": "Student Baseline",
+      "val_thresholds": {
+        "Standar": 0.35,
+        "TidakStandar": 0.3
+      },
+      "mAP50": 0.3646,
+      "precision_macro": 0.5793,
+      "recall_macro": 0.5001,
+      "f1_macro": 0.4553,
+      "Standar_ap50": 0.421,
+      "TidakStandar_ap50": 0.3081,
+      "Standar_fp": 871,
+      "TidakStandar_fp": 113,
+      "total_class_fp": 984,
+      "reflection_audit": {
+        "total_predictions": 1915,
+        "total_fp": 284,
+        "fp_on_reflection": 37,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.1303,
+        "reflection_trigger_rate": 0.0446
+      },
+      "fps": 52.81
+    },
+    {
+      "model": "Response-Only KD",
+      "val_thresholds": {
+        "Standar": 0.35,
+        "TidakStandar": 0.3
+      },
+      "mAP50": 0.3662,
+      "precision_macro": 0.607,
+      "recall_macro": 0.4879,
+      "f1_macro": 0.4401,
+      "Standar_ap50": 0.4277,
+      "TidakStandar_ap50": 0.3047,
+      "Standar_fp": 907,
+      "TidakStandar_fp": 67,
+      "total_class_fp": 974,
+      "reflection_audit": {
+        "total_predictions": 1868,
+        "total_fp": 259,
+        "fp_on_reflection": 22,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.0849,
+        "reflection_trigger_rate": 0.0265
+      },
+      "fps": 42.84
+    },
+    {
+      "model": "Feature-Only KD",
+      "val_thresholds": {
+        "Standar": 0.35,
+        "TidakStandar": 0.15
+      },
+      "mAP50": 0.3396,
+      "precision_macro": 0.4735,
+      "recall_macro": 0.4992,
+      "f1_macro": 0.404,
+      "Standar_ap50": 0.4585,
+      "TidakStandar_ap50": 0.2207,
+      "Standar_fp": 1110,
+      "TidakStandar_fp": 213,
+      "total_class_fp": 1323,
+      "reflection_audit": {
+        "total_predictions": 2222,
+        "total_fp": 443,
+        "fp_on_reflection": 97,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.219,
+        "reflection_trigger_rate": 0.117
+      },
+      "fps": 72.67
+    },
+    {
+      "model": "Hybrid Feature+Response KD",
+      "val_thresholds": {
+        "Standar": 0.35,
+        "TidakStandar": 0.35
+      },
+      "mAP50": 0.4232,
+      "precision_macro": 0.5848,
+      "recall_macro": 0.5403,
+      "f1_macro": 0.4631,
+      "Standar_ap50": 0.5038,
+      "TidakStandar_ap50": 0.3427,
+      "Standar_fp": 1017,
+      "TidakStandar_fp": 100,
+      "total_class_fp": 1117,
+      "reflection_audit": {
+        "total_predictions": 2113,
+        "total_fp": 377,
+        "fp_on_reflection": 43,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.1141,
+        "reflection_trigger_rate": 0.0519
+      },
+      "fps": 69.03
+    },
+    {
+      "model": "Teacher v3",
+      "val_thresholds": {
+        "Standar": 0.5,
+        "TidakStandar": 0.4
+      },
+      "mAP50": 0.4518,
+      "precision_macro": 0.6371,
+      "recall_macro": 0.562,
+      "f1_macro": 0.5532,
+      "Standar_ap50": 0.5156,
+      "TidakStandar_ap50": 0.388,
+      "Standar_fp": 594,
+      "TidakStandar_fp": 142,
+      "total_class_fp": 736,
+      "reflection_audit": {
+        "total_predictions": 1837,
+        "total_fp": 259,
+        "fp_on_reflection": 27,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.1042,
+        "reflection_trigger_rate": 0.0326
+      },
+      "fps": 3.86
+    }
+  ],
+  "teacher_v1_to_v3_progression": [
+    {
+      "model": "Teacher v1 (Gold 195f)",
+      "val_thresholds": {
+        "Standar": 0.15,
+        "TidakStandar": 0.3
+      },
+      "mAP50": 0.3,
+      "precision_macro": 0.4425,
+      "recall_macro": 0.4194,
+      "f1_macro": 0.421,
+      "Standar_ap50": 0.0925,
+      "TidakStandar_ap50": 0.5075,
+      "Standar_fp": 298,
+      "TidakStandar_fp": 711,
+      "total_class_fp": 1009,
+      "reflection_audit": {
+        "total_predictions": 2064,
+        "total_fp": 409,
+        "fp_on_reflection": 35,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.0856,
+        "reflection_trigger_rate": 0.0422
+      },
+      "fps": 3.83
+    },
+    {
+      "model": "Teacher v2 (Gold + HITL v1)",
+      "val_thresholds": {
+        "Standar": 0.3,
+        "TidakStandar": 0.3
+      },
+      "mAP50": 0.4341,
+      "precision_macro": 0.5792,
+      "recall_macro": 0.5923,
+      "f1_macro": 0.5657,
+      "Standar_ap50": 0.4021,
+      "TidakStandar_ap50": 0.466,
+      "Standar_fp": 614,
+      "TidakStandar_fp": 295,
+      "total_class_fp": 909,
+      "reflection_audit": {
+        "total_predictions": 2125,
+        "total_fp": 394,
+        "fp_on_reflection": 44,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.1117,
+        "reflection_trigger_rate": 0.0531
+      },
+      "fps": 3.85
+    },
+    {
+      "model": "Teacher v3 (Gold + HITL v1/v2)",
+      "val_thresholds": {
+        "Standar": 0.5,
+        "TidakStandar": 0.4
+      },
+      "mAP50": 0.4518,
+      "precision_macro": 0.6371,
+      "recall_macro": 0.562,
+      "f1_macro": 0.5532,
+      "Standar_ap50": 0.5156,
+      "TidakStandar_ap50": 0.388,
+      "Standar_fp": 594,
+      "TidakStandar_fp": 142,
+      "total_class_fp": 736,
+      "reflection_audit": {
+        "total_predictions": 1837,
+        "total_fp": 259,
+        "fp_on_reflection": 27,
+        "reflection_gt_boxes": 829,
+        "reflection_share_of_fp": 0.1042,
+        "reflection_trigger_rate": 0.0326
+      },
+      "fps": 3.86
+    }
+  ]
+}

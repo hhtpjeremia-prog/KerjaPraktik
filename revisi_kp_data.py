@@ -162,6 +162,16 @@ TRAINING_CURVE_SUBPATHS: dict[str, Path] = {
         / "shared_hitl_v2_offline_dino_kd_full1191_cosine_full60"
         / "results.csv"
     ),
+    "student_distilled_feature_only": (
+        Path("student_distilled_feature_only_kd_yolo11n_v1")
+        / "shared_hitl_v2_feature_only_kd_full1191_cosine_full60"
+        / "results.csv"
+    ),
+    "student_distilled_hybrid": (
+        Path("student_distilled_hybrid_feature_kd_yolo11n_v1")
+        / "shared_hitl_v2_hybrid_feature_kd_full1191_cosine_full60"
+        / "results.csv"
+    ),
     "teacher_v3": Path("teacher_dino_v3") / "train_progress.jsonl",
 }
 
@@ -206,6 +216,12 @@ class DashboardBundle:
     training_curves: dict[str, pd.DataFrame] = field(default_factory=dict)
     quantitative_stats: dict[str, Any] | None = None
     quantitative_tracks: pd.DataFrame | None = None
+    feature_only_results_df: pd.DataFrame | None = None
+    hybrid_results_df: pd.DataFrame | None = None
+    model_footprint: dict[str, Any] | None = None
+    cv_panels_manifest: dict[str, Any] | None = None
+    reflection_cv_proof: dict[str, Any] | None = None
+    quantification_all_sources: dict[str, Any] | None = None
     error_message: str | None = None
 
 
@@ -441,6 +457,16 @@ def _load_optional_csv(path: Path) -> pd.DataFrame | None:
     return None if frame.empty and len(frame.columns) == 0 else frame
 
 
+def _load_optional_json(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
 def _normalize_kd_5model_rows(raw_frame: pd.DataFrame) -> dict[str, dict[str, Any]]:
     if raw_frame.empty or "model" not in raw_frame.columns:
         return {}
@@ -615,6 +641,14 @@ def load_dashboard_bundle(
                 training_curves[model_key] = curve_df
 
     quantitative_stats, quantitative_tracks = load_quantitative_bundle(resolved_quant)
+    model_footprint = _load_optional_json(resolved_outputs / "model_footprint.json")
+    cv_panels_manifest = _load_optional_json(resolved_outputs / "cv_evidence" / "panels_manifest.json")
+    reflection_cv_proof = _load_optional_json(
+        resolved_outputs / "cv_evidence" / "reflection_and_cv_proof.json"
+    )
+    quantification_all_sources = _load_optional_json(
+        resolved_outputs / "quantification_all_sources.json"
+    )
 
     snapshot_states = {snap.state for snap in models.values()}
     if errors or STATE_ERROR in snapshot_states:
@@ -636,6 +670,12 @@ def load_dashboard_bundle(
         training_curves=training_curves,
         quantitative_stats=quantitative_stats,
         quantitative_tracks=quantitative_tracks,
+        feature_only_results_df=training_curves.get("student_distilled_feature_only"),
+        hybrid_results_df=training_curves.get("student_distilled_hybrid"),
+        model_footprint=model_footprint,
+        cv_panels_manifest=cv_panels_manifest,
+        reflection_cv_proof=reflection_cv_proof,
+        quantification_all_sources=quantification_all_sources,
         error_message="; ".join(errors) if errors else None,
     )
 

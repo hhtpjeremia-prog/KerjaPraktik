@@ -1,0 +1,6 @@
+video_stem,camera_id,split,crossings_counted,Standar,TidakStandar,tracks_total,frames_processed,fps,duration_seconds,inference_fps,ms_per_frame
+atcs_bogor-kab-bappenda1_20261002_185759,bogor-kab-bappenda1,train,96,45548,14394,973,7500,24.999,600.018,88.58,11.29
+atcs_bogor-kab-bappenda2_20261002_190817,bogor-kab-bappenda2,test,44,66485,10638,1271,7500,24.999,600.016,93.21,10.73
+atcs_bogor-kab-bappenda3_20261002_191842,bogor-kab-bappenda3,train,33,92351,27623,1423,7500,24.999,600.015,88.24,11.33
+atcs_bogor-kab-pdam2_20261002_192854,bogor-kab-pdam2,test,29,73238,9740,1130,7475,24.917,600.0,94.07,10.63
+atcs_bogor-kab-pemda2_20261002_193906,bogor-kab-pemda2,val,78,56042,14582,1473,3920,25.0,313.602,91.97,10.87

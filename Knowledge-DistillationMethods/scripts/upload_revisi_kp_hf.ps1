@@ -29,7 +29,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "Belum login ke Hugging Face. Jalankan 'hf auth login' terlebih dahulu."
 }
 
-$models = @("teacher_v3", "student_baseline", "student_distilled")
+$models = @(
+    "teacher_v3",
+    "student_baseline",
+    "student_distilled",
+    "student_distilled_feature_only",
+    "student_distilled_hybrid"
+)
 $cameras = @(
     "bogor-kab-bappenda1",
     "bogor-kab-bappenda2",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 import base64
 import html
 import json
@@ -120,7 +120,7 @@ def render_general_monitoring_tab(
     get_local_video_server: Callable[[], LocalVideoServer],
     build_remote_video_url: Callable[[str, object], str | None],
 ) -> None:
-    """Render Tab 1 Pemantauan Umum: Playback Video Overlay, Log Pelintasan Garis, dan Ringkasan Kamera."""
+    """Render Tab 1 Pemantauan Umum: Playback Video Overlay, Galeri Crop, dan Ringkasan Kamera."""
     render_playback(
         bundle,
         video_base_url,
@@ -272,23 +272,28 @@ def _finite_float_or_none(value: object) -> float | None:
 def render_comparison_overview(bundle: DashboardBundle) -> None:
     st.subheader("Ringkasan perbandingan model (ByteTrack)")
     teacher_val = _model_crossing_test(bundle, "teacher_v3")
-    baseline_val = _model_crossing_test(bundle, "student_baseline")
-    distilled_val = _model_crossing_test(bundle, "student_distilled")
-    delta_val = (
-        int(distilled_val) - int(teacher_val)
-        if distilled_val is not None and teacher_val is not None
-        else None
-    )
-
-    cols = st.columns(4)
-    cols[0].metric("Teacher v3 (Test)", format_count(teacher_val), border=True)
-    cols[1].metric("Student Baseline (Test)", format_count(baseline_val), border=True)
-    cols[2].metric("Student Distilled (Test)", format_count(distilled_val), border=True)
-    cols[3].metric(
-        "Selisih Distilled vs Teacher v3",
-        format_signed_delta(delta_val),
-        border=True,
-    )
+    short_metric_labels: dict[str, str] = {
+        "teacher_v3": "Teacher v3",
+        "student_baseline": "Student Baseline",
+        "student_distilled": "Response-Only KD",
+        "student_distilled_feature_only": "Feature-Only KD",
+        "student_distilled_hybrid": "Hybrid KD",
+    }
+    cols = st.columns(len(MODEL_ORDER))
+    for col, model_key in zip(cols, MODEL_ORDER):
+        val = _model_crossing_test(bundle, model_key)
+        delta_val = (
+            int(val) - int(teacher_val)
+            if model_key != "teacher_v3" and val is not None and teacher_val is not None
+            else None
+        )
+        col.metric(
+            f"{short_metric_labels.get(model_key, MODEL_LABELS.get(model_key, model_key))} (Test)",
+            format_count(val),
+            delta=f"{format_signed_delta(delta_val)} vs Teacher" if delta_val is not None else None,
+            delta_color="off",
+            border=True,
+        )
 
     st.markdown("#### Panel Perbandingan 3 Aspek Utama")
     fps_rows = build_fps_speedup_rows(bundle)
@@ -330,26 +335,29 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
         st.markdown("**(b) Total Objek & Crossing per Model**")
         numeric_df = build_bytetrack_comparison_numeric_table(bundle)
         raw_by_key = {item["model_key"]: item["raw_detections"] for item in fps_rows}
-        obj_cols = st.columns(3)
-        for col, (_, row) in zip(obj_cols, numeric_df.iterrows()):
-            m_key = str(row["model_key"])
-            std_cnt = row["Deteksi Standar"]
-            nonstd_cnt = row["Deteksi TidakStandar"]
-            total_cls = (
-                int(std_cnt) + int(nonstd_cnt)
-                if pd.notna(std_cnt) and pd.notna(nonstd_cnt)
-                else None
-            )
-            col.metric(
-                str(row["Model"]),
-                f"{format_count(row['Crossing Semua Kamera'])} crossing (5 CCTV)",
-                delta=(
-                    f"Track: {format_count(row['Track Total'])} · "
-                    f"Objek terklasifikasi: {format_count(total_cls)} · "
-                    f"Mentah: {format_count(raw_by_key.get(m_key))}"
-                ),
-                border=True,
-            )
+        row_records = list(numeric_df.iterrows())
+        for start in range(0, len(row_records), 3):
+            chunk = row_records[start : start + 3]
+            obj_cols = st.columns(3)
+            for col, (_, row) in zip(obj_cols, chunk):
+                m_key = str(row["model_key"])
+                std_cnt = row["Deteksi Standar"]
+                nonstd_cnt = row["Deteksi TidakStandar"]
+                total_cls = (
+                    int(std_cnt) + int(nonstd_cnt)
+                    if pd.notna(std_cnt) and pd.notna(nonstd_cnt)
+                    else None
+                )
+                col.metric(
+                    str(row["Model"]),
+                    f"{format_count(row['Crossing Semua Kamera'])} crossing (5 CCTV)",
+                    delta=(
+                        f"Track: {format_count(row['Track Total'])} · "
+                        f"Objek terklasifikasi: {format_count(total_cls)} · "
+                        f"Mentah: {format_count(raw_by_key.get(m_key))}"
+                    ),
+                    border=True,
+                )
         st.dataframe(build_bytetrack_comparison_table(bundle), hide_index=True, width="stretch")
 
     with st.container(border=True):
@@ -367,71 +375,86 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
         if not isinstance(mimicry, dict) or not mimicry:
             st.info("Data mimicry Student vs Teacher v3 belum tersedia pada `comparison_summary.json`.")
         else:
-            mim_cols = st.columns([1.25, 1], gap="medium")
-            with mim_cols[0]:
-                mimicry_rows = []
-                for s_key in ("student_baseline", "student_distilled"):
-                    entry = mimicry.get(s_key, {})
-                    ta = entry.get("temporal_agreement", {}) if isinstance(entry, dict) else {}
-                    mae = entry.get("count_mae_vs_teacher") if isinstance(entry, dict) else None
-                    matched = ta.get("matched_events")
-                    teacher_ev = ta.get("teacher_events")
-                    mimicry_rows.append(
-                        {
-                            "Model Student": MODEL_LABELS.get(s_key, s_key),
-                            "Count MAE": f"{float(mae):.1f}" if mae is not None else NOT_AVAILABLE_LABEL,
-                            "Matched Events": (
-                                f"{int(matched)}/{int(teacher_ev)}"
-                                if matched is not None and teacher_ev is not None
-                                else NOT_AVAILABLE_LABEL
-                            ),
-                            "Temporal Precision": (
-                                f"{float(ta['temporal_precision']) * 100:.1f}%"
-                                if ta.get("temporal_precision") is not None
-                                else NOT_AVAILABLE_LABEL
-                            ),
-                            "Temporal Recall": (
-                                f"{float(ta['temporal_recall']) * 100:.1f}%"
-                                if ta.get("temporal_recall") is not None
-                                else NOT_AVAILABLE_LABEL
-                            ),
-                            "Temporal F1": (
-                                f"{float(ta['temporal_f1']) * 100:.1f}%"
-                                if ta.get("temporal_f1") is not None
-                                else NOT_AVAILABLE_LABEL
-                            ),
-                        }
-                    )
-                st.dataframe(pd.DataFrame(mimicry_rows), hide_index=True, width="stretch")
-                tol_val = (
-                    mimicry.get("student_distilled", {})
-                    .get("temporal_agreement", {})
-                    .get("tolerance_seconds", 2.0)
+            student_keys = [k for k in MODEL_ORDER if k != "teacher_v3"]
+            mimicry_rows = []
+            for s_key in student_keys:
+                entry = mimicry.get(s_key, {})
+                ta = entry.get("temporal_agreement", {}) if isinstance(entry, dict) else {}
+                mae = entry.get("count_mae_vs_teacher") if isinstance(entry, dict) else None
+                matched = ta.get("matched_events")
+                teacher_ev = ta.get("teacher_events")
+                mimicry_rows.append(
+                    {
+                        "Model Student": MODEL_LABELS.get(s_key, s_key),
+                        "Count MAE": f"{float(mae):.1f}" if mae is not None else NOT_AVAILABLE_LABEL,
+                        "Matched Events": (
+                            f"{int(matched)}/{int(teacher_ev)}"
+                            if matched is not None and teacher_ev is not None
+                            else NOT_AVAILABLE_LABEL
+                        ),
+                        "Temporal Precision": (
+                            f"{float(ta['temporal_precision']) * 100:.1f}%"
+                            if ta.get("temporal_precision") is not None
+                            else NOT_AVAILABLE_LABEL
+                        ),
+                        "Temporal Recall": (
+                            f"{float(ta['temporal_recall']) * 100:.1f}%"
+                            if ta.get("temporal_recall") is not None
+                            else NOT_AVAILABLE_LABEL
+                        ),
+                        "Temporal F1": (
+                            f"{float(ta['temporal_f1']) * 100:.1f}%"
+                            if ta.get("temporal_f1") is not None
+                            else NOT_AVAILABLE_LABEL
+                        ),
+                    }
                 )
-                st.caption(
-                    f"Temporal agreement dihitung dengan toleransi ±{float(tol_val):.1f} detik terhadap event crossing Teacher v3."
+            st.dataframe(pd.DataFrame(mimicry_rows), hide_index=True, width="stretch")
+            tol_val = next(
+                (
+                    mimicry.get(k, {}).get("temporal_agreement", {}).get("tolerance_seconds")
+                    for k in student_keys
+                    if isinstance(mimicry.get(k), dict)
+                    and isinstance(mimicry.get(k, {}).get("temporal_agreement"), dict)
+                    and mimicry.get(k, {}).get("temporal_agreement", {}).get("tolerance_seconds") is not None
+                ),
+                2.0,
+            )
+            st.caption(
+                f"Temporal agreement dihitung dengan toleransi ±{float(tol_val):.1f} detik terhadap event crossing Teacher v3."
+            )
+
+            short_delta_cols: dict[str, str] = {
+                "student_baseline": "Δ Baseline",
+                "student_distilled": "Δ Response-Only",
+                "student_distilled_feature_only": "Δ Feature-Only",
+                "student_distilled_hybrid": "Δ Hybrid",
+            }
+            cam_delta_rows = []
+            for cam_id in sorted(DEFAULT_SPLIT_BY_CAMERA):
+                t_count = (
+                    per_cam_comp.get(cam_id, {}).get("teacher_v3")
+                    if isinstance(per_cam_comp.get(cam_id), dict)
+                    else None
                 )
-            with mim_cols[1]:
-                base_delta = mimicry.get("student_baseline", {}).get("signed_delta_by_camera", {})
-                dist_delta = mimicry.get("student_distilled", {}).get("signed_delta_by_camera", {})
-                cam_delta_rows = []
-                for cam_id in sorted(DEFAULT_SPLIT_BY_CAMERA):
-                    t_count = (
-                        per_cam_comp.get(cam_id, {}).get("teacher_v3")
-                        if isinstance(per_cam_comp.get(cam_id), dict)
-                        else None
+                row_entry: dict[str, Any] = {
+                    "Titik CCTV": format_camera_label(cam_id),
+                    "Teacher v3": format_count(t_count),
+                }
+                for s_key in student_keys:
+                    s_entry = mimicry.get(s_key, {})
+                    s_deltas = (
+                        s_entry.get("signed_delta_by_camera", {})
+                        if isinstance(s_entry, dict)
+                        else {}
                     )
-                    b_d = base_delta.get(cam_id)
-                    d_d = dist_delta.get(cam_id)
-                    cam_delta_rows.append(
-                        {
-                            "Titik CCTV": format_camera_label(cam_id),
-                            "Teacher v3": format_count(t_count),
-                            "Δ Baseline": format_signed_delta(int(b_d)) if b_d is not None else NOT_AVAILABLE_LABEL,
-                            "Δ Distilled": format_signed_delta(int(d_d)) if d_d is not None else NOT_AVAILABLE_LABEL,
-                        }
+                    d_val = s_deltas.get(cam_id) if isinstance(s_deltas, dict) else None
+                    col_name = short_delta_cols.get(s_key, f"Δ {MODEL_LABELS.get(s_key, s_key)}")
+                    row_entry[col_name] = (
+                        format_signed_delta(int(d_val)) if d_val is not None else NOT_AVAILABLE_LABEL
                     )
-                st.dataframe(pd.DataFrame(cam_delta_rows), hide_index=True, width="stretch")
+                cam_delta_rows.append(row_entry)
+            st.dataframe(pd.DataFrame(cam_delta_rows), hide_index=True, width="stretch")
 
 
 def _resolve_local_video_path(
@@ -599,62 +622,6 @@ def _serialize_timeline_events(
             }
         )
     return events
-
-
-def format_mmss(ts_seconds: float) -> str:
-    """Format detik menjadi MM:SS.d tanpa pembulatan ke 60.0."""
-    total_tenths = max(0, round(float(ts_seconds) * 10))
-    mins, rem_tenths = divmod(total_tenths, 600)
-    return f"{mins:02d}:{rem_tenths / 10:04.1f}"
-
-
-def extract_selected_row_index(selection_state: Any, total_rows: int) -> int | None:
-    """Ambil indeks baris terpilih dari state st.dataframe(..., on_select='rerun')."""
-    if not isinstance(selection_state, Mapping):
-        return None
-    sel = selection_state.get("selection")
-    if not isinstance(sel, Mapping):
-        return None
-    rows = sel.get("rows")
-    if not isinstance(rows, list) or not rows:
-        return None
-    idx = rows[0]
-    if isinstance(idx, int) and 0 <= idx < total_rows:
-        return idx
-    return None
-
-
-@st.dialog("Detail Pelintasan Garis")
-def show_crossing_detail_dialog(detail: dict[str, Any]) -> None:
-    """Popup detail pelintasan garis: crop kendaraan ukuran besar & metadata lengkap."""
-    crop_path_str = detail.get("crop_path")
-    crop_file = Path(crop_path_str) if crop_path_str else None
-    track_label = str(detail.get("track_label") or NOT_AVAILABLE_LABEL)
-    class_label = str(detail.get("class_label") or NOT_AVAILABLE_LABEL)
-    if crop_file is not None and crop_file.is_file():
-        st.image(
-            str(crop_file),
-            caption=f"{track_label} · {class_label}",
-            width="stretch",
-        )
-    else:
-        st.info("Gambar crop kendaraan tidak tersedia untuk event ini.")
-
-    ts_val = _safe_float(detail.get("ts"), 0.0)
-    frame_val = int(detail.get("frame", 0))
-    score_val = _safe_float(detail.get("score"), 0.0)
-    camera_label = str(detail.get("camera_label") or NOT_AVAILABLE_LABEL)
-
-    c1, c2 = st.columns(2, gap="small")
-    c1.metric("Track ID", track_label, border=True)
-    c2.metric("Confidence Score", f"{score_val:.1f}%", border=True)
-
-    st.markdown(f"**Kelas:** {class_label}")
-    st.markdown(f"**Waktu:** {format_mmss(ts_val)} (Frame {frame_val})")
-    st.markdown(f"**Kamera:** {camera_label}")
-    direction = detail.get("direction")
-    if direction:
-        st.markdown(f"**Arah melintas:** {direction}")
 
 
 def build_realtime_playback_html(
@@ -1323,7 +1290,7 @@ def build_realtime_playback_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik baris log untuk menjeda video dan langsung melihat foto crop, atau pilih baris pada Tabel Log Pelintasan Garis di bawah.</div>
+    <div class="jump-hint">Klik baris log untuk menjeda video dan langsung melihat foto crop.</div>
   </div>
 </div>
 
@@ -1888,10 +1855,6 @@ def render_playback(
         camera_id=str(selected_camera),
         video_stem=video_stem,
     )
-    table_key = f"rk_crossing_log_{selected_model}_{selected_camera}_{video_stem}"
-    pre_selected_idx = extract_selected_row_index(st.session_state.get(table_key), len(events))
-    initial_seek_seconds = float(events[pre_selected_idx]["ts"]) if pre_selected_idx is not None else None
-    pause_on_seek = pre_selected_idx is not None
 
     player_html = build_realtime_playback_html(
         video_url=video_url,
@@ -1906,80 +1869,11 @@ def render_playback(
         ms_per_frame=ms_per_frame,
         video_fps=badge_video_fps,
         show_standar_bbox=active_show_standar,
-        initial_seek_seconds=initial_seek_seconds,
-        pause_on_seek=pause_on_seek,
     )
     if hasattr(st, "iframe"):
         st.iframe(player_html, height=790)
     else:
         components.html(player_html, height=790, scrolling=False)
-
-    st.markdown("#### Tabel Log Pelintasan Garis")
-    if not events:
-        st.info("Belum ada event pelintasan garis pada video ini.")
-        return
-
-    crop_by_track: dict[int, Path] = {}
-    if snapshot.event_clip_manifest:
-        for item in snapshot.event_clip_manifest:
-            item_cam = str(item.get("camera_id", ""))
-            item_stem = str(item.get("video_stem", ""))
-            if video_stem and item_stem and item_stem != video_stem:
-                continue
-            if str(selected_camera) and item_cam and item_cam != str(selected_camera):
-                continue
-            tid = item.get("track_id")
-            if tid is None:
-                continue
-            resolved_crop = _resolve_crop_path(item.get("crop_path"))
-            if resolved_crop is not None and resolved_crop.is_file():
-                crop_by_track[int(tid)] = resolved_crop
-
-    log_rows = [
-        {
-            "#": idx + 1,
-            "Waktu": format_mmss(ev["ts"]),
-            "Frame": int(ev["frame"]),
-            "Track ID": f"T{ev['track_id']}",
-            "Kelas": ev["class_label"],
-            "Arah": ev["direction"],
-            "Confidence": f"{ev['score']:.1f}%",
-        }
-        for idx, ev in enumerate(events)
-    ]
-    selection_state = st.dataframe(
-        pd.DataFrame(log_rows),
-        key=table_key,
-        on_select="rerun",
-        selection_mode="single-row",
-        hide_index=True,
-        width="stretch",
-    )
-    st.caption(
-        "Pilih satu baris pada tabel untuk melompat & pause video pada momen crossing serta melihat detail crop."
-    )
-
-    active_idx = extract_selected_row_index(selection_state, len(events))
-    if active_idx is not None:
-        dialog_key = f"{table_key}:{active_idx}"
-        if st.session_state.get("last_dialog_key") != dialog_key:
-            st.session_state["last_dialog_key"] = dialog_key
-            chosen = events[active_idx]
-            crop_file = crop_by_track.get(int(chosen["track_id"]))
-            show_crossing_detail_dialog(
-                {
-                    "crop_path": str(crop_file) if crop_file is not None else None,
-                    "track_label": f"T{chosen['track_id']}",
-                    "class_label": chosen["class_label"],
-                    "ts": chosen["ts"],
-                    "frame": chosen["frame"],
-                    "score": chosen["score"],
-                    "camera_label": cam_label,
-                    "direction": chosen["direction"],
-                }
-            )
-    elif str(st.session_state.get("last_dialog_key") or "").startswith(f"{table_key}:"):
-        st.session_state["last_dialog_key"] = None
 
 
 def render_event_footage(bundle: DashboardBundle) -> None:
@@ -2788,6 +2682,7 @@ def render_quantitative_survey_tab(bundle: DashboardBundle) -> None:
 
 def render_footer() -> None:
     st.caption(
-        "Sumber: `artifacts/revisi_kp/nb09_bytetrack/` (Teacher v3, Student Baseline, Student Distilled), "
+        "Sumber: `artifacts/revisi_kp/nb09_bytetrack/` (5 model: Teacher v3, Student Baseline, "
+        "Response-Only KD, Feature-Only KD, Hybrid Feature+Response KD), "
         "`artifacts/revisi_kp/ablation/`, dan `artifacts/revisi_kp/nb10_quantitative_stats/`."
     )

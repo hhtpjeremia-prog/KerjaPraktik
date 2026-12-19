@@ -62,8 +62,20 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     ),
     "student_distilled": ModelSpec(
         key="student_distilled",
-        label="Student Distilled (YOLO11n)",
+        label="Student Distilled — Response-Only KD (YOLO11n)",
         checkpoint="outputs/student_distilled_shared_hitl_v2_yolo11n_fullkd_cosine_full60_v1/best.pt",
+        model_type="yolo",
+    ),
+    "student_distilled_feature_only": ModelSpec(
+        key="student_distilled_feature_only",
+        label="Student Distilled — Feature-Only KD (YOLO11n)",
+        checkpoint="outputs/student_distilled_feature_only_kd_yolo11n_v1/best.pt",
+        model_type="yolo",
+    ),
+    "student_distilled_hybrid": ModelSpec(
+        key="student_distilled_hybrid",
+        label="Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
+        checkpoint="outputs/student_distilled_hybrid_feature_kd_yolo11n_v1/best.pt",
         model_type="yolo",
     ),
 }
@@ -960,8 +972,8 @@ def build_comparison_summary(
     mimicry: dict[str, Any] = {}
     if "teacher_v3" in summaries:
         t_by_cam = summaries["teacher_v3"].get("counting_totals", {}).get("by_camera", {})
-        for s_key in ("student_baseline", "student_distilled"):
-            if s_key not in summaries:
+        for s_key in summaries:
+            if s_key == "teacher_v3":
                 continue
             s_by_cam = summaries[s_key].get("counting_totals", {}).get("by_camera", {})
             abs_deltas = {
@@ -986,7 +998,7 @@ def build_comparison_summary(
     payload = {
         "models": {
             key: {
-                "model_label": s["model_label"],
+                "model_label": MODEL_SPECS[key].label if key in MODEL_SPECS else s["model_label"],
                 "line_crossings_counted_test": s["line_crossings_counted"],
                 "line_crossings_all_videos": s["line_crossings_all_videos"],
                 "tracks_total": s["tracks_total"],

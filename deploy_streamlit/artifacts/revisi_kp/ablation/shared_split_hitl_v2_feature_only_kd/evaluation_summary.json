@@ -1,0 +1,200 @@
+{
+  "status": "complete",
+  "split_counts": {
+    "train": 1191,
+    "val": 345,
+    "test": 254
+  },
+  "train_summary": {
+    "status": "complete",
+    "run_name": "shared_hitl_v2_feature_only_kd_full1191_cosine_full60",
+    "weights_init": "yolo11n.pt",
+    "best_weights": "best.pt",
+    "best_checkpoint": "shared_hitl_v2_feature_only_kd_full1191_cosine_full60\\weights\\best.pt",
+    "results_csv": "shared_hitl_v2_feature_only_kd_full1191_cosine_full60\\results.csv",
+    "offline_kd": {
+      "teacher_cache_manifest": "C:\\Users\\Public\\LocalProjects\\Revisi-KP\\outputs\\teacher_logits_v3_full_train_1191_345_254\\prepared_yolo_kd_full_1191_v1\\manifest.json",
+      "lambda_cls": 0.0,
+      "lambda_box": 0.0,
+      "temperature": 2.0,
+      "lr_schedule": {
+        "warmup_epochs": 3.0,
+        "cos_lr": true,
+        "lrf": 0.01
+      },
+      "human_match_policy": "HITL positives require reviewed active box and class agreement; HITL negatives require explicit deletion; Gold positives require Gold box and class agreement; unmatched/conflicting queries ignored.",
+      "target_totals": {
+        "positive": 6878,
+        "human_deleted_negative": 263,
+        "unmatched_or_conflict": 2468,
+        "gold_positive": 843,
+        "gold_class_conflict": 418,
+        "gold_unmatched": 406,
+        "gold_frames_without_positive_target": 1
+      },
+      "geometric_augmentation": "disabled_to_keep_cached_targets_aligned",
+      "feature_kd": {
+        "feature_cache_dir": "C:\\Users\\Public\\LocalProjects\\Revisi-KP\\outputs\\teacher_features_v3_1191",
+        "feature_kd_weight": 0.5,
+        "feature_fg_weight": 4.0
+      }
+    },
+    "ultralytics_version": "8.4.220",
+    "metrics": {
+      "metrics/precision(B)": 0.5751593065794964,
+      "metrics/recall(B)": 0.6433440235809694,
+      "metrics/mAP50(B)": 0.6251502564736262,
+      "metrics/mAP50-95(B)": 0.3588257894787344
+    }
+  },
+  "feature_only_evaluation": {
+    "model_name": "Student Distilled (Feature-Only)",
+    "train_data": "Shared split: 1,191 train; 345 val; 254 test",
+    "val_thresholds": {
+      "Standar": 0.35,
+      "TidakStandar": 0.15
+    },
+    "val_metrics": {
+      "iou_threshold": 0.5,
+      "frames": 345,
+      "overall": {
+        "mAP50": 0.5735,
+        "precision_macro": 0.584,
+        "recall_macro": 0.6564,
+        "f1_macro": 0.6155
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "Standar",
+          "gt_boxes": 3506,
+          "threshold": 0.35,
+          "tp": 2928,
+          "fp": 1446,
+          "fn": 578,
+          "precision": 0.6694,
+          "recall": 0.8351,
+          "f1": 0.7431,
+          "ap50": 0.7636
+        },
+        {
+          "class_id": 1,
+          "class_name": "TidakStandar",
+          "gt_boxes": 1767,
+          "threshold": 0.15,
+          "tp": 844,
+          "fp": 849,
+          "fn": 923,
+          "precision": 0.4985,
+          "recall": 0.4776,
+          "f1": 0.4879,
+          "ap50": 0.3834
+        }
+      ]
+    },
+    "test_metrics": {
+      "iou_threshold": 0.5,
+      "frames": 254,
+      "overall": {
+        "mAP50": 0.3396,
+        "precision_macro": 0.4735,
+        "recall_macro": 0.4992,
+        "f1_macro": 0.404
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "Standar",
+          "gt_boxes": 744,
+          "threshold": 0.35,
+          "tp": 568,
+          "fp": 1110,
+          "fn": 176,
+          "precision": 0.3385,
+          "recall": 0.7634,
+          "f1": 0.469,
+          "ap50": 0.4585
+        },
+        {
+          "class_id": 1,
+          "class_name": "TidakStandar",
+          "gt_boxes": 1409,
+          "threshold": 0.15,
+          "tp": 331,
+          "fp": 213,
+          "fn": 1078,
+          "precision": 0.6085,
+          "recall": 0.2349,
+          "f1": 0.339,
+          "ap50": 0.2207
+        }
+      ]
+    },
+    "reflection_audit": {
+      "total_predictions": 2222,
+      "total_fp": 443,
+      "fp_on_reflection": 97,
+      "reflection_gt_boxes": 829,
+      "reflection_share_of_fp": 0.219,
+      "reflection_trigger_rate": 0.117
+    },
+    "benchmark": {
+      "frames": 254,
+      "elapsed_seconds": 3.495,
+      "fps": 72.67,
+      "ms_per_frame": 13.76,
+      "model_size_mb": 5.25
+    },
+    "best_checkpoint": "outputs/student_distilled_feature_only_kd_yolo11n_v1/best.pt",
+    "val_policy": "thresholds calibrated on 345 val frames (Pemda 2); test evaluated after checkpoint selection",
+    "val_map50_95_yolo": 0.3588,
+    "test_map50_95_yolo": 0.2038
+  },
+  "split_test_comparison": [
+    {
+      "model": "Student Baseline",
+      "mAP50": 0.3646,
+      "mAP50_95": 0.1992,
+      "precision": 0.5793,
+      "recall": 0.5001,
+      "f1": 0.4553,
+      "fps": 52.81
+    },
+    {
+      "model": "Student Distilled Response-Only",
+      "mAP50": 0.3662,
+      "mAP50_95": 0.2149,
+      "precision": 0.607,
+      "recall": 0.4879,
+      "f1": 0.4401,
+      "fps": 42.84
+    },
+    {
+      "model": "Student Distilled Feature-Only",
+      "mAP50": 0.3396,
+      "mAP50_95": 0.2038,
+      "precision": 0.4735,
+      "recall": 0.4992,
+      "f1": 0.404,
+      "fps": 72.67
+    },
+    {
+      "model": "Student Distilled Hybrid Feature+Response",
+      "mAP50": 0.4232,
+      "mAP50_95": 0.2412,
+      "precision": 0.5848,
+      "recall": 0.5403,
+      "f1": 0.4631,
+      "fps": 69.03
+    },
+    {
+      "model": "Teacher v3",
+      "mAP50": 0.4518,
+      "mAP50_95": null,
+      "precision": 0.6371,
+      "recall": 0.562,
+      "f1": 0.5532,
+      "fps": 3.86
+    }
+  ]
+}

@@ -46,11 +46,19 @@ def format_camera_label(camera_id: str) -> str:
     """Nama ramah titik CCTV untuk tampilan dashboard."""
     return CAMERA_LABELS.get(str(camera_id), str(camera_id))
 
-MODEL_ORDER: tuple[str, ...] = ("teacher_v3", "student_baseline", "student_distilled")
+MODEL_ORDER: tuple[str, ...] = (
+    "teacher_v3",
+    "student_baseline",
+    "student_distilled",
+    "student_distilled_feature_only",
+    "student_distilled_hybrid",
+)
 MODEL_LABELS: dict[str, str] = {
     "teacher_v3": "Teacher v3 (Grounding DINO-tiny)",
     "student_baseline": "Student Baseline (YOLO11n)",
-    "student_distilled": "Student Distilled (YOLO11n)",
+    "student_distilled": "Student Distilled — Response-Only KD (YOLO11n)",
+    "student_distilled_feature_only": "Student Distilled — Feature-Only KD (YOLO11n)",
+    "student_distilled_hybrid": "Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
 }
 
 COUNTING_SUMMARY_FILENAME = "counting_summary.json"
@@ -655,7 +663,7 @@ def _extract_model_metrics(snapshot: CountingSnapshot | None) -> dict[str, int |
 
 
 def build_bytetrack_comparison_numeric_table(bundle: DashboardBundle) -> pd.DataFrame:
-    """Tabel numerik perbandingan 3 model ByteTrack untuk grafik atau kalkulasi lanjut."""
+    """Tabel numerik perbandingan 5 model ByteTrack untuk grafik atau kalkulasi lanjut."""
     metrics_by_model = {
         model_key: _extract_model_metrics(bundle.models.get(model_key))
         for model_key in MODEL_ORDER

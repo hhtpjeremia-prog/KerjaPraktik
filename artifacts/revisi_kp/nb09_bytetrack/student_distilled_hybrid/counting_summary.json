@@ -1,0 +1,40 @@
+{
+  "model_key": "student_distilled_hybrid",
+  "model_label": "Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
+  "counted_splits": [
+    "test"
+  ],
+  "line_crossings_counted": 145,
+  "line_crossings_all_videos": 499,
+  "videos_counted": 2,
+  "videos_found": 5,
+  "frames_processed": 33895,
+  "tracks_total": 7009,
+  "raw_detections": 518120,
+  "mean_inference_fps": 90.52,
+  "mean_ms_per_frame": 11.05,
+  "selected_thresholds": {
+    "Standar": 0.25,
+    "TidakStandar": 0.25
+  },
+  "class_counts": {
+    "Standar": 302308,
+    "TidakStandar": 108036
+  },
+  "counting_totals": {
+    "test": 145,
+    "all_videos": 499,
+    "by_split": {
+      "train": 193,
+      "test": 145,
+      "val": 161
+    },
+    "by_camera": {
+      "bogor-kab-bappenda1": 129,
+      "bogor-kab-bappenda2": 84,
+      "bogor-kab-bappenda3": 64,
+      "bogor-kab-pdam2": 61,
+      "bogor-kab-pemda2": 161
+    }
+  }
+}

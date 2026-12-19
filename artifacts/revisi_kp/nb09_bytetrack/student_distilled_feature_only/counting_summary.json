@@ -1,0 +1,40 @@
+{
+  "model_key": "student_distilled_feature_only",
+  "model_label": "Student Distilled — Feature-Only KD (YOLO11n)",
+  "counted_splits": [
+    "test"
+  ],
+  "line_crossings_counted": 73,
+  "line_crossings_all_videos": 280,
+  "videos_counted": 2,
+  "videos_found": 5,
+  "frames_processed": 33895,
+  "tracks_total": 6270,
+  "raw_detections": 603831,
+  "mean_inference_fps": 91.21,
+  "mean_ms_per_frame": 10.97,
+  "selected_thresholds": {
+    "Standar": 0.25,
+    "TidakStandar": 0.25
+  },
+  "class_counts": {
+    "Standar": 333664,
+    "TidakStandar": 76977
+  },
+  "counting_totals": {
+    "test": 73,
+    "all_videos": 280,
+    "by_split": {
+      "train": 129,
+      "test": 73,
+      "val": 78
+    },
+    "by_camera": {
+      "bogor-kab-bappenda1": 96,
+      "bogor-kab-bappenda2": 44,
+      "bogor-kab-bappenda3": 33,
+      "bogor-kab-pdam2": 29,
+      "bogor-kab-pemda2": 78
+    }
+  }
+}

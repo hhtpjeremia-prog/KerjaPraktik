@@ -29,7 +29,7 @@
       }
     },
     "student_distilled": {
-      "model_label": "Student Distilled (YOLO11n)",
+      "model_label": "Student Distilled — Response-Only KD (YOLO11n)",
       "line_crossings_counted_test": 118,
       "line_crossings_all_videos": 412,
       "tracks_total": 6194,
@@ -41,33 +41,71 @@
         "Standar": 289261,
         "TidakStandar": 91039
       }
+    },
+    "student_distilled_feature_only": {
+      "model_label": "Student Distilled — Feature-Only KD (YOLO11n)",
+      "line_crossings_counted_test": 73,
+      "line_crossings_all_videos": 280,
+      "tracks_total": 6270,
+      "raw_detections": 603831,
+      "frames_processed": 33895,
+      "inference_fps": 91.21,
+      "ms_per_frame": 10.97,
+      "class_counts": {
+        "Standar": 333664,
+        "TidakStandar": 76977
+      }
+    },
+    "student_distilled_hybrid": {
+      "model_label": "Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
+      "line_crossings_counted_test": 145,
+      "line_crossings_all_videos": 499,
+      "tracks_total": 7009,
+      "raw_detections": 518120,
+      "frames_processed": 33895,
+      "inference_fps": 90.52,
+      "ms_per_frame": 11.05,
+      "class_counts": {
+        "Standar": 302308,
+        "TidakStandar": 108036
+      }
     }
   },
   "per_camera_crossings": {
     "bogor-kab-bappenda1": {
       "teacher_v3": 144,
       "student_baseline": 156,
-      "student_distilled": 123
+      "student_distilled": 123,
+      "student_distilled_feature_only": 96,
+      "student_distilled_hybrid": 129
     },
     "bogor-kab-bappenda2": {
       "teacher_v3": 104,
       "student_baseline": 80,
-      "student_distilled": 77
+      "student_distilled": 77,
+      "student_distilled_feature_only": 44,
+      "student_distilled_hybrid": 84
     },
     "bogor-kab-bappenda3": {
       "teacher_v3": 64,
       "student_baseline": 51,
-      "student_distilled": 49
+      "student_distilled": 49,
+      "student_distilled_feature_only": 33,
+      "student_distilled_hybrid": 64
     },
     "bogor-kab-pdam2": {
       "teacher_v3": 102,
       "student_baseline": 55,
-      "student_distilled": 41
+      "student_distilled": 41,
+      "student_distilled_feature_only": 29,
+      "student_distilled_hybrid": 61
     },
     "bogor-kab-pemda2": {
       "teacher_v3": 92,
       "student_baseline": 141,
-      "student_distilled": 122
+      "student_distilled": 122,
+      "student_distilled_feature_only": 78,
+      "student_distilled_hybrid": 161
     }
   },
   "student_vs_teacher_mimicry": {
@@ -121,6 +159,58 @@
         "temporal_recall": 0.6818,
         "temporal_precision": 0.8374,
         "temporal_f1": 0.7516
+      }
+    },
+    "student_distilled_feature_only": {
+      "count_mae_vs_teacher": 45.2,
+      "signed_delta_by_camera": {
+        "bogor-kab-bappenda1": -48,
+        "bogor-kab-bappenda2": -60,
+        "bogor-kab-bappenda3": -31,
+        "bogor-kab-pdam2": -73,
+        "bogor-kab-pemda2": -14
+      },
+      "abs_delta_by_camera": {
+        "bogor-kab-bappenda1": 48,
+        "bogor-kab-bappenda2": 60,
+        "bogor-kab-bappenda3": 31,
+        "bogor-kab-pdam2": 73,
+        "bogor-kab-pemda2": 14
+      },
+      "temporal_agreement": {
+        "tolerance_seconds": 2.0,
+        "teacher_events": 506,
+        "student_events": 280,
+        "matched_events": 251,
+        "temporal_recall": 0.496,
+        "temporal_precision": 0.8964,
+        "temporal_f1": 0.6387
+      }
+    },
+    "student_distilled_hybrid": {
+      "count_mae_vs_teacher": 29.0,
+      "signed_delta_by_camera": {
+        "bogor-kab-bappenda1": -15,
+        "bogor-kab-bappenda2": -20,
+        "bogor-kab-bappenda3": 0,
+        "bogor-kab-pdam2": -41,
+        "bogor-kab-pemda2": 69
+      },
+      "abs_delta_by_camera": {
+        "bogor-kab-bappenda1": 15,
+        "bogor-kab-bappenda2": 20,
+        "bogor-kab-bappenda3": 0,
+        "bogor-kab-pdam2": 41,
+        "bogor-kab-pemda2": 69
+      },
+      "temporal_agreement": {
+        "tolerance_seconds": 2.0,
+        "teacher_events": 506,
+        "student_events": 499,
+        "matched_events": 383,
+        "temporal_recall": 0.7569,
+        "temporal_precision": 0.7675,
+        "temporal_f1": 0.7622
       }
     }
   }

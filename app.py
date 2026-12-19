@@ -31,12 +31,7 @@ from data import (
 )
 from media_server import LocalVideoServer
 from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
-from revisi_kp_view import (
-    extract_selected_row_index,
-    format_mmss,
-    render_revisi_kp_dashboard,
-    show_crossing_detail_dialog,
-)
+from revisi_kp_view import render_revisi_kp_dashboard
 
 PAGE_TITLE = "Hasil Hitung Kendaraan — CCTV Kab. Bogor"
 APPROACH_NEWSTYLE = "Metode One-Shot Pseudo-Labeling"
@@ -968,7 +963,7 @@ def build_realtime_playback_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Klik baris pada log untuk menjeda video dan langsung melihat foto crop, atau pilih baris pada Tabel Log Pelintasan Garis di bawah.</div>
+    <div class="jump-hint">Klik baris pada log untuk menjeda video dan langsung melihat foto crop.</div>
   </div>
 </div>
 
@@ -1483,10 +1478,6 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         event_clip_manifest=snapshot.event_clip_manifest,
         video_stem=str(selected_video),
     )
-    table_key = f"nb06_crossing_log_{selected_video}"
-    pre_selected_idx = extract_selected_row_index(st.session_state.get(table_key), len(events))
-    initial_seek_seconds = float(events[pre_selected_idx]["ts"]) if pre_selected_idx is not None else None
-    pause_on_seek = pre_selected_idx is not None
 
     player_html = build_realtime_playback_html(
         video_url_with_mask=url_with_mask,
@@ -1496,8 +1487,6 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         fps=fps,
         duration_seconds=duration_seconds,
         events=events,
-        initial_seek_seconds=initial_seek_seconds,
-        pause_on_seek=pause_on_seek,
     )
     if hasattr(st, "iframe"):
         st.iframe(player_html, height=710)
@@ -1508,84 +1497,6 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         "(`counting_timeline.csv`). Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "
         "klasifikasi maupun jumlah kendaraan."
     )
-
-    st.markdown("#### Tabel Log Pelintasan Garis")
-    if not events:
-        st.info("Belum ada event pelintasan garis pada video ini.")
-        return
-
-    crop_by_vehicle: dict[int, Path] = {}
-    if snapshot.event_clip_manifest:
-        for item in snapshot.event_clip_manifest:
-            item_stem = str(item.get("video_stem", ""))
-            if str(selected_video) and item_stem and item_stem != str(selected_video):
-                continue
-            vid = item.get("vehicle_id")
-            if vid is None:
-                continue
-            for raw_candidate in (
-                _pick_nonempty_value(item.get("crop_path_with_mask")),
-                _pick_nonempty_value(item.get("crop_path_without_mask"), item.get("crop_path")),
-            ):
-                candidate_path = _resolve_project_path(raw_candidate)
-                if candidate_path is not None and candidate_path.is_file():
-                    crop_by_vehicle[int(vid)] = candidate_path
-                    break
-
-    log_rows = [
-        {
-            "#": idx + 1,
-            "Waktu": format_mmss(ev["ts"]),
-            "Frame": int(ev["frame"]),
-            "Track ID": (
-                f"T{ev['track_id']}"
-                if ev["track_id"] == ev["vehicle_id"] or ev["vehicle_id"] == 0
-                else f"T{ev['track_id']} (ID {ev['vehicle_id']})"
-            ),
-            "Kelas": ev["class_label"],
-            "Arah": ev["direction"],
-            "Confidence": f"{ev['score']:.1f}%",
-        }
-        for idx, ev in enumerate(events)
-    ]
-    selection_state = st.dataframe(
-        pd.DataFrame(log_rows),
-        key=table_key,
-        on_select="rerun",
-        selection_mode="single-row",
-        hide_index=True,
-        width="stretch",
-    )
-    st.caption(
-        "Pilih satu baris pada tabel untuk melompat & pause video pada momen crossing serta melihat detail crop."
-    )
-
-    active_idx = extract_selected_row_index(selection_state, len(events))
-    if active_idx is not None:
-        dialog_key = f"{table_key}:{active_idx}"
-        if st.session_state.get("last_dialog_key") != dialog_key:
-            st.session_state["last_dialog_key"] = dialog_key
-            chosen = events[active_idx]
-            crop_file = crop_by_vehicle.get(int(chosen["vehicle_id"]))
-            track_label = (
-                f"T{chosen['track_id']}"
-                if chosen["track_id"] == chosen["vehicle_id"] or chosen["vehicle_id"] == 0
-                else f"T{chosen['track_id']} (ID {chosen['vehicle_id']})"
-            )
-            show_crossing_detail_dialog(
-                {
-                    "crop_path": str(crop_file) if crop_file is not None else None,
-                    "track_label": track_label,
-                    "class_label": chosen["class_label"],
-                    "ts": chosen["ts"],
-                    "frame": chosen["frame"],
-                    "score": chosen["score"],
-                    "camera_label": format_camera_label(str(video_row["camera_id"])),
-                    "direction": chosen["direction"],
-                }
-            )
-    elif str(st.session_state.get("last_dialog_key") or "").startswith(f"{table_key}:"):
-        st.session_state["last_dialog_key"] = None
 
 
 def render_model_validation(snapshot: CountingSnapshot) -> None:

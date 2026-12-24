@@ -10,8 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-APP_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = APP_ROOT.parent
+from config import APP_ROOT, PROJECT_ROOT
 DEFAULT_ARTIFACTS_ROOT = APP_ROOT / "artifacts"
 DEFAULT_NB06_ROOT = DEFAULT_ARTIFACTS_ROOT / "nb06"
 LOCAL_PL_NB06_ROOT = PROJECT_ROOT / "pseudo-labelingMethods" / "output" / "nb06"

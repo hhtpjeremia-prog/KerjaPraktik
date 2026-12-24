@@ -127,7 +127,21 @@ def resolve_video_base_url() -> str | None:
 
 
 def _apply_pending_navigation() -> None:
-    """Terapkan perpindahan halaman/kamera yang tertunda sebelum widget dirender."""
+    """Terapkan perpindahan halaman/kamera dari query params atau tombol sebelum widget dirender."""
+    qp_ws = str(st.query_params.get("ws", "")).strip().lower()
+    qp_cam = str(st.query_params.get("cam", "")).strip()
+    if qp_ws == "video":
+        st.session_state["active_workspace"] = NAV_VIDEO
+        if qp_cam:
+            st.session_state["rk_playback_camera"] = qp_cam
+            st.session_state["playback_camera"] = qp_cam
+        st.query_params.clear()
+    elif qp_ws == "compare":
+        st.session_state["active_workspace"] = NAV_COMPARE
+        if qp_cam:
+            st.session_state["compare_default_camera"] = qp_cam
+        st.query_params.clear()
+
     pending_ws = st.session_state.pop("pending_workspace", None)
     if pending_ws in NAV_OPTIONS:
         st.session_state["active_workspace"] = pending_ws
@@ -190,6 +204,9 @@ def main() -> None:
         render_landing_page(
             one_shot,
             bundle,
+            video_base_url=video_base_url,
+            get_local_video_server=get_local_video_server,
+            build_remote_video_url=_build_remote_video_url,
             carto_api_key=resolve_optional_secret("CARTO_API_KEY"),
             on_open_video=_go_video,
             on_open_compare=_go_compare,

@@ -106,18 +106,24 @@ SNAPSHOT_ARTIFACTS = (
 STYLE_BLOCK = STREAMLIT_STYLE_BLOCK
 
 
-def resolve_video_base_url() -> str | None:
-    """Ambil VIDEO_BASE_URL dari Streamlit Secrets atau environment variable untuk mode cloud."""
-    env_url = os.environ.get("VIDEO_BASE_URL", "").strip()
-    if env_url:
-        return env_url.rstrip("/")
+def resolve_optional_secret(key: str) -> str:
+    """Ambil secret opsional dari env var atau Streamlit Secrets tanpa membocorkan error."""
+    env_val = os.environ.get(key, "").strip()
+    if env_val:
+        return env_val
     try:
-        secret_url = str(st.secrets.get("VIDEO_BASE_URL", "")).strip()
-        if secret_url and "<username>" not in secret_url:
-            return secret_url.rstrip("/")
+        secret_val = str(st.secrets.get(key, "")).strip()
+        if secret_val and "<" not in secret_val:
+            return secret_val
     except (KeyError, FileNotFoundError):
         pass
-    return None
+    return ""
+
+
+def resolve_video_base_url() -> str | None:
+    """Ambil VIDEO_BASE_URL dari Streamlit Secrets atau environment variable untuk mode cloud."""
+    raw = resolve_optional_secret("VIDEO_BASE_URL")
+    return raw.rstrip("/") if raw else None
 
 
 def _apply_pending_navigation() -> None:
@@ -165,6 +171,7 @@ def main() -> None:
         )
         st.caption(f"One-Shot: `{resolve_nb06_root().name}`")
         st.caption(f"KD: `{resolve_revisi_kp_root().name}`")
+        st.caption("Open-source: Leaflet, Esri/OSM, Streamlit, YOLO11, Grounding DINO, ByteTrack (lihat `CREDITS.md`).")
 
     one_shot = load_cached_counting_snapshot()
     bundle = load_cached_dashboard_bundle()
@@ -183,6 +190,7 @@ def main() -> None:
         render_landing_page(
             one_shot,
             bundle,
+            carto_api_key=resolve_optional_secret("CARTO_API_KEY"),
             on_open_video=_go_video,
             on_open_compare=_go_compare,
         )

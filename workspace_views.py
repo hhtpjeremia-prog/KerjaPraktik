@@ -36,8 +36,9 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "split": "train",
         "lat": -6.484866,
         "lon": 106.835879,
-        "display_lat": -6.48365,
-        "display_lon": 106.83485,
+        "display_lat": -6.48345,
+        "display_lon": 106.83425,
+        "label_pos": "left",
         "shared_anchor": True,
         "resolution": "704×576",
         "duration_s": 600.0,
@@ -49,8 +50,9 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "split": "test",
         "lat": -6.484866,
         "lon": 106.835879,
-        "display_lat": -6.48605,
+        "display_lat": -6.48635,
         "display_lon": 106.83588,
+        "label_pos": "bottom",
         "shared_anchor": True,
         "resolution": "640×480",
         "duration_s": 600.0,
@@ -62,8 +64,9 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "split": "train",
         "lat": -6.484866,
         "lon": 106.835879,
-        "display_lat": -6.48365,
-        "display_lon": 106.83692,
+        "display_lat": -6.48345,
+        "display_lon": 106.83750,
+        "label_pos": "right",
         "shared_anchor": True,
         "resolution": "640×480",
         "duration_s": 600.0,
@@ -77,6 +80,7 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "lon": 106.817786,
         "display_lat": -6.482619,
         "display_lon": 106.817786,
+        "label_pos": "right",
         "shared_anchor": False,
         "resolution": "640×360",
         "duration_s": 600.0,
@@ -90,6 +94,7 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "lon": 106.843667,
         "display_lat": -6.485058,
         "display_lon": 106.843667,
+        "label_pos": "right",
         "shared_anchor": False,
         "resolution": "640×480",
         "duration_s": 313.6,
@@ -296,10 +301,19 @@ def _camera_summary_for_map(one_shot: OneShotSnapshot | None, bundle: DashboardB
     return items
 
 
-def build_landing_map_html(markers: list[dict[str, Any]], selected_camera_id: str) -> str:
-    """Bangun peta interaktif Leaflet (Carto Positron) dengan fallback SVG jika CDN gagal."""
+def build_landing_map_html(
+    markers: list[dict[str, Any]],
+    selected_camera_id: str,
+    *,
+    carto_api_key: str = "",
+) -> str:
+    """Bangun peta interaktif Leaflet (Esri Light Gray / CARTO opsional) dengan fallback SVG."""
     payload_json = json.dumps(
-        {"markers": markers, "selected": selected_camera_id},
+        {
+            "markers": markers,
+            "selected": selected_camera_id,
+            "cartoKey": carto_api_key.strip(),
+        },
         ensure_ascii=False,
     ).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
@@ -376,6 +390,19 @@ def build_landing_map_html(markers: list[dict[str, Any]], selected_camera_id: st
     gap: 5px;
     transform: translate(-50%, -50%);
     white-space: nowrap;
+  }}
+  .pin-wrap.pos-left {{
+    flex-direction: row-reverse;
+    transform: translate(calc(-100% + 8px), -50%);
+  }}
+  .pin-wrap.pos-right {{
+    flex-direction: row;
+    transform: translate(-8px, -50%);
+  }}
+  .pin-wrap.pos-bottom {{
+    flex-direction: column;
+    transform: translate(-50%, -8px);
+    gap: 3px;
   }}
   .pin-dot {{
     width: 13px;
@@ -548,14 +575,37 @@ if (typeof L === "undefined") {{
   renderSvgFallback(container);
 }} else {{
   const map = L.map("mapCanvas", {{ zoomControl: true, scrollWheelZoom: false }});
-  L.tileLayer("https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png", {{
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-  }}).addTo(map);
+  const cartoKey = String(DATA.cartoKey || "").trim();
+  if (cartoKey) {{
+    L.tileLayer(
+      "https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png?apikey=" + encodeURIComponent(cartoKey),
+      {{
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        maxZoom: 19,
+      }}
+    ).addTo(map);
+  }} else {{
+    // Free zero-key Esri World Light Gray Base paired with optional label overlay.
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{{z}}/{{y}}/{{x}}",
+      {{
+        attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors",
+        maxZoom: 16,
+      }}
+    ).addTo(map);
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}",
+      {{
+        attribution: "",
+        maxZoom: 16,
+        opacity: 0.78,
+      }}
+    ).addTo(map);
+  }}
 
   // Dashed ring marking the shared true coordinate for Bappenda 1-3.
   L.circle([-6.484866, 106.835879], {{
-    radius: 210,
+    radius: 260,
     color: "#595F66",
     weight: 1.2,
     dashArray: "4 4",
@@ -585,7 +635,8 @@ if (typeof L === "undefined") {{
       const el = mk.getElement();
       if (!el) return;
       const wrap = document.createElement("div");
-      wrap.className = "pin-wrap";
+      const posCls = m.label_pos ? (" pos-" + m.label_pos) : " pos-right";
+      wrap.className = "pin-wrap" + posCls;
       const dot = document.createElement("span");
       dot.className = "pin-dot" + (isSel ? " selected" : "");
       dot.style.background = splitColor(m.split);
@@ -952,6 +1003,7 @@ def render_landing_page(
     one_shot: OneShotSnapshot | None,
     bundle: DashboardBundle,
     *,
+    carto_api_key: str = "",
     on_open_video: Callable[[str], None],
     on_open_compare: Callable[[str], None],
 ) -> None:
@@ -1029,7 +1081,11 @@ def render_landing_page(
             on_open_compare(selected_cam)
 
     with map_col:
-        map_html = build_landing_map_html(markers, st.session_state.selected_map_camera)
+        map_html = build_landing_map_html(
+            markers,
+            st.session_state.selected_map_camera,
+            carto_api_key=carto_api_key,
+        )
         if hasattr(st, "iframe"):
             st.iframe(map_html, height=495)
         else:

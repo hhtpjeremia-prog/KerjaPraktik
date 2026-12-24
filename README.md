@@ -195,6 +195,9 @@ Mitra Kerja Praktek: Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Bog
 * [Diskominfo Kabupaten Bogor](https://diskominfo.bogorkab.go.id/) — penyedia akses video ATCS & mitra Kerja Praktek
 * [Departemen Matematika FSAD ITS](https://www.its.ac.id/matematika/) — pembimbingan akademik Kerja Praktek
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template) — referensi struktur README
+* [Leaflet](https://leafletjs.com/) (`BSD-2-Clause`), [OpenStreetMap](https://www.openstreetmap.org/copyright) (`ODbL`), & Esri World Light Gray Canvas — peta interaktif default tanpa API key (opsional [CARTO Basemaps](https://carto.com/basemaps/apikey) via secret `CARTO_API_KEY`)
+* [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (`design-md/palantir`, `design-md/mckinsey`) & [miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop) — referensi sistem desain dan audit UI
+* [Ultralytics YOLO11](https://github.com/ultralytics/ultralytics), [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO), [ByteTrack](https://github.com/ifzhang/ByteTrack), [SAM 2](https://github.com/facebookresearch/segment-anything-2), dan [PyTorch](https://pytorch.org/) — lihat daftar lengkap di [`CREDITS.md`](CREDITS.md)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

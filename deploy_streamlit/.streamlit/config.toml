@@ -4,8 +4,8 @@ enableCORS = false
 enableXsrfProtection = true
 
 [theme]
-primaryColor = "#0F62FE"
+primaryColor = "#1E2124"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F4F4"
-textColor = "#161616"
+secondaryBackgroundColor = "#F7F7F7"
+textColor = "#1E2124"
 font = "sans serif"

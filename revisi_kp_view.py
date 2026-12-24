@@ -14,6 +14,7 @@ import streamlit.components.v1 as components
 
 from media_server import LocalVideoServer
 from player_ui import (
+    render_themed_table,
     MAX_CROP_FILE_BYTES,
     MAX_TOTAL_CROP_BYTES,
     build_unified_player_html,
@@ -431,7 +432,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
             )
         else:
             st.info("Data FPS inferensi belum tersedia untuk grafik.")
-        st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(table_rows), hide_index=True, width="stretch")
 
     with st.container(border=True):
         st.markdown("**(b) Total Objek & Crossing per Model**")
@@ -460,7 +461,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                     ),
                     border=True,
                 )
-        st.dataframe(build_bytetrack_comparison_table(bundle), hide_index=True, width="stretch")
+        _show_table(build_bytetrack_comparison_table(bundle), hide_index=True, width="stretch")
 
     with st.container(border=True):
         st.markdown("**(c) Fidelity / Kesepakatan Waktu Student vs Teacher v3**")
@@ -514,7 +515,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                         ),
                     }
                 )
-            st.dataframe(pd.DataFrame(mimicry_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(mimicry_rows), hide_index=True, width="stretch")
             tol_val = next(
                 (
                     mimicry.get(k, {}).get("temporal_agreement", {}).get("tolerance_seconds")
@@ -559,7 +560,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                         format_signed_delta(int(d_val)) if d_val is not None else NOT_AVAILABLE_LABEL
                     )
                 cam_delta_rows.append(row_entry)
-            st.dataframe(pd.DataFrame(cam_delta_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(cam_delta_rows), hide_index=True, width="stretch")
 
 
 def _resolve_local_video_path(
@@ -1090,7 +1091,7 @@ def render_camera_section(bundle: DashboardBundle) -> None:
     if "camera_id" in cam_df.columns:
         cam_df["camera_id"] = cam_df["camera_id"].map(format_camera_label)
         cam_df = cam_df.rename(columns={"camera_id": "Titik CCTV", "split": "Split", "status": "Status"})
-    st.dataframe(cam_df, hide_index=True, width="stretch")
+    _show_table(cam_df, hide_index=True, width="stretch")
     st.caption(
         "Titik CCTV berstatus `di luar split hitung (<split>)` berasal dari split `train` atau `val`; "
         "tetap ditampilkan untuk transparansi cakupan, sedangkan angka resmi hanya dihitung pada split `test` "
@@ -1288,7 +1289,7 @@ def render_compression_summary(bundle: DashboardBundle) -> None:
             "Runtime": cloud_pkg_label,
         }
     )
-    st.dataframe(pd.DataFrame(footprint_rows), hide_index=True, width="stretch")
+    _show_table(pd.DataFrame(footprint_rows), hide_index=True, width="stretch")
 
 
 def render_training_curves_5model(bundle: DashboardBundle) -> None:
@@ -1403,7 +1404,7 @@ def render_training_curves_5model(bundle: DashboardBundle) -> None:
         else:
             st.info("Data kurva validasi per epoch belum tersedia untuk grafik.")
     with right_col:
-        st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
 
     st.caption(
         "Kurva diambil langsung dari `train_progress.jsonl` (Teacher v3, 20 epoch) dan `results.csv` "
@@ -1525,7 +1526,7 @@ def render_visual_panels_explorer(bundle: DashboardBundle) -> None:
                 "Mean Conf": f"{mean_conf:.3f}" if mean_conf is not None else NOT_AVAILABLE_LABEL,
             }
         )
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    _show_table(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
 def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
@@ -1620,7 +1621,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
             else:
                 st.info("Data audit refleksi belum tersedia untuk grafik.")
         with c_right:
-            st.dataframe(pd.DataFrame(refl_table_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(refl_table_rows), hide_index=True, width="stretch")
 
     if prog_3:
         st.divider()
@@ -1673,7 +1674,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
             else:
                 st.info("Data progresi Teacher belum tersedia untuk grafik.")
         with p_right:
-            st.dataframe(pd.DataFrame(prog_table_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(prog_table_rows), hide_index=True, width="stretch")
 
     st.divider()
     st.markdown("**3. Bukti Pembagian ROI 5 Kamera & Deduplikasi Frame (`dHash + SSIM`)**")
@@ -1800,7 +1801,7 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
         else:
             st.info("Nilai mAP@50 belum tersedia untuk grafik.")
     with right_col:
-        st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(table_rows), hide_index=True, width="stretch")
 
     st.caption(
         "Evaluasi pada Split Test bersama (254 frame dari Bappenda 2 & PDAM 2). "
@@ -1845,9 +1846,9 @@ def render_quality_section(bundle: DashboardBundle) -> None:
                     }
                 )
 
-        st.dataframe(pd.DataFrame(quality_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(quality_rows), hide_index=True, width="stretch")
         st.caption("Ambang confidence terpilih (`selected_thresholds`):")
-        st.dataframe(pd.DataFrame(threshold_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(threshold_rows), hide_index=True, width="stretch")
 
 
 def _short_camera_label(camera_id: str) -> str:
@@ -2005,7 +2006,7 @@ def _render_mann_whitney_block(
         else:
             st.info("Detail distribusi per track (`tracks_summary.csv`) belum tersedia.")
     with right_col:
-        st.dataframe(pd.DataFrame(group_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(group_rows), hide_index=True, width="stretch")
 
 
 def render_quantitative_survey_tab(bundle: DashboardBundle) -> None:
@@ -2229,7 +2230,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
         }
         for r in source_rows
     ]
-    st.dataframe(pd.DataFrame(formatted_table), hide_index=True, width="stretch")
+    _show_table(pd.DataFrame(formatted_table), hide_index=True, width="stretch")
 
     gt_cams = gt.get("per_camera") or []
     if gt_cams:
@@ -2245,7 +2246,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
                 }
                 for c in gt_cams
             ]
-            st.dataframe(pd.DataFrame(gt_cam_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(gt_cam_rows), hide_index=True, width="stretch")
 
 
 def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
@@ -2408,10 +2409,10 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                 width="stretch",
             )
         with b1_right:
-            st.dataframe(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
+            _show_table(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
     elif cam_table_rows:
         st.info("Data proporsi per kamera belum memiliki nilai numerik valid untuk grafik.")
-        st.dataframe(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(cam_table_rows), hide_index=True, width="stretch")
     st.caption(
         f"Uji homogenitas proporsi 5 kamera: χ² = {_format_decimal(chi_sq.get('chi2'), 4)}, "
         f"df = {chi_sq.get('dof', 4)}, p = {_format_p_value(chi_sq.get('p_value'))}, "
@@ -2547,7 +2548,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
             else:
                 st.info("Data laju kemunculan per kamera belum tersedia untuk grafik.")
         with r_right:
-            st.dataframe(rate_df, hide_index=True, width="stretch")
+            _show_table(rate_df, hide_index=True, width="stretch")
 
     st.divider()
 
@@ -2599,7 +2600,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
         )
 
     if priority_rows:
-        st.dataframe(pd.DataFrame(priority_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(priority_rows), hide_index=True, width="stretch")
         csv_bytes = pd.DataFrame(export_rows).to_csv(index=False).encode("utf-8")
         st.download_button(
             label="Unduh Ringkasan Prioritas Survei (CSV)",
@@ -2737,7 +2738,7 @@ def render_dataset_pipeline_tab() -> None:
                 width="stretch",
             )
     with sc_right:
-        st.dataframe(pd.DataFrame(split_table_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(split_table_rows), hide_index=True, width="stretch")
         st.caption(
             "Catatan: `test` (254 frame) berasal dari Wave 0 Gold (`manual_override` dominan) sehingga "
             "berperan sebagai *rare-event challenge set*, bukan distribusi alami jalan raya."
@@ -2799,7 +2800,7 @@ def render_dataset_pipeline_tab() -> None:
                 width="stretch",
             )
     with pc_right:
-        st.dataframe(pd.DataFrame(prov_table_rows), hide_index=True, width="stretch")
+        _show_table(pd.DataFrame(prov_table_rows), hide_index=True, width="stretch")
         st.caption(
             "Sumber langsung: `hitl_store.json` (R1) dan `hitl_store_v2.json` (R2). "
             "Angka menunjukkan proporsi koreksi manusia (*edited/manual/deleted*) terhadap proposal Teacher."
@@ -2825,13 +2826,30 @@ def render_dataset_pipeline_tab() -> None:
         st.image(str(p_dhash), caption=fig_items[2][1], width="stretch")
 
 
+def _remap_dark_colors(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return {
+            "#1E2124": "#E5E7EB",
+            "#161616": "#E5E7EB",
+            "#2B5945": "#3D8B68",
+            "#5A7285": "#93B4C9",
+            "#9A7426": "#E0B454",
+            "#8C9298": "#9CA3AF",
+        }.get(obj, obj)
+    if isinstance(obj, list):
+        return [_remap_dark_colors(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _remap_dark_colors(v) for k, v in obj.items()}
+    return obj
+
+
 def _vega_chart(df: pd.DataFrame, spec: dict[str, Any], **kwargs: Any) -> None:
     """Render Vega-Lite chart yang otomatis mengikuti mode Light atau Night Mode."""
     is_dark = bool(st.session_state.get("night_mode", False))
     ink = "#F3F4F6" if is_dark else "#1E2124"
     muted = "#B3B8BE" if is_dark else "#595F66"
     grid = "#3A4048" if is_dark else "#E5E7EB"
-    themed = dict(spec)
+    themed = _remap_dark_colors(dict(spec)) if is_dark else dict(spec)
     themed.setdefault("background", "transparent")
     base_cfg = {
         "axis": {"labelColor": muted, "titleColor": ink, "gridColor": grid, "domainColor": grid, "tickColor": grid},
@@ -2846,6 +2864,14 @@ def _vega_chart(df: pd.DataFrame, spec: dict[str, Any], **kwargs: Any) -> None:
     else:
         themed["config"] = base_cfg
     st.vega_lite_chart(df, themed, **kwargs)
+
+
+def _show_table(df: pd.DataFrame, **kwargs: Any) -> None:
+    """Render st.dataframe di Light Mode atau tabel HTML kontras tinggi di Night Mode."""
+    if st.session_state.get("night_mode", False):
+        st.markdown(render_themed_table(df, dark_mode=True), unsafe_allow_html=True)
+    else:
+        st.dataframe(df, **kwargs)
 
 def render_footer() -> None:
     st.caption(

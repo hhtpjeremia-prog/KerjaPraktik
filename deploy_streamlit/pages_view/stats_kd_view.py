@@ -37,15 +37,12 @@ from ui.theme import show_table
 COMPARE_COMMAND = "python scripts/12_run_bytetrack_comparison.py"
 
 
-def _model_crossing_test(snapshot: CountingSnapshot | None) -> int | None:
-    if snapshot is None or not snapshot.summary:
+def _model_crossing_test(bundle: DashboardBundle, model_key: str) -> int | None:
+    snap: CountingSnapshot | None = bundle.models.get(model_key)
+    if snap is None or not snap.summary:
         return None
-    raw = snapshot.summary.get("line_crossings_counted")
+    raw = snap.summary.get("line_crossings_counted")
     return int(raw) if raw is not None else None
-
-
-def _stat_item(stats: dict[str, Any] | None, key: str) -> Any:
-    return stats.get(key) if isinstance(stats, dict) else None
 
 def render_comparison_overview(bundle: DashboardBundle) -> None:
     st.subheader("Ringkasan perbandingan model (ByteTrack)")

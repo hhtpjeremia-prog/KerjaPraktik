@@ -60,6 +60,7 @@ from player_ui import (
     build_unified_player_html,
     encode_crop_data_uri,
     get_streamlit_style_block,
+    render_themed_table,
 )
 from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
 from revisi_kp_view import (
@@ -154,6 +155,14 @@ def _apply_pending_navigation() -> None:
         for idx in range(4):
             if f"mc_cam_{idx}" in st.session_state:
                 st.session_state[f"mc_cam_{idx}"] = pending_cmp_cam
+
+
+def _show_table(df: pd.DataFrame, **kwargs) -> None:
+    """Render st.dataframe di Light Mode atau tabel HTML kontras tinggi di Night Mode."""
+    if st.session_state.get("night_mode", False):
+        st.markdown(render_themed_table(df, dark_mode=True), unsafe_allow_html=True)
+    else:
+        st.dataframe(df, **kwargs)
 
 
 def main() -> None:
@@ -740,11 +749,11 @@ def render_model_validation(snapshot: CountingSnapshot) -> None:
         val_cols = st.columns([1, 1.8], gap="medium")
         with val_cols[0]:
             if not metric_frame.empty:
-                st.dataframe(metric_frame, hide_index=True, width="stretch")
+                _show_table(metric_frame, hide_index=True, width="stretch")
         with val_cols[1]:
             if per_class:
                 per_class_frame = pd.DataFrame(per_class)
-                st.dataframe(per_class_frame, hide_index=True, width="stretch")
+                _show_table(per_class_frame, hide_index=True, width="stretch")
 
     gt_summary_path = ground_truth_root / "annotation_summary.json"
     detector_test_path = nb05_root / "test_metrics.json"
@@ -808,7 +817,7 @@ def render_model_validation(snapshot: CountingSnapshot) -> None:
                 if key in detector_overall
             ]
             if detector_rows:
-                st.dataframe(pd.DataFrame(detector_rows), hide_index=True, width="stretch")
+                _show_table(pd.DataFrame(detector_rows), hide_index=True, width="stretch")
     else:
         st.info("Ringkasan Ground Truth belum tersedia.")
 
@@ -862,13 +871,13 @@ def render_model_validation(snapshot: CountingSnapshot) -> None:
                     })
                 cnn_cols = st.columns([1, 1.6], gap="medium")
                 with cnn_cols[0]:
-                    st.dataframe(
+                    _show_table(
                         pd.DataFrame(overall_rows, columns=["Metrik holdout", "Nilai"]),
                         hide_index=True,
                         width="stretch",
                     )
                 with cnn_cols[1]:
-                    st.dataframe(pd.DataFrame(per_class_rows), hide_index=True, width="stretch")
+                    _show_table(pd.DataFrame(per_class_rows), hide_index=True, width="stretch")
     if gt_summary:
         st.caption(
             "Metrik di atas membandingkan prediksi model dengan label holdout yang direview. "
@@ -992,7 +1001,7 @@ def render_camera_section(snapshot: CountingSnapshot) -> None:
     status_frame = build_camera_status_table(
         snapshot.camera_table, snapshot.summary.get("counted_splits", [])
     )
-    st.dataframe(camera_display_frame(status_frame), hide_index=True, width="stretch")
+    _show_table(camera_display_frame(status_frame), hide_index=True, width="stretch")
     st.caption(
         "Titik CCTV di luar split hitung tetap ditampilkan agar cakupan dashboard tidak "
         "tampak lebih luas dari yang benar-benar dihitung pada evaluasi test."
@@ -1000,7 +1009,7 @@ def render_camera_section(snapshot: CountingSnapshot) -> None:
     if snapshot.camera_table is None:
         return
     with st.expander("Rincian per kelas untuk tiap titik CCTV"):
-        st.dataframe(class_display_frame(snapshot.camera_table), hide_index=True, width="stretch")
+        _show_table(class_display_frame(snapshot.camera_table), hide_index=True, width="stretch")
         st.caption("Rincian kelas adalah bbox deteksi per frame; angka utama adalah track tidak standar yang melintasi garis.")
 
 
@@ -1036,7 +1045,7 @@ def render_contract_section(summary: dict) -> None:
     counting_totals = summary["counting_totals"]
     st.subheader("Kendaraan tidak standar melintasi garis")
     st.caption("Satu track dihitung sekali saat center bbox melewati garis hitung; arah crossing ikut dicatat.")
-    st.dataframe(
+    _show_table(
         pd.DataFrame({
             "Keluaran": ["Mobil tidak standar", "Motor tidak standar"],
             "Jumlah": [
@@ -1063,7 +1072,7 @@ def render_quality_section(summary: dict) -> None:
             ("BBox event per frame (audit)", format_count(summary.get("bbox_per_frame_nonstandard_detections"))),
             ("Video ditemukan", format_count(summary.get("videos_found"))),
         ]
-        st.dataframe(
+        _show_table(
             pd.DataFrame(quality_rows, columns=["Tahap", "Nilai"]),
             hide_index=True,
             width="stretch",
@@ -1074,7 +1083,7 @@ def render_quality_section(summary: dict) -> None:
 def render_threshold_table(selected_thresholds: dict) -> None:
     if not selected_thresholds:
         return
-    st.dataframe(
+    _show_table(
         pd.DataFrame(
             [
                 {"Kelas": CLASS_LABELS.get(class_name, class_name), "Ambang": threshold}

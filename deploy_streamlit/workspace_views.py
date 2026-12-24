@@ -15,6 +15,7 @@ import streamlit.components.v1 as components
 
 from data import CountingSnapshot as OneShotSnapshot
 from media_server import LocalVideoServer
+from player_ui import render_themed_table
 from revisi_kp_data import (
     DEFAULT_SPLIT_BY_CAMERA,
     MODEL_LABELS,
@@ -251,13 +252,19 @@ def _get_rk_camera_stats(bundle: DashboardBundle, model_key: str, camera_id: str
         None,
     )
     track_col = next((c for c in ("tracks_total", "track_count") if c in df.columns), None)
-    fps_col = next((c for c in ("inference_fps", "fps") if c in df.columns), None)
-    dur_col = next((c for c in ("duration_seconds",) if c in df.columns), None)
+    fps_val = None
+    dur_val = None
+    vdf = getattr(snap, "per_video_frame", None)
+    if vdf is not None and not vdf.empty and "camera_id" in vdf.columns:
+        vm = vdf[vdf["camera_id"] == camera_id]
+        if not vm.empty:
+            fps_val = _safe_float_or_none(vm.iloc[0].get("inference_fps"))
+            dur_val = _safe_float_or_none(vm.iloc[0].get("duration_seconds"))
     return {
         "crossings": _safe_int(row.get(cross_col)) if cross_col else None,
         "tracks": _safe_int(row.get(track_col)) if track_col else None,
-        "fps": _safe_float_or_none(row.get(fps_col)) if fps_col else None,
-        "duration_s": _safe_float_or_none(row.get(dur_col)) if dur_col else None,
+        "fps": fps_val,
+        "duration_s": dur_val,
     }
 
 
@@ -490,6 +497,23 @@ def build_landing_map_html(
   .leaflet-popup-tip {{
     box-shadow: none !important;
     background: {m_pop_bg} !important;
+  }}
+  .leaflet-control-zoom a {{
+    background: {m_bg} !important;
+    color: {m_ink} !important;
+    border-color: {m_border} !important;
+    border-radius: 0px !important;
+  }}
+  .leaflet-control-zoom a:hover {{
+    background: {m_surface} !important;
+  }}
+  .leaflet-control-attribution {{
+    background: {m_bg} !important;
+    color: {m_muted} !important;
+    opacity: 0.92;
+  }}
+  .leaflet-control-attribution a {{
+    color: {m_accent} !important;
   }}
   .pop-box {{
     font-size: 12px;
@@ -1270,7 +1294,7 @@ def render_landing_page(
         cam_meta = next(c for c in markers if c["camera_id"] == selected_cam)
         st.markdown(
             f"**{cam_meta['full_name']}**  \n"
-            f"Split: `{cam_meta['split'].upper()}` · Resolusi: `{cam_meta['resolution']}` · Durasi: `{cam_meta['duration_s']:.0f} dtk`  \n"
+            f"Split: `{cam_meta['split'].upper()}` · Resolusi: `{cam_meta['resolution']}` · Durasi: `{cam_meta['duration_s']:.0f} dtk`  \n"
             f"GPS: `{cam_meta['lat']:.6f}, {cam_meta['lon']:.6f}`"
         )
         if cam_meta["shared_anchor"]:
@@ -1286,7 +1310,7 @@ def render_landing_page(
                 st_m = _get_rk_camera_stats(bundle, m_key, selected_cam)
                 fps_txt = f"{st_m['fps']:.1f}" if st_m["fps"] is not None else "n/a"
                 rows.append({"Model": UNIFIED_MODEL_SHORT[m_key], "Crossing": format_count(st_m["crossings"]), "FPS": fps_txt})
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.markdown(render_themed_table(pd.DataFrame(rows), dark_mode=dark_mode), unsafe_allow_html=True)
 
         act1, act2 = st.columns(2, gap="small")
         if act1.button("Pemantauan Video", type="primary", width="stretch", key="landing_go_video"):
@@ -1436,7 +1460,7 @@ def render_multichannel_compare(
             fps_val = st_m["fps"]
             dur_val = st_m["duration_s"] or next((c["duration_s"] for c in CAMERA_LOCATIONS if c["camera_id"] == c_id), 600.0)
 
-        ch_label = f"CH{idx + 1}: {UNIFIED_MODEL_SHORT[m_key]} ({cam_short})"
+        ch_label = f"{UNIFIED_MODEL_SHORT[m_key]} · {cam_short}"
         rate = (cross / (dur_val / 60.0)) if (cross is not None and dur_val and dur_val > 0) else None
         table_rows.append(
             {
@@ -1459,7 +1483,7 @@ def render_multichannel_compare(
                 }
             )
 
-    c_left, c_right = st.columns([1.05, 1.35], gap="medium")
+    c_left, c_right = st.columns([0.95, 1.45], gap="medium")
     with c_left:
         if chart_rows:
             axis_ink = "#F3F4F6" if dark_mode else "#1E2124"
@@ -1476,14 +1500,18 @@ def render_multichannel_compare(
                     "height": 230,
                     "mark": {"type": "bar", "cornerRadiusEnd": 0},
                     "encoding": {
-                        "y": {"field": "Channel", "type": "nominal", "sort": None, "title": None},
+                        "y": {"field": "Channel", "type": "nominal", "sort": None, "title": None, "axis": {"labelLimit": 240}},
                         "x": {"field": "Crossing", "type": "quantitative", "title": "Jumlah Crossing Tidak Standar"},
                         "color": {
                             "field": "Model",
                             "type": "nominal",
                             "scale": {
                                 "domain": list(UNIFIED_MODEL_COLORS.keys()),
-                                "range": list(UNIFIED_MODEL_COLORS.values()),
+                                "range": (
+                                    ["#60A5FA", "#E5E7EB", "#3D8B68", "#93B4C9", "#E0B454", "#9CA3AF"]
+                                    if dark_mode
+                                    else list(UNIFIED_MODEL_COLORS.values())
+                                ),
                             },
                             "legend": None,
                         },
@@ -1498,7 +1526,7 @@ def render_multichannel_compare(
         else:
             st.info("Data crossing belum tersedia untuk channel yang dipilih.")
     with c_right:
-        st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
+        st.markdown(render_themed_table(pd.DataFrame(table_rows), dark_mode=dark_mode), unsafe_allow_html=True)
         if has_one_shot:
             st.caption(
                 "Catatan perbandingan: One-Shot memakai skema 5 kelas (Mobil/Motor TidakStandar), "

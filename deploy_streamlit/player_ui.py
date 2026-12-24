@@ -12,6 +12,61 @@ from typing import Any
 MAX_CROP_FILE_BYTES = 128 * 1024
 MAX_TOTAL_CROP_BYTES = 4 * 1024 * 1024
 
+def render_themed_table(df: Any, *, dark_mode: bool = False) -> str:
+    """Bangun tabel HTML Palantir tajam tanpa clipping kanvas dan cocok di Light/Night Mode."""
+    import html as _html
+    import pandas as _pd
+
+    if df is None or (hasattr(df, "empty") and df.empty):
+        return ""
+    if not isinstance(df, _pd.DataFrame):
+        df = _pd.DataFrame(df)
+
+    if dark_mode:
+        bg, head_bg, ink, muted, border, row_hover = "#1E2124", "#262A2F", "#F3F4F6", "#B3B8BE", "#3A4048", "#262B31"
+    else:
+        bg, head_bg, ink, muted, border, row_hover = "#FFFFFF", "#F7F7F7", "#1E2124", "#595F66", "#D8DCE0", "#F3F4F6"
+
+    def _is_numeric_str(val: str) -> bool:
+        clean = val.strip().replace(",", "").replace(".", "").replace("%", "").replace("+", "").replace("-", "").replace("×", "").replace("dtk", "").strip()
+        return bool(clean) and clean.isdigit()
+
+    ths = []
+    aligns: list[bool] = []
+    for col in df.columns:
+        sample_vals = [str(v) for v in df[col].head(8).tolist() if str(v).strip() not in ("", "n/a", "—", "None", "nan")]
+        is_num = bool(sample_vals) and all(_is_numeric_str(v) for v in sample_vals)
+        aligns.append(is_num)
+        align_css = "text-align:right;" if is_num else "text-align:left;"
+        ths.append(
+            f'<th style="padding:7px 9px;font-size:10.5px;font-weight:600;letter-spacing:0.03em;'
+            f'text-transform:uppercase;color:{muted};background:{head_bg};border-bottom:1px solid {border};'
+            f'white-space:nowrap;{align_css}">{_html.escape(str(col))}</th>'
+        )
+
+    trs = []
+    for _, row in df.iterrows():
+        tds = []
+        for idx, col in enumerate(df.columns):
+            raw = row[col]
+            txt = "" if raw is None or (isinstance(raw, float) and raw != raw) else str(raw)
+            align_css = "text-align:right;" if aligns[idx] else "text-align:left;"
+            tds.append(
+                f'<td style="padding:6px 9px;font-size:12px;color:{ink};border-bottom:1px solid {border};'
+                f'font-variant-numeric:tabular-nums;{align_css}">{_html.escape(txt)}</td>'
+            )
+        trs.append(f'<tr class="pl-tbl-row">{"".join(tds)}</tr>')
+
+    return (
+        f'<div style="width:100%;overflow-x:auto;border:1px solid {border};background:{bg};margin:2px 0 8px 0;">'
+        f'<style>.pl-tbl-row:hover td{{background:{row_hover};}}</style>'
+        f'<table style="width:100%;border-collapse:collapse;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">'
+        f'<thead><tr>{"".join(ths)}</tr></thead>'
+        f'<tbody>{"".join(trs)}</tbody>'
+        f'</table></div>'
+    )
+
+
 def get_streamlit_style_block(dark_mode: bool = False) -> str:
     """Bangun CSS tema Palantir Stark White (Light) atau Tactical Dark (Night Mode)."""
     if dark_mode:
@@ -22,9 +77,12 @@ def get_streamlit_style_block(dark_mode: bool = False) -> str:
         muted = "#B3B8BE"
         border = "#3A4048"
         accent = "#3D8B68"
-        btn_pri_bg = "#F3F4F6"
-        btn_pri_fg = "#141618"
+        accent_dark = "#2B5945"
+        btn_pri_bg = "#2B5945"
+        btn_pri_fg = "#FFFFFF"
         tab_active = "#FFFFFF"
+        code_bg = "#262A2F"
+        code_fg = "#E5E7EB"
     else:
         bg = "#FFFFFF"
         surface = "#F7F7F7"
@@ -33,30 +91,45 @@ def get_streamlit_style_block(dark_mode: bool = False) -> str:
         muted = "#595F66"
         border = "#D8DCE0"
         accent = "#2B5945"
+        accent_dark = "#1F4333"
         btn_pri_bg = "#1E2124"
         btn_pri_fg = "#FFFFFF"
         tab_active = "#1E2124"
+        code_bg = "#F1F3F5"
+        code_fg = "#1E2124"
 
     return f"""
 <style>
-html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
-  background-color: {bg};
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"],
+[data-testid="stToolbar"], [data-testid="stDecoration"] {{
+  background-color: {bg} !important;
   color: {ink};
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }}
 [data-testid="stMarkdownContainer"] p,
 [data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] span,
 [data-testid="stWidgetLabel"] p,
 [data-testid="stWidgetLabel"] label {{
   color: {ink};
 }}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] span {{
   color: {muted} !important;
+}}
+code {{
+  background-color: {code_bg} !important;
+  color: {code_fg} !important;
+  border: 1px solid {border} !important;
+  border-radius: 2px !important;
+  padding: 1px 5px !important;
+  font-size: 0.85em !important;
+  white-space: nowrap !important;
 }}
 h1, h2, h3, h4 {{
   letter-spacing: -0.02em;
   font-weight: 500;
-  color: {ink};
+  color: {ink} !important;
 }}
 section[data-testid="stSidebar"] {{
   background-color: {surface} !important;
@@ -72,20 +145,21 @@ section[data-testid="stSidebar"] [role="radiogroup"] label {{
   color: {ink};
 }}
 section[data-testid="stSidebar"] [role="radiogroup"] label p {{
-  color: {ink};
+  color: {ink} !important;
 }}
 section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
   background-color: {elevated};
   border-left: 2px solid {accent};
   font-weight: 600;
 }}
+/* Metric cards & clean delta caption (no stray white pill or fake arrow) */
 [data-testid="stMetric"] {{
   border-radius: 0px !important;
   border-color: {border} !important;
   background-color: {surface} !important;
   box-shadow: none !important;
 }}
-[data-testid="stMetricValue"] {{
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] div {{
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   color: {ink} !important;
@@ -96,24 +170,70 @@ section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
   text-transform: uppercase;
   color: {muted} !important;
 }}
-[data-testid="stMetricDelta"] {{
+[data-testid="stMetricDelta"], [data-testid="stMetricDelta"] > div, [data-testid="stMetricDelta"] span {{
+  background-color: transparent !important;
   color: {muted} !important;
+  padding-left: 0px !important;
+  padding-right: 0px !important;
+  border: none !important;
+  font-size: 0.78rem !important;
 }}
+[data-testid="stMetricDelta"] svg {{
+  display: none !important;
+}}
+/* Containers & expanders */
 [data-testid="stExpander"], [data-testid="stVerticalBlockBorderWrapper"] {{
   border-radius: 0px !important;
   border-color: {border} !important;
-  background-color: {bg};
+  background-color: {surface};
   box-shadow: none !important;
 }}
-[data-baseweb="select"] > div, [data-baseweb="input"] > div {{
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary p {{
+  background-color: {surface} !important;
+  color: {ink} !important;
+}}
+[data-testid="stExpander"] svg {{
+  fill: {ink} !important;
+  color: {ink} !important;
+}}
+/* Selectbox, NumberInput & Popover menus */
+[data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+[data-testid="stNumberInput"] > div,
+[data-testid="stNumberInput"] input {{
   background-color: {elevated} !important;
   border-color: {border} !important;
   border-radius: 0px !important;
   color: {ink} !important;
 }}
-[data-baseweb="select"] span, [data-baseweb="select"] div, input {{
+[data-testid="stSelectbox"] [data-baseweb="select"] span,
+[data-testid="stSelectbox"] [data-baseweb="select"] div,
+[data-testid="stSelectbox"] input {{
+  color: {ink} !important;
+  -webkit-text-fill-color: {ink} !important;
+}}
+[data-testid="stSelectbox"] svg,
+[data-testid="stNumberInput"] svg {{
+  fill: {ink} !important;
   color: {ink} !important;
 }}
+[data-baseweb="popover"],
+[data-baseweb="popover"] > div,
+[data-baseweb="popover"] ul,
+[role="listbox"],
+[role="listbox"] li,
+[role="option"] {{
+  background-color: {elevated} !important;
+  color: {ink} !important;
+  border-color: {border} !important;
+}}
+[role="option"]:hover, [role="option"][aria-selected="true"] {{
+  background-color: {surface} !important;
+  color: {ink} !important;
+}}
+/* Buttons & Link buttons (strict descendant text contrast) */
 button[kind="secondary"], button[data-testid="stBaseButton-secondary"],
 a[kind="secondary"], a[data-testid="stBaseLinkButton-secondary"] {{
   background-color: {elevated} !important;
@@ -121,6 +241,12 @@ a[kind="secondary"], a[data-testid="stBaseLinkButton-secondary"] {{
   border-radius: 0px !important;
   color: {ink} !important;
   box-shadow: none !important;
+}}
+button[kind="secondary"] p, button[data-testid="stBaseButton-secondary"] p,
+button[kind="secondary"] span, button[data-testid="stBaseButton-secondary"] span,
+a[kind="secondary"] p, a[data-testid="stBaseLinkButton-secondary"] p,
+a[kind="secondary"] span, a[data-testid="stBaseLinkButton-secondary"] span {{
+  color: {ink} !important;
 }}
 button[kind="secondary"]:hover, button[data-testid="stBaseButton-secondary"]:hover,
 a[kind="secondary"]:hover, a[data-testid="stBaseLinkButton-secondary"]:hover {{
@@ -134,18 +260,42 @@ button[kind="primary"], button[data-testid="stBaseButton-primary"] {{
   color: {btn_pri_fg} !important;
   box-shadow: none !important;
 }}
+button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p,
+button[kind="primary"] span, button[data-testid="stBaseButton-primary"] span,
+button[kind="primary"] div, button[data-testid="stBaseButton-primary"] div {{
+  color: {btn_pri_fg} !important;
+}}
 button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {{
   background-color: {accent} !important;
   border-color: {accent} !important;
   color: #FFFFFF !important;
 }}
+button[kind="primary"]:hover p, button[data-testid="stBaseButton-primary"]:hover p {{
+  color: #FFFFFF !important;
+}}
+/* Tabs & alerts */
 button[data-baseweb="tab"] {{
   border-radius: 0px !important;
   font-weight: 500;
   color: {muted} !important;
 }}
+button[data-baseweb="tab"] p {{
+  color: inherit !important;
+}}
 button[data-baseweb="tab"][aria-selected="true"] {{
   color: {tab_active} !important;
+}}
+[data-testid="stAlert"] {{
+  border-radius: 0px !important;
+  border: 1px solid {border} !important;
+  background-color: {surface} !important;
+  color: {ink} !important;
+}}
+[data-testid="stAlert"] p {{
+  color: {ink} !important;
+}}
+[data-testid="stRadio"] p, [data-testid="stToggle"] p {{
+  color: {ink} !important;
 }}
 hr {{
   border-color: {border} !important;

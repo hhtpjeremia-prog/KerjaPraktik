@@ -196,40 +196,73 @@ section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
   fill: {ink} !important;
   color: {ink} !important;
 }}
-/* Selectbox, NumberInput & Popover menus */
+/* Selectbox, Multiselect, NumberInput & Popover (Streamlit 1.67 Emotion/React-Aria + BaseWeb) */
+[data-testid="stSelectbox"] > div,
+[data-testid="stMultiSelect"] > div,
+[data-testid="stNumberInput"] > div {{
+  background-color: transparent !important;
+}}
+[data-testid="stSelectbox"] > div > div,
+[data-testid="stSelectbox"] [data-focus-within],
+[data-testid="stSelectbox"] [role="combobox"],
 [data-testid="stSelectbox"] [data-baseweb="select"],
 [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+[data-testid="stMultiSelect"] > div > div,
 [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
-[data-testid="stNumberInput"] > div,
-[data-testid="stNumberInput"] input {{
+[data-testid="stNumberInput"] > div > div {{
   background-color: {elevated} !important;
   border-color: {border} !important;
   border-radius: 0px !important;
   color: {ink} !important;
+  box-shadow: none !important;
 }}
-[data-testid="stSelectbox"] [data-baseweb="select"] span,
-[data-testid="stSelectbox"] [data-baseweb="select"] div,
-[data-testid="stSelectbox"] input {{
+[data-testid="stSelectbox"] input,
+[data-testid="stMultiSelect"] input,
+[data-testid="stNumberInput"] input {{
+  background-color: transparent !important;
+  color: {ink} !important;
+  -webkit-text-fill-color: {ink} !important;
+  caret-color: {ink} !important;
+}}
+[data-testid="stSelectbox"] span,
+[data-testid="stSelectbox"] div,
+[data-testid="stSelectbox"] button,
+[data-testid="stMultiSelect"] span {{
   color: {ink} !important;
   -webkit-text-fill-color: {ink} !important;
 }}
+[data-testid="stSelectbox"] button,
+[data-testid="stSelectbox"] input + div {{
+  background-color: transparent !important;
+}}
 [data-testid="stSelectbox"] svg,
+[data-testid="stMultiSelect"] svg,
 [data-testid="stNumberInput"] svg {{
   fill: {ink} !important;
   color: {ink} !important;
 }}
+[data-testid="stSelectbox"] [data-item-hl],
 [data-baseweb="popover"],
 [data-baseweb="popover"] > div,
 [data-baseweb="popover"] ul,
 [role="listbox"],
+[role="listbox"] > div,
 [role="listbox"] li,
-[role="option"] {{
+[role="option"],
+[data-testid="stSelectboxVirtualDropdown"] {{
   background-color: {elevated} !important;
   color: {ink} !important;
   border-color: {border} !important;
+  border-radius: 0px !important;
 }}
-[role="option"]:hover, [role="option"][aria-selected="true"] {{
+[role="option"] *, [data-item-hl] * {{
+  color: {ink} !important;
+  -webkit-text-fill-color: {ink} !important;
+}}
+[role="option"]:hover,
+[role="option"][aria-selected="true"],
+[role="option"][data-focused="true"],
+[role="option"][data-hovered="true"] {{
   background-color: {surface} !important;
   color: {ink} !important;
 }}
@@ -363,6 +396,14 @@ hr {{
   font-size: 12.5px;
   line-height: 1.45;
   color: {ink};
+}}
+/* Keep active/inactive step buttons crisp */
+.st-key-ds_step_btn_0 button, .st-key-ds_step_btn_1 button, .st-key-ds_step_btn_2 button,
+.st-key-ds_step_btn_3 button, .st-key-ds_step_btn_4 button, .st-key-ds_step_btn_5 button,
+.st-key-ds_step_btn_6 button, .st-key-ds_step_btn_7 button {{
+  min-height: 2.15rem !important;
+  padding: 0.2rem 0.35rem !important;
+  font-size: 0.74rem !important;
 }}
 .pl-sidebar-brand {{
   font-size: 15px;

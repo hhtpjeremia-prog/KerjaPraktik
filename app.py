@@ -271,26 +271,10 @@ def main() -> None:
     if workspace == NAV_DATASET:
         st.markdown(
             '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.4 · DATASET &amp; AUDIT</div>'
-            '<div class="pl-page-title">Alur Penyusunan Dataset &amp; Bukti CV</div>',
+            '<div class="pl-page-title">Alur Penyusunan Dataset (Format Deck)</div>',
             unsafe_allow_html=True,
         )
-        ds_view = st.radio(
-            "Tampilan Dataset & Audit",
-            options=[
-                "Alur Penyusunan Dataset",
-                "Inferensi 5 Model vs Ground Truth",
-                "Bukti CV: Refleksi, ROI & Deduplikasi",
-            ],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="ws_dataset_view",
-        )
-        if ds_view == "Alur Penyusunan Dataset":
-            render_dataset_pipeline_tab()
-        elif ds_view == "Inferensi 5 Model vs Ground Truth":
-            render_visual_panels_explorer(bundle)
-        else:
-            render_reflection_and_cv_proof(bundle)
+        render_dataset_pipeline_tab(bundle)
         return
 
     # /0.5 Statistik & Rekomendasi

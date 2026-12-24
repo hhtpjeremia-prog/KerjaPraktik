@@ -86,11 +86,11 @@ SHORT_MODEL_LABELS: dict[str, str] = {
 }
 
 MODEL_PALETTE: dict[str, str] = {
-    "Student Baseline": "#8D8D8D",
-    "Response-Only KD": "#4589FF",
-    "Feature-Only KD": "#B28600",
-    "Hybrid Feature+Response KD": "#0F62FE",
-    "Teacher v3": "#161616",
+    "Student Baseline": "#8C9298",
+    "Response-Only KD": "#5A7285",
+    "Feature-Only KD": "#9A7426",
+    "Hybrid Feature+Response KD": "#2B5945",
+    "Teacher v3": "#1E2124",
 }
 
 
@@ -399,7 +399,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                 fps_chart_df,
                 {
                     "height": 210,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#0F62FE"},
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#2B5945"},
                     "encoding": {
                         "x": {
                             "field": "Model",
@@ -1605,7 +1605,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                             "color": {
                                 "field": "Metrik",
                                 "type": "nominal",
-                                "scale": {"range": ["#0F62FE", "#B28600"]},
+                                "scale": {"range": ["#2B5945", "#9A7426"]},
                             },
                             "tooltip": [
                                 {"field": "Model", "type": "nominal"},
@@ -1659,7 +1659,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                                 "type": "quantitative",
                                 "scale": {"domain": _finite_domain(prog_df, ["Nilai"], zero_floor=True, min_upper=0.7)},
                             },
-                            "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#161616", "#0F62FE"]}},
+                            "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#1E2124", "#2B5945"]}},
                             "tooltip": [
                                 {"field": "Tahap", "type": "nominal"},
                                 {"field": "Metrik", "type": "nominal"},
@@ -1759,11 +1759,11 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
                                             "Teacher v3",
                                         ],
                                         "range": [
-                                            "#8D8D8D",
-                                            "#4589FF",
-                                            "#B28600",
-                                            "#0F62FE",
-                                            "#161616",
+                                            "#8C9298",
+                                            "#5A7285",
+                                            "#9A7426",
+                                            "#2B5945",
+                                            "#1E2124",
                                         ],
                                     },
                                 },
@@ -2150,7 +2150,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
                 crossing_df,
                 {
                     "height": 230,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#0F62FE"},
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#2B5945"},
                     "encoding": {
                         "y": {"field": "Sumber", "type": "nominal", "sort": "-x", "title": None},
                         "x": {
@@ -2198,7 +2198,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
                             "type": "nominal",
                             "scale": {
                                 "domain": ["Standar", "TidakStandar", "PantulanCahaya"],
-                                "range": ["#0F62FE", "#B28600", "#8D8D8D"],
+                                "range": ["#2B5945", "#9A7426", "#8C9298"],
                             },
                         },
                         "tooltip": [
@@ -2531,7 +2531,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                                 "type": "nominal",
                                 "scale": {
                                     "domain": ["Standar", "TidakStandar"],
-                                    "range": ["#0F62FE", "#B28600"],
+                                    "range": ["#2B5945", "#9A7426"],
                                 },
                             },
                             "tooltip": [
@@ -2666,10 +2666,10 @@ def render_dataset_pipeline_tab() -> None:
             name = _html.escape(str(s.get("name", "")))
             detail = _html.escape(str(s.get("detail", "")))
             cards_html.append(
-                f'<div style="border:1px solid #E0E0E0;border-top:2px solid #0F62FE;background:#FFFFFF;padding:10px 12px;">'
-                f'<div style="font-size:11px;font-weight:600;color:#0F62FE;letter-spacing:0.04em;">LANGKAH 0{step_no}</div>'
-                f'<div style="font-size:13px;font-weight:600;color:#161616;margin:3px 0 4px;">{name}</div>'
-                f'<div style="font-size:12px;color:#525252;line-height:1.4;">{detail}</div>'
+                f'<div style="border:1px solid #D8DCE0;border-top:2px solid #2B5945;background:#FFFFFF;padding:10px 12px;">'
+                f'<div style="font-size:11px;font-weight:600;color:#2B5945;letter-spacing:0.04em;">LANGKAH 0{step_no}</div>'
+                f'<div style="font-size:13px;font-weight:600;color:#1E2124;margin:3px 0 4px;">{name}</div>'
+                f'<div style="font-size:12px;color:#595F66;line-height:1.4;">{detail}</div>'
                 f"</div>"
             )
         st.markdown(
@@ -2723,7 +2723,7 @@ def render_dataset_pipeline_tab() -> None:
                             "type": "nominal",
                             "scale": {
                                 "domain": ["Wave 0 Gold", "HITL R1", "HITL R2"],
-                                "range": ["#161616", "#4589FF", "#0F62FE"],
+                                "range": ["#1E2124", "#5A7285", "#2B5945"],
                             },
                         },
                         "tooltip": [
@@ -2786,7 +2786,7 @@ def render_dataset_pipeline_tab() -> None:
                         "color": {
                             "field": "Putaran",
                             "type": "nominal",
-                            "scale": {"range": ["#8D8D8D", "#0F62FE"]},
+                            "scale": {"range": ["#8C9298", "#2B5945"]},
                         },
                         "tooltip": [
                             {"field": "Putaran", "type": "nominal"},

@@ -21,7 +21,7 @@ def _reload_stale_local_modules() -> None:
     """Reload local modules on Streamlit hot-reload when their .py files changed on disk."""
     mtimes: dict[str, float] = sys.__dict__.setdefault("_kp_local_module_mtimes", {})
     reloaded_deps = False
-    for mod_name in ("data", "media_server", "player_ui", "revisi_kp_data", "revisi_kp_view"):
+    for mod_name in ("data", "media_server", "player_ui", "revisi_kp_data", "revisi_kp_view", "workspace_views"):
         mod_path = APP_ROOT / f"{mod_name}.py"
         try:
             current_mtime = mod_path.stat().st_mtime
@@ -30,7 +30,7 @@ def _reload_stale_local_modules() -> None:
         existing = sys.modules.get(mod_name)
         must_reload = existing is not None and (
             mtimes.get(mod_name) != current_mtime
-            or (mod_name == "revisi_kp_view" and reloaded_deps)
+            or (mod_name in ("revisi_kp_view", "workspace_views") and reloaded_deps)
         )
         if must_reload:
             importlib.reload(existing)
@@ -62,9 +62,28 @@ from player_ui import (
     encode_crop_data_uri,
 )
 from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
-from revisi_kp_view import render_revisi_kp_dashboard
+from revisi_kp_view import (
+    _resolve_local_video_path as _resolve_rk_local_video,
+    load_cached_dashboard_bundle,
+    render_dataset_pipeline_tab,
+    render_event_footage as render_rk_event_footage,
+    render_perf_efficiency_tab,
+    render_playback as render_rk_playback,
+    render_quantitative_survey_tab,
+    render_reflection_and_cv_proof,
+    render_revisi_kp_dashboard,
+    render_visual_panels_explorer,
+)
+from workspace_views import render_landing_page, render_multichannel_compare
 
-PAGE_TITLE = "Hasil Hitung Kendaraan — CCTV Kab. Bogor"
+PAGE_TITLE = "Monitoring CCTV Lampu Kendaraan | Kab. Bogor"
+NAV_LANDING = "/0.1  Peta & Ringkasan"
+NAV_COMPARE = "/0.2  Multi-Channel Compare"
+NAV_VIDEO = "/0.3  Pemantauan Video"
+NAV_DATASET = "/0.4  Dataset & Audit"
+NAV_STATS = "/0.5  Statistik & Rekomendasi"
+NAV_OPTIONS = (NAV_LANDING, NAV_COMPARE, NAV_VIDEO, NAV_DATASET, NAV_STATS)
+
 APPROACH_NEWSTYLE = "Metode One-Shot Pseudo-Labeling"
 APPROACH_REVISI_KP = "Metode Offline Distillation"
 
@@ -101,79 +120,172 @@ def resolve_video_base_url() -> str | None:
     return None
 
 
+def _apply_pending_navigation() -> None:
+    """Terapkan perpindahan halaman/kamera yang tertunda sebelum widget dirender."""
+    pending_ws = st.session_state.pop("pending_workspace", None)
+    if pending_ws in NAV_OPTIONS:
+        st.session_state["active_workspace"] = pending_ws
+    pending_cam = st.session_state.pop("pending_video_camera", None)
+    if pending_cam:
+        st.session_state["rk_playback_camera"] = pending_cam
+        st.session_state["playback_camera"] = pending_cam
+    pending_cmp_cam = st.session_state.pop("pending_compare_camera", None)
+    if pending_cmp_cam:
+        st.session_state["compare_default_camera"] = pending_cmp_cam
+        for idx in range(4):
+            if f"mc_cam_{idx}" in st.session_state:
+                st.session_state[f"mc_cam_{idx}"] = pending_cmp_cam
+
+
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide")
     st.markdown(STYLE_BLOCK, unsafe_allow_html=True)
-    if "pipeline_approach" not in st.session_state or st.session_state.pipeline_approach not in (
-        APPROACH_NEWSTYLE,
-        APPROACH_REVISI_KP,
-    ):
-        st.session_state.pipeline_approach = APPROACH_NEWSTYLE
-    approach = st.session_state.pipeline_approach
+    _apply_pending_navigation()
+    if "active_workspace" not in st.session_state or st.session_state["active_workspace"] not in NAV_OPTIONS:
+        st.session_state["active_workspace"] = NAV_LANDING
 
-    nav_cols = st.columns(2, gap="small")
-    with nav_cols[0]:
-        if st.button(
-            APPROACH_NEWSTYLE,
-            key="btn_approach_newstyle",
-            type="primary" if approach == APPROACH_NEWSTYLE else "secondary",
-            width="stretch",
-        ):
-            if approach != APPROACH_NEWSTYLE:
-                st.session_state.pipeline_approach = APPROACH_NEWSTYLE
-                st.rerun()
-    with nav_cols[1]:
-        if st.button(
-            APPROACH_REVISI_KP,
-            key="btn_approach_revisi_kp",
-            type="primary" if approach == APPROACH_REVISI_KP else "secondary",
-            width="stretch",
-        ):
-            if approach != APPROACH_REVISI_KP:
-                st.session_state.pipeline_approach = APPROACH_REVISI_KP
-                st.rerun()
-
-    video_base_url = resolve_video_base_url()
-    if approach == APPROACH_REVISI_KP:
-        st.sidebar.caption(f"Sumber artefak: `{resolve_revisi_kp_root().name}`")
-        st.sidebar.caption(
-            "Mode video: Cloud Streaming (HTTPS)"
-            if video_base_url
-            else "Mode video: Lokal (HTTP 206 Byte-Range)"
+    with st.sidebar:
+        st.markdown(
+            '<div class="pl-eyebrow"><span class="pl-dot"></span>CCTV ATCS · BOGOR</div>'
+            '<div style="font-size:15px;font-weight:600;color:#1E2124;margin-bottom:10px;">Monitoring Lampu Kendaraan</div>',
+            unsafe_allow_html=True,
         )
-        render_revisi_kp_dashboard(
+        workspace = st.radio(
+            "Navigasi",
+            options=list(NAV_OPTIONS),
+            key="active_workspace",
+            label_visibility="collapsed",
+        )
+        st.divider()
+        video_base_url = resolve_video_base_url()
+        st.caption(
+            "Stream: Hugging Face (HTTPS)"
+            if video_base_url
+            else "Stream: Lokal (HTTP 206)"
+        )
+        st.caption(f"One-Shot: `{resolve_nb06_root().name}`")
+        st.caption(f"KD: `{resolve_revisi_kp_root().name}`")
+
+    one_shot = load_cached_counting_snapshot()
+    bundle = load_cached_dashboard_bundle()
+
+    def _go_video(cam_id: str) -> None:
+        st.session_state["pending_workspace"] = NAV_VIDEO
+        st.session_state["pending_video_camera"] = cam_id
+        st.rerun()
+
+    def _go_compare(cam_id: str) -> None:
+        st.session_state["pending_workspace"] = NAV_COMPARE
+        st.session_state["pending_compare_camera"] = cam_id
+        st.rerun()
+
+    if workspace == NAV_LANDING:
+        render_landing_page(
+            one_shot,
+            bundle,
+            on_open_video=_go_video,
+            on_open_compare=_go_compare,
+        )
+        return
+
+    if workspace == NAV_COMPARE:
+        render_multichannel_compare(
+            one_shot,
+            bundle,
             video_base_url,
             get_local_video_server=get_local_video_server,
             build_remote_video_url=_build_remote_video_url,
+            resolve_local_os_path=_resolve_project_path,
+            resolve_local_rk_video=lambda row, mk, cid: _resolve_rk_local_video(row, mk, cid, with_standar=False),
         )
         return
-    st.sidebar.caption(f"Sumber artefak: `{resolve_nb06_root().name}`")
-    st.sidebar.caption(
-        "Mode video: Cloud Streaming (HTTPS)"
-        if video_base_url
-        else "Mode video: Lokal (HTTP 206 Byte-Range)"
-    )
-    snapshot = load_cached_counting_snapshot()
-    render_header(snapshot.summary)
-    if not render_state_notice(snapshot):
+
+    if workspace == NAV_VIDEO:
+        st.markdown(
+            '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.3 · PEMANTAUAN VIDEO</div>'
+            '<div class="pl-page-title">Pemutar Overlay &amp; Bukti Crop</div>',
+            unsafe_allow_html=True,
+        )
+        ctrl = st.columns([1.2, 1.0], gap="medium")
+        source_mode = ctrl[0].selectbox(
+            "Pipeline",
+            options=[APPROACH_REVISI_KP, APPROACH_NEWSTYLE],
+            key="ws_video_pipeline",
+        )
+        sub_view = ctrl[1].radio(
+            "Tampilan",
+            options=["Pemutar Video", "Galeri Crop Event"],
+            horizontal=True,
+            key="ws_video_subview",
+        )
+        if source_mode == APPROACH_REVISI_KP:
+            if sub_view == "Pemutar Video":
+                render_rk_playback(
+                    bundle,
+                    video_base_url,
+                    get_local_video_server=get_local_video_server,
+                    build_remote_video_url=_build_remote_video_url,
+                )
+            else:
+                render_rk_event_footage(bundle)
+        else:
+            if not render_state_notice(one_shot):
+                return
+            if sub_view == "Pemutar Video":
+                render_playback(one_shot)
+            else:
+                render_event_footage(one_shot)
         return
-    tab_monitor, tab_perf = st.tabs(["Pemantauan Umum", "Performa Model pada Data Uji"])
-    with tab_monitor:
-        render_smoke_notice(snapshot.summary)
-        render_totals(snapshot)
-        st.divider()
-        render_playback(snapshot)
-        st.divider()
-        render_event_footage(snapshot)
-        st.divider()
-        render_camera_section(snapshot)
-        st.divider()
-        render_contract_section(snapshot.summary)
-    with tab_perf:
-        render_model_validation(snapshot)
-        st.divider()
-        render_quality_section(snapshot.summary)
-    render_footer()
+
+    if workspace == NAV_DATASET:
+        st.markdown(
+            '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.4 · DATASET &amp; AUDIT</div>'
+            '<div class="pl-page-title">Alur Penyusunan Dataset &amp; Bukti CV</div>',
+            unsafe_allow_html=True,
+        )
+        ds_view = st.radio(
+            "Tampilan Dataset & Audit",
+            options=[
+                "Alur Penyusunan Dataset",
+                "Inferensi 5 Model vs Ground Truth",
+                "Bukti CV: Refleksi, ROI & Deduplikasi",
+            ],
+            horizontal=True,
+            label_visibility="collapsed",
+            key="ws_dataset_view",
+        )
+        if ds_view == "Alur Penyusunan Dataset":
+            render_dataset_pipeline_tab()
+        elif ds_view == "Inferensi 5 Model vs Ground Truth":
+            render_visual_panels_explorer(bundle)
+        else:
+            render_reflection_and_cv_proof(bundle)
+        return
+
+    # /0.5 Statistik & Rekomendasi
+    st.markdown(
+        '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.5 · STATISTIK &amp; REKOMENDASI</div>'
+        '<div class="pl-page-title">Evaluasi Model, Statistika &amp; Prioritas Survei</div>',
+        unsafe_allow_html=True,
+    )
+    stat_view = st.radio(
+        "Tampilan Statistik",
+        options=[
+            "Statistika & Prioritas Survei",
+            "Performa & Kompresi Model (KD)",
+            "Validasi One-Shot (Holdout)",
+        ],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="ws_stats_view",
+    )
+    if stat_view == "Statistika & Prioritas Survei":
+        render_quantitative_survey_tab(bundle)
+    elif stat_view == "Performa & Kompresi Model (KD)":
+        render_perf_efficiency_tab(bundle)
+    else:
+        render_model_validation(one_shot)
+        render_quality_section(one_shot.summary)
 
 
 def snapshot_fingerprint(root: Path) -> tuple[tuple[str, int | None, int | None], ...]:
@@ -409,9 +521,9 @@ def build_realtime_playback_html(
 ) -> str:
     cam_label = format_camera_label(camera_id)
     legend_html = (
-        '<span class="legend-item"><span class="swatch" style="background:#DA1E28;"></span>BBox merah = lampu tidak standar</span>'
-        '<span class="legend-item"><span class="swatch" style="background:#F1C21B;"></span>Garis kuning/amber = garis hitung virtual</span>'
-        '<span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #525252;"></span>Tanpa bbox = standar / tidak ditampilkan</span>'
+        '<span class="legend-item"><span class="swatch" style="background:#B42318;"></span>BBox merah = lampu tidak standar</span>'
+        '<span class="legend-item"><span class="swatch" style="background:#D9A441;"></span>Garis kuning/amber = garis hitung virtual</span>'
+        '<span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #595F66;"></span>Tanpa bbox = standar / tidak ditampilkan</span>'
     )
     primary = video_url_with_mask or video_url_without_mask or ""
     alt = video_url_without_mask or "" if video_url_with_mask else ""

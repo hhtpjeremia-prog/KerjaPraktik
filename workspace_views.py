@@ -1,0 +1,1274 @@
+"""Ruang kerja /0.1 Peta & Ringkasan dan /0.2 Multi-Channel Compare (gaya Palantir Editorial)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+import html
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+
+from data import CountingSnapshot as OneShotSnapshot
+from media_server import LocalVideoServer
+from revisi_kp_data import (
+    DEFAULT_SPLIT_BY_CAMERA,
+    MODEL_LABELS,
+    MODEL_ORDER,
+    NOT_AVAILABLE_LABEL,
+    DashboardBundle,
+    format_camera_label,
+    format_count,
+)
+
+# Exact coordinates sourced from Laporan_KP_Jeremia/kode_program/group_split.csv.
+# Bappenda 1, 2, and 3 share identical metadata coordinates (-6.484866, 106.835879);
+# display_lat/display_lon apply a small spider offset strictly for clickable pin separation.
+CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
+    {
+        "camera_id": "bogor-kab-bappenda1",
+        "label": "Bappenda 1",
+        "full_name": "Simpang Bappenda 1 (Arah Kantor Bupati)",
+        "split": "train",
+        "lat": -6.484866,
+        "lon": 106.835879,
+        "display_lat": -6.48365,
+        "display_lon": 106.83485,
+        "shared_anchor": True,
+        "resolution": "704×576",
+        "duration_s": 600.0,
+    },
+    {
+        "camera_id": "bogor-kab-bappenda2",
+        "label": "Bappenda 2",
+        "full_name": "Simpang Bappenda 2 (Lokasi Uji Model)",
+        "split": "test",
+        "lat": -6.484866,
+        "lon": 106.835879,
+        "display_lat": -6.48605,
+        "display_lon": 106.83588,
+        "shared_anchor": True,
+        "resolution": "640×480",
+        "duration_s": 600.0,
+    },
+    {
+        "camera_id": "bogor-kab-bappenda3",
+        "label": "Bappenda 3",
+        "full_name": "Simpang Bappenda 3 (Arah Cibinong)",
+        "split": "train",
+        "lat": -6.484866,
+        "lon": 106.835879,
+        "display_lat": -6.48365,
+        "display_lon": 106.83692,
+        "shared_anchor": True,
+        "resolution": "640×480",
+        "duration_s": 600.0,
+    },
+    {
+        "camera_id": "bogor-kab-pdam2",
+        "label": "PDAM 2",
+        "full_name": "Simpang PDAM 2 (Lokasi Uji Model)",
+        "split": "test",
+        "lat": -6.482619,
+        "lon": 106.817786,
+        "display_lat": -6.482619,
+        "display_lon": 106.817786,
+        "shared_anchor": False,
+        "resolution": "640×360",
+        "duration_s": 600.0,
+    },
+    {
+        "camera_id": "bogor-kab-pemda2",
+        "label": "Pemda 2",
+        "full_name": "Simpang Pemda 2 (Validasi)",
+        "split": "val",
+        "lat": -6.485058,
+        "lon": 106.843667,
+        "display_lat": -6.485058,
+        "display_lon": 106.843667,
+        "shared_anchor": False,
+        "resolution": "640×480",
+        "duration_s": 313.6,
+    },
+)
+
+UNIFIED_MODEL_ORDER: tuple[str, ...] = (
+    "one_shot",
+    "teacher_v3",
+    "student_distilled_hybrid",
+    "student_distilled",
+    "student_distilled_feature_only",
+    "student_baseline",
+)
+
+UNIFIED_MODEL_LABELS: dict[str, str] = {
+    "one_shot": "One-Shot Pseudo-Labeling (5-Kelas)",
+    "teacher_v3": "Teacher v3 · Grounding DINO",
+    "student_distilled_hybrid": "Student Hybrid KD (Feature+Response)",
+    "student_distilled": "Student Response-Only KD",
+    "student_distilled_feature_only": "Student Feature-Only KD",
+    "student_baseline": "Student Baseline (YOLO11n)",
+}
+
+UNIFIED_MODEL_SHORT: dict[str, str] = {
+    "one_shot": "One-Shot (5K)",
+    "teacher_v3": "Teacher v3",
+    "student_distilled_hybrid": "Hybrid KD",
+    "student_distilled": "Response KD",
+    "student_distilled_feature_only": "Feature KD",
+    "student_baseline": "Baseline",
+}
+
+UNIFIED_MODEL_COLORS: dict[str, str] = {
+    "One-Shot (5K)": "#335C81",
+    "Teacher v3": "#1E2124",
+    "Hybrid KD": "#2B5945",
+    "Response KD": "#5A7285",
+    "Feature KD": "#9A7426",
+    "Baseline": "#8C9298",
+}
+
+CAMERA_IDS: tuple[str, ...] = tuple(c["camera_id"] for c in CAMERA_LOCATIONS)
+
+
+def _safe_int(value: object) -> int | None:
+    if value is None or pd.isna(value):
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_float_or_none(value: object) -> float | None:
+    if value is None or pd.isna(value):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _get_one_shot_camera_row(snapshot: OneShotSnapshot | None, camera_id: str) -> pd.Series | None:
+    if snapshot is None or snapshot.camera_table is None or snapshot.camera_table.empty:
+        return None
+    df = snapshot.camera_table
+    if "camera_id" not in df.columns:
+        return None
+    matches = df[df["camera_id"] == camera_id]
+    return matches.iloc[0] if not matches.empty else None
+
+
+def _get_one_shot_video_info(
+    snapshot: OneShotSnapshot | None,
+    camera_id: str,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+    resolve_local_path: Callable[[object], Path | None],
+) -> tuple[str, float, list[float]]:
+    if snapshot is None or not snapshot.overlay_manifest:
+        return "", 0.0, []
+    mf = pd.DataFrame(snapshot.overlay_manifest)
+    matches = mf[mf["camera_id"] == camera_id]
+    if matches.empty:
+        return "", 0.0, []
+    row = matches.iloc[0]
+    stem = str(row.get("video_stem", ""))
+    duration = _safe_float_or_none(row.get("duration_seconds")) or 0.0
+    video_url = ""
+    if video_base_url:
+        rel = row.get("video_relpath_with_mask") or row.get("overlay_path_with_mask")
+        if rel and str(rel).strip():
+            video_url = build_remote_video_url(video_base_url, rel) or ""
+    else:
+        local_p = resolve_local_path(row.get("overlay_path_with_mask") or row.get("overlay_path"))
+        if local_p is not None and local_p.exists():
+            video_url = get_local_video_server().register(local_p)
+
+    ts_list: list[float] = []
+    if snapshot.timeline_frame is not None and not snapshot.timeline_frame.empty:
+        tl = snapshot.timeline_frame
+        if "video_stem" in tl.columns and stem:
+            tl = tl[tl["video_stem"] == stem]
+        elif "camera_id" in tl.columns:
+            tl = tl[tl["camera_id"] == camera_id]
+        if "timestamp_seconds" in tl.columns:
+            ts_list = sorted(round(float(x), 2) for x in tl["timestamp_seconds"].dropna().tolist())
+    return video_url, duration, ts_list
+
+
+def _get_rk_camera_stats(bundle: DashboardBundle, model_key: str, camera_id: str) -> dict[str, Any]:
+    snap = bundle.models.get(model_key)
+    if snap is None or snap.camera_table is None or snap.camera_table.empty:
+        return {"crossings": None, "tracks": None, "fps": None, "duration_s": None}
+    df = snap.camera_table
+    if "camera_id" not in df.columns:
+        return {"crossings": None, "tracks": None, "fps": None, "duration_s": None}
+    matches = df[df["camera_id"] == camera_id]
+    if matches.empty:
+        return {"crossings": None, "tracks": None, "fps": None, "duration_s": None}
+    row = matches.iloc[0]
+    cross_col = next(
+        (c for c in ("line_crossings_counted", "crossings_counted", "crossings") if c in df.columns),
+        None,
+    )
+    track_col = next((c for c in ("tracks_total", "track_count") if c in df.columns), None)
+    fps_col = next((c for c in ("inference_fps", "fps") if c in df.columns), None)
+    dur_col = next((c for c in ("duration_seconds",) if c in df.columns), None)
+    return {
+        "crossings": _safe_int(row.get(cross_col)) if cross_col else None,
+        "tracks": _safe_int(row.get(track_col)) if track_col else None,
+        "fps": _safe_float_or_none(row.get(fps_col)) if fps_col else None,
+        "duration_s": _safe_float_or_none(row.get(dur_col)) if dur_col else None,
+    }
+
+
+def _get_rk_video_info(
+    bundle: DashboardBundle,
+    model_key: str,
+    camera_id: str,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+    resolve_local_rk_video: Callable[[pd.Series, str, str], Path | None],
+) -> tuple[str, float, list[float]]:
+    snap = bundle.models.get(model_key)
+    if snap is None or not snap.overlay_manifest:
+        return "", 0.0, []
+    mf = pd.DataFrame(snap.overlay_manifest)
+    matches = mf[mf["camera_id"] == camera_id]
+    if matches.empty:
+        return "", 0.0, []
+    row = matches.iloc[0]
+    stem = str(row.get("video_stem", camera_id))
+    duration = _safe_float_or_none(row.get("duration_seconds")) or 0.0
+    video_url = ""
+    if video_base_url:
+        raw_rel = row.get("video_relpath")
+        rel = (
+            str(raw_rel).strip()
+            if pd.notna(raw_rel) and str(raw_rel).strip() and str(raw_rel).strip().lower() != "nan"
+            else f"revisi_kp/{model_key}/{camera_id}_overlay.mp4"
+        )
+        video_url = build_remote_video_url(video_base_url, rel) or ""
+    else:
+        local_p = resolve_local_rk_video(row, model_key, camera_id)
+        if local_p is not None and local_p.exists():
+            video_url = get_local_video_server().register(local_p)
+
+    ts_list: list[float] = []
+    if snap.timeline_frame is not None and not snap.timeline_frame.empty:
+        tl = snap.timeline_frame
+        if "video_stem" in tl.columns:
+            tl = tl[tl["video_stem"] == stem]
+        elif "camera_id" in tl.columns:
+            tl = tl[tl["camera_id"] == camera_id]
+        ts_col = "timestamp_seconds" if "timestamp_seconds" in tl.columns else ("ts" if "ts" in tl.columns else None)
+        if ts_col:
+            ts_list = sorted(round(float(x), 2) for x in tl[ts_col].dropna().tolist())
+    return video_url, duration, ts_list
+
+
+def _camera_summary_for_map(one_shot: OneShotSnapshot | None, bundle: DashboardBundle) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for cam in CAMERA_LOCATIONS:
+        cid = cam["camera_id"]
+        os_row = _get_one_shot_camera_row(one_shot, cid)
+        os_cross = _safe_int(os_row.get("crossings_counted")) if os_row is not None else None
+        t_stats = _get_rk_camera_stats(bundle, "teacher_v3", cid)
+        h_stats = _get_rk_camera_stats(bundle, "student_distilled_hybrid", cid)
+        items.append(
+            {
+                **cam,
+                "one_shot_crossings": os_cross,
+                "teacher_crossings": t_stats["crossings"],
+                "hybrid_crossings": h_stats["crossings"],
+            }
+        )
+    return items
+
+
+def build_landing_map_html(markers: list[dict[str, Any]], selected_camera_id: str) -> str:
+    """Bangun peta interaktif Leaflet (Carto Positron) dengan fallback SVG jika CDN gagal."""
+    payload_json = json.dumps(
+        {"markers": markers, "selected": selected_camera_id},
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
+    return f"""<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Peta 5 Titik CCTV ATCS Kab. Bogor</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+  :root {{
+    --bg: #FFFFFF;
+    --surface: #F7F7F7;
+    --ink: #1E2124;
+    --muted: #595F66;
+    --border: #D8DCE0;
+    --accent: #2B5945;
+    --test: #B42318;
+    --val: #9A7426;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }}
+  .map-shell {{
+    border: 1px solid var(--border);
+    background: var(--bg);
+  }}
+  .map-head {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 11.5px;
+  }}
+  .map-head-title {{
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }}
+  .map-legend {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 11px;
+  }}
+  .lg-item {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }}
+  .lg-dot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    display: inline-block;
+  }}
+  #mapCanvas {{
+    width: 100%;
+    height: 410px;
+    background: #F4F5F6;
+    position: relative;
+  }}
+  .pin-wrap {{
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+  }}
+  .pin-dot {{
+    width: 13px;
+    height: 13px;
+    border-radius: 9999px;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px #1E2124;
+    flex-shrink: 0;
+  }}
+  .pin-dot.selected {{
+    width: 16px;
+    height: 16px;
+    box-shadow: 0 0 0 2px #1E2124;
+  }}
+  .pin-tag {{
+    background: #FFFFFF;
+    border: 1px solid #1E2124;
+    color: #1E2124;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    font-variant-numeric: tabular-nums;
+  }}
+  .pin-tag.selected {{
+    background: #1E2124;
+    color: #FFFFFF;
+  }}
+  .leaflet-popup-content-wrapper {{
+    border-radius: 0px !important;
+    border: 1px solid #1E2124 !important;
+    box-shadow: none !important;
+  }}
+  .leaflet-popup-tip {{
+    box-shadow: none !important;
+  }}
+  .pop-box {{
+    font-size: 12px;
+    line-height: 1.45;
+    min-width: 195px;
+    font-variant-numeric: tabular-nums;
+  }}
+  .pop-title {{
+    font-weight: 700;
+    color: #1E2124;
+    margin-bottom: 3px;
+  }}
+  .pop-meta {{
+    font-size: 11px;
+    color: #595F66;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }}
+  .pop-row {{
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #ECEEF0;
+    padding: 3px 0;
+  }}
+  .map-foot {{
+    padding: 7px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }}
+  .svg-fallback {{
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: #F4F5F6;
+  }}
+</style>
+</head>
+<body>
+<div class="map-shell">
+  <div class="map-head">
+    <span class="map-head-title">Peta Koridor Cibinong, Kab. Bogor (5 Kanal ATCS)</span>
+    <span class="map-legend">
+      <span class="lg-item"><span class="lg-dot" style="background:#B42318;"></span>Test</span>
+      <span class="lg-item"><span class="lg-dot" style="background:#9A7426;"></span>Val</span>
+      <span class="lg-item"><span class="lg-dot" style="background:#2B5945;"></span>Train</span>
+    </span>
+  </div>
+  <div id="mapCanvas" aria-label="Peta interaktif 5 titik CCTV ATCS Kabupaten Bogor"></div>
+  <div class="map-foot">Koordinat metadata Bappenda 1–3 berimpit (-6.484866, 106.835879); posisi penanda digeser kecil di dalam lingkaran putus-putus agar tiap titik tetap dapat diklik.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const DATA = {payload_json};
+const markers = DATA.markers || [];
+const selectedId = DATA.selected || "";
+
+function splitColor(sp) {{
+  if (sp === "test") return "#B42318";
+  if (sp === "val") return "#9A7426";
+  return "#2B5945";
+}}
+
+function fmtVal(v) {{
+  return (v === null || v === undefined) ? "n/a" : String(v);
+}}
+
+function renderSvgFallback(container) {{
+  const lons = markers.map(m => m.display_lon);
+  const lats = markers.map(m => m.display_lat);
+  const minLon = Math.min(...lons) - 0.004, maxLon = Math.max(...lons) + 0.004;
+  const minLat = Math.min(...lats) - 0.0025, maxLat = Math.max(...lats) + 0.0025;
+  const W = 760, H = 410;
+  const px = lon => ((lon - minLon) / (maxLon - minLon)) * (W - 100) + 50;
+  const py = lat => H - (((lat - minLat) / (maxLat - minLat)) * (H - 90) + 45);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${{W}} ${{H}}`);
+  svg.setAttribute("class", "svg-fallback");
+  const ax = px(106.835879), ay = py(-6.484866);
+  const ring = document.createElementNS(ns, "circle");
+  ring.setAttribute("cx", String(ax)); ring.setAttribute("cy", String(ay)); ring.setAttribute("r", "44");
+  ring.setAttribute("fill", "none"); ring.setAttribute("stroke", "#767676"); ring.setAttribute("stroke-dasharray", "4 4");
+  svg.appendChild(ring);
+  for (const m of markers) {{
+    const x = px(m.display_lon), y = py(m.display_lat);
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", String(x)); c.setAttribute("cy", String(y));
+    c.setAttribute("r", m.camera_id === selectedId ? "9" : "7");
+    c.setAttribute("fill", splitColor(m.split));
+    c.setAttribute("stroke", "#1E2124"); c.setAttribute("stroke-width", "1.5");
+    svg.appendChild(c);
+    const t = document.createElementNS(ns, "text");
+    t.setAttribute("x", String(x + 12)); t.setAttribute("y", String(y + 4));
+    t.setAttribute("font-size", "12"); t.setAttribute("font-weight", "600"); t.setAttribute("fill", "#1E2124");
+    t.textContent = m.label + " (" + m.split.toUpperCase() + ")";
+    svg.appendChild(t);
+  }}
+  const note = document.createElementNS(ns, "text");
+  note.setAttribute("x", "14"); note.setAttribute("y", String(H - 14));
+  note.setAttribute("font-size", "11"); note.setAttribute("fill", "#595F66");
+  note.textContent = "Mode peta skematik offline (tile peta eksternal tidak dapat dimuat).";
+  svg.appendChild(note);
+  container.textContent = "";
+  container.appendChild(svg);
+}}
+
+function buildPopupEl(m) {{
+  const box = document.createElement("div");
+  box.className = "pop-box";
+  const t = document.createElement("div"); t.className = "pop-title"; t.textContent = m.full_name;
+  const meta = document.createElement("div"); meta.className = "pop-meta";
+  meta.textContent = m.split + " · " + m.resolution + " · " + m.duration_s.toFixed(0) + " dtk";
+  box.appendChild(t); box.appendChild(meta);
+  const rows = [
+    ["One-Shot (5K)", fmtVal(m.one_shot_crossings)],
+    ["Teacher v3", fmtVal(m.teacher_crossings)],
+    ["Hybrid KD", fmtVal(m.hybrid_crossings)],
+    ["GPS", m.lat.toFixed(5) + ", " + m.lon.toFixed(5)],
+  ];
+  for (const [k, v] of rows) {{
+    const r = document.createElement("div"); r.className = "pop-row";
+    const kl = document.createElement("span"); kl.textContent = k;
+    const vl = document.createElement("strong"); vl.textContent = v;
+    r.appendChild(kl); r.appendChild(vl); box.appendChild(r);
+  }}
+  return box;
+}}
+
+const container = document.getElementById("mapCanvas");
+if (typeof L === "undefined") {{
+  renderSvgFallback(container);
+}} else {{
+  const map = L.map("mapCanvas", {{ zoomControl: true, scrollWheelZoom: false }});
+  L.tileLayer("https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png", {{
+    attribution: "&copy; OpenStreetMap &copy; CARTO",
+    maxZoom: 19,
+  }}).addTo(map);
+
+  // Dashed ring marking the shared true coordinate for Bappenda 1-3.
+  L.circle([-6.484866, 106.835879], {{
+    radius: 210,
+    color: "#595F66",
+    weight: 1.2,
+    dashArray: "4 4",
+    fillColor: "#1E2124",
+    fillOpacity: 0.04,
+  }}).addTo(map);
+
+  const bounds = [];
+  let selectedMarker = null;
+  for (const m of markers) {{
+    bounds.push([m.display_lat, m.display_lon]);
+    if (m.shared_anchor) {{
+      L.polyline([[m.lat, m.lon], [m.display_lat, m.display_lon]], {{
+        color: "#767676",
+        weight: 1,
+        dashArray: "2 3",
+      }}).addTo(map);
+    }}
+    const isSel = m.camera_id === selectedId;
+    const icon = L.divIcon({{
+      className: "",
+      html: "",
+      iconSize: [0, 0],
+    }});
+    const mk = L.marker([m.display_lat, m.display_lon], {{ icon }}).addTo(map);
+    mk.on("add", () => {{
+      const el = mk.getElement();
+      if (!el) return;
+      const wrap = document.createElement("div");
+      wrap.className = "pin-wrap";
+      const dot = document.createElement("span");
+      dot.className = "pin-dot" + (isSel ? " selected" : "");
+      dot.style.background = splitColor(m.split);
+      const tag = document.createElement("span");
+      tag.className = "pin-tag" + (isSel ? " selected" : "");
+      tag.textContent = m.label;
+      wrap.appendChild(dot);
+      wrap.appendChild(tag);
+      el.appendChild(wrap);
+    }});
+    mk.bindPopup(buildPopupEl(m));
+    if (isSel) selectedMarker = mk;
+  }}
+  if (bounds.length > 0) {{
+    map.fitBounds(bounds, {{ padding: [46, 56], maxZoom: 15 }});
+  }}
+  if (selectedMarker) {{
+    setTimeout(() => selectedMarker.openPopup(), 250);
+  }}
+}}
+</script>
+</body>
+</html>
+"""
+
+
+def build_multichannel_video_wall_html(channels: list[dict[str, Any]]) -> str:
+    """Bangun grid video 2-up/4-up dengan kontrol Play/Pause/Seek/Speed bersama."""
+    payload_json = json.dumps({"channels": channels}, ensure_ascii=False).replace("</", "<\\/")
+    grid_cols = "1fr 1fr" if len(channels) >= 2 else "1fr"
+    return f"""<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Multi-Channel Synchronized Video Wall</title>
+<style>
+  :root {{
+    --bg: #FFFFFF;
+    --surface: #F7F7F7;
+    --ink: #1E2124;
+    --muted: #595F66;
+    --border: #D8DCE0;
+    --accent: #2B5945;
+    --danger: #B42318;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 12.5px;
+  }}
+  .wall-shell {{
+    border: 1px solid var(--border);
+    background: var(--bg);
+  }}
+  .master-bar {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }}
+  .ctrl-btn {{
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 0px;
+  }}
+  .ctrl-btn.primary {{
+    background: var(--ink);
+    color: #FFFFFF;
+  }}
+  .ctrl-btn:hover {{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }}
+  .ctrl-btn:focus-visible {{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }}
+  .seek-wrap {{
+    flex: 1 1 200px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }}
+  input[type="range"] {{
+    flex: 1 1 auto;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }}
+  .clock {{
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--ink);
+    min-width: 96px;
+    text-align: right;
+  }}
+  select.speed-sel {{
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    padding: 4px 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }}
+  .wall-grid {{
+    display: grid;
+    grid-template-columns: {grid_cols};
+    gap: 1px;
+    background: var(--border);
+  }}
+  @media (max-width: 820px) {{
+    .wall-grid {{
+      grid-template-columns: 1fr;
+    }}
+  }}
+  .tile {{
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+  }}
+  .tile-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }}
+  .tile-title {{
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--ink);
+  }}
+  .tile-sub {{
+    font-size: 11px;
+    color: var(--muted);
+  }}
+  .tile-count {{
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    background: #EEF4F1;
+    border: 1px solid #B7D0C5;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }}
+  .tile-video-box {{
+    background: #1E2124;
+    aspect-ratio: 4 / 3;
+    position: relative;
+  }}
+  .tile video {{
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #1E2124;
+  }}
+  .tile-msg {{
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--danger);
+    background: #FEF3F2;
+    border-top: 1px solid #FECDCA;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }}
+  .tile-msg a {{
+    color: var(--danger);
+    font-weight: 600;
+  }}
+</style>
+</head>
+<body>
+<div class="wall-shell">
+  <div class="master-bar">
+    <button type="button" id="btnPlayPause" class="ctrl-btn primary">Putar Semua</button>
+    <button type="button" id="btnBack" class="ctrl-btn" aria-label="Mundur 5 detik">-5 dtk</button>
+    <button type="button" id="btnFwd" class="ctrl-btn" aria-label="Maju 5 detik">+5 dtk</button>
+    <button type="button" id="btnReset" class="ctrl-btn">00:00</button>
+    <div class="seek-wrap">
+      <input type="range" id="masterSeek" min="0" max="600" step="0.5" value="0" aria-label="Posisi waktu sinkron" />
+      <span class="clock" id="masterClock">00:00 / 10:00</span>
+    </div>
+    <select id="masterSpeed" class="speed-sel" aria-label="Kecepatan putar">
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1.0×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2.0×</option>
+    </select>
+  </div>
+  <div class="wall-grid" id="wallGrid"></div>
+</div>
+<script>
+const DATA = {payload_json};
+const channels = DATA.channels || [];
+const grid = document.getElementById("wallGrid");
+const btnPlayPause = document.getElementById("btnPlayPause");
+const btnBack = document.getElementById("btnBack");
+const btnFwd = document.getElementById("btnFwd");
+const btnReset = document.getElementById("btnReset");
+const masterSeek = document.getElementById("masterSeek");
+const masterClock = document.getElementById("masterClock");
+const masterSpeed = document.getElementById("masterSpeed");
+
+const maxDur = Math.max(10, ...channels.map(c => Number(c.duration || 0)));
+masterSeek.max = String(Math.round(maxDur));
+
+function fmtClock(sec) {{
+  const s = Math.max(0, Math.floor(sec));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}}
+
+function upperBound(arr, t) {{
+  let lo = 0, hi = arr.length;
+  while (lo < hi) {{
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] <= t + 0.05) lo = mid + 1;
+    else hi = mid;
+  }}
+  return lo;
+}}
+
+const tiles = [];
+let isPlaying = false;
+let isDraggingSeek = false;
+let lastUiMs = 0;
+
+for (const ch of channels) {{
+  const tile = document.createElement("div");
+  tile.className = "tile";
+  const head = document.createElement("div");
+  head.className = "tile-head";
+  const left = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "tile-title";
+  title.textContent = ch.model_short + " · " + ch.camera_label;
+  const sub = document.createElement("div");
+  sub.className = "tile-sub";
+  sub.textContent = ch.split.toUpperCase() + " · total " + ch.total_events + " crossing";
+  left.appendChild(title); left.appendChild(sub);
+  const badge = document.createElement("span");
+  badge.className = "tile-count";
+  badge.textContent = "0 crossing";
+  head.appendChild(left); head.appendChild(badge);
+  const vbox = document.createElement("div");
+  vbox.className = "tile-video-box";
+  const vid = document.createElement("video");
+  vid.controls = true;
+  vid.muted = true;
+  vid.playsInline = true;
+  vid.preload = "metadata";
+  vid.crossOrigin = "anonymous";
+  if (ch.video_url) vid.src = ch.video_url;
+  vbox.appendChild(vid);
+  const msg = document.createElement("div");
+  msg.className = "tile-msg";
+  const msgTxt = document.createElement("span");
+  msgTxt.textContent = ch.video_url ? "Video gagal dimuat." : "URL video belum tersedia.";
+  msg.appendChild(msgTxt);
+  const lower = String(ch.video_url || "").toLowerCase();
+  if (lower.startsWith("http://") || lower.startsWith("https://")) {{
+    const a = document.createElement("a");
+    a.href = ch.video_url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = "Buka langsung";
+    msg.appendChild(a);
+  }}
+  if (!ch.video_url) msg.style.display = "flex";
+  vid.addEventListener("error", () => {{ msg.style.display = "flex"; }});
+  vid.addEventListener("loadeddata", () => {{ msg.style.display = "none"; }});
+  tile.appendChild(head); tile.appendChild(vbox); tile.appendChild(msg);
+  grid.appendChild(tile);
+  tiles.push({{ ch, vid, badge, lastCount: -1 }});
+}}
+
+function syncAllTo(targetTime) {{
+  const clamped = Math.max(0, Math.min(maxDur, targetTime));
+  for (const t of tiles) {{
+    if (!t.ch.video_url) continue;
+    const d = Number.isFinite(t.vid.duration) ? t.vid.duration : Number(t.ch.duration || maxDur);
+    t.vid.currentTime = Math.min(clamped, Math.max(0, d - 0.05));
+  }}
+  updateCounts(clamped, true);
+}}
+
+function updateCounts(tNow, force) {{
+  masterClock.textContent = fmtClock(tNow) + " / " + fmtClock(maxDur);
+  if (!isDraggingSeek) masterSeek.value = String(tNow);
+  for (const t of tiles) {{
+    const cnt = upperBound(t.ch.timestamps || [], tNow);
+    if (force || cnt !== t.lastCount) {{
+      t.lastCount = cnt;
+      t.badge.textContent = cnt + " crossing";
+    }}
+  }}
+}}
+
+function setPlaying(nextPlay) {{
+  isPlaying = nextPlay;
+  btnPlayPause.textContent = isPlaying ? "Jeda Semua" : "Putar Semua";
+  for (const t of tiles) {{
+    if (!t.ch.video_url) continue;
+    if (isPlaying) t.vid.play().catch(() => {{}});
+    else t.vid.pause();
+  }}
+}}
+
+btnPlayPause.addEventListener("click", () => setPlaying(!isPlaying));
+btnReset.addEventListener("click", () => {{ setPlaying(false); syncAllTo(0); }});
+btnBack.addEventListener("click", () => syncAllTo(parseFloat(masterSeek.value || "0") - 5));
+btnFwd.addEventListener("click", () => syncAllTo(parseFloat(masterSeek.value || "0") + 5));
+masterSeek.addEventListener("input", () => {{ isDraggingSeek = true; masterClock.textContent = fmtClock(parseFloat(masterSeek.value)) + " / " + fmtClock(maxDur); }});
+masterSeek.addEventListener("change", () => {{ isDraggingSeek = false; syncAllTo(parseFloat(masterSeek.value || "0")); }});
+masterSpeed.addEventListener("change", () => {{
+  const rate = parseFloat(masterSpeed.value || "1");
+  for (const t of tiles) t.vid.playbackRate = rate;
+}});
+
+if (tiles.length > 0) {{
+  const leader = tiles[0].vid;
+  // Throttled ~4 Hz leader sync avoids continuous 60 Hz DOM churn.
+  leader.addEventListener("timeupdate", () => {{
+    const nowMs = performance.now();
+    if (nowMs - lastUiMs < 240) return;
+    lastUiMs = nowMs;
+    const tNow = Number.isFinite(leader.currentTime) ? leader.currentTime : 0;
+    updateCounts(tNow, false);
+    if (isPlaying) {{
+      for (let i = 1; i < tiles.length; i++) {{
+        const slave = tiles[i].vid;
+        if (!tiles[i].ch.video_url || slave.readyState < 2) continue;
+        if (Math.abs(slave.currentTime - tNow) > 0.45 && tNow < (slave.duration || maxDur)) {{
+          slave.currentTime = tNow;
+        }}
+      }}
+    }}
+  }});
+}}
+
+updateCounts(0, true);
+</script>
+</body>
+</html>
+"""
+
+
+def render_landing_page(
+    one_shot: OneShotSnapshot | None,
+    bundle: DashboardBundle,
+    *,
+    on_open_video: Callable[[str], None],
+    on_open_compare: Callable[[str], None],
+) -> None:
+    """Render /0.1 Peta & Ringkasan sebagai landing page utama yang ringkas."""
+    st.markdown(
+        '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.1 · MONITORING CCTV ATCS KAB. BOGOR</div>'
+        '<div class="pl-page-title">Peta Titik Pantau &amp; Ringkasan Sistem</div>'
+        '<div class="pl-page-sub">Pilih titik kamera di peta atau panel kanan untuk membuka pemantauan video atau perbandingan multi-channel.</div>',
+        unsafe_allow_html=True,
+    )
+
+    hybrid_map50 = NOT_AVAILABLE_LABEL
+    if bundle.kd_ablation_5model is not None and not bundle.kd_ablation_5model.empty:
+        row = bundle.kd_ablation_5model[bundle.kd_ablation_5model["model"] == "Hybrid Feature+Response KD"]
+        if not row.empty:
+            val = _safe_float_or_none(row.iloc[0].get("mAP50"))
+            if val is not None:
+                hybrid_map50 = f"{val:.4f}"
+
+    os_total = _safe_int(one_shot.summary.get("line_crossings_counted")) if one_shot else None
+    t_snap = bundle.models.get("teacher_v3")
+    t_test = _safe_int(t_snap.summary.get("line_crossings_counted")) if (t_snap and t_snap.summary) else None
+
+    kpi = st.columns(4, gap="small")
+    kpi[0].metric("Titik CCTV ATCS", "5", delta="2 train · 1 val · 2 test", delta_color="off", border=True)
+    kpi[1].metric("Model Terpadu", "6", delta="1 One-Shot + 5 KD", delta_color="off", border=True)
+    kpi[2].metric("Hybrid KD mAP@50", hybrid_map50, delta="Split test 254 frame", delta_color="off", border=True)
+    kpi[3].metric(
+        "Crossing Test (Ref)",
+        format_count(t_test),
+        delta=f"One-Shot 5K: {format_count(os_total)}",
+        delta_color="off",
+        border=True,
+    )
+
+    if "selected_map_camera" not in st.session_state or st.session_state.selected_map_camera not in CAMERA_IDS:
+        st.session_state.selected_map_camera = "bogor-kab-bappenda2"
+
+    map_col, side_col = st.columns([1.85, 1.0], gap="medium")
+    markers = _camera_summary_for_map(one_shot, bundle)
+    with side_col:
+        selected_cam = st.selectbox(
+            "Inspeksi Titik CCTV",
+            options=list(CAMERA_IDS),
+            index=CAMERA_IDS.index(st.session_state.selected_map_camera),
+            format_func=format_camera_label,
+            key="landing_cam_select",
+        )
+        st.session_state.selected_map_camera = selected_cam
+        cam_meta = next(c for c in markers if c["camera_id"] == selected_cam)
+        st.markdown(
+            f"**{cam_meta['full_name']}**  \n"
+            f"Split: `{cam_meta['split'].upper()}` · Resolusi: `{cam_meta['resolution']}` · Durasi: `{cam_meta['duration_s']:.0f} dtk`  \n"
+            f"GPS: `{cam_meta['lat']:.6f}, {cam_meta['lon']:.6f}`"
+        )
+        if cam_meta["shared_anchor"]:
+            st.caption("Catatan: koordinat metadata Bappenda 1, 2, dan 3 identik (berimpit).")
+
+        rows: list[dict[str, str]] = []
+        for m_key in UNIFIED_MODEL_ORDER:
+            if m_key == "one_shot":
+                os_r = _get_one_shot_camera_row(one_shot, selected_cam)
+                cnt = _safe_int(os_r.get("crossings_counted")) if os_r is not None else None
+                rows.append({"Model": UNIFIED_MODEL_SHORT[m_key], "Crossing": format_count(cnt), "FPS": "n/a"})
+            else:
+                st_m = _get_rk_camera_stats(bundle, m_key, selected_cam)
+                fps_txt = f"{st_m['fps']:.1f}" if st_m["fps"] is not None else "n/a"
+                rows.append({"Model": UNIFIED_MODEL_SHORT[m_key], "Crossing": format_count(st_m["crossings"]), "FPS": fps_txt})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+        act1, act2 = st.columns(2, gap="small")
+        if act1.button("Pemantauan Video", type="primary", width="stretch", key="landing_go_video"):
+            on_open_video(selected_cam)
+        if act2.button("Multi-Channel", width="stretch", key="landing_go_compare"):
+            on_open_compare(selected_cam)
+
+    with map_col:
+        map_html = build_landing_map_html(markers, st.session_state.selected_map_camera)
+        if hasattr(st, "iframe"):
+            st.iframe(map_html, height=495)
+        else:
+            components.html(map_html, height=495, scrolling=False)
+
+
+def render_multichannel_compare(
+    one_shot: OneShotSnapshot | None,
+    bundle: DashboardBundle,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+    resolve_local_os_path: Callable[[object], Path | None],
+    resolve_local_rk_video: Callable[[pd.Series, str, str], Path | None],
+) -> None:
+    """Render /0.2 Multi-Channel Compare: 2-4 channel bebas (Model x Kamera) + video wall sinkron."""
+    st.markdown(
+        '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.2 · MULTI-CHANNEL COMPARE</div>'
+        '<div class="pl-page-title">Perbandingan Multi-Channel Bebas</div>'
+        '<div class="pl-page-sub">Pilih 2 sampai 4 kombinasi model dan titik CCTV untuk dibandingkan metrik maupun videonya secara paralel.</div>',
+        unsafe_allow_html=True,
+    )
+
+    default_cam = st.session_state.get("compare_default_camera", "bogor-kab-bappenda2")
+    if default_cam not in CAMERA_IDS:
+        default_cam = "bogor-kab-bappenda2"
+
+    def _apply_preset(slots: list[tuple[str, str]]) -> None:
+        st.session_state["mc_num_channels"] = len(slots)
+        for i, (m_k, c_k) in enumerate(slots):
+            st.session_state[f"mc_model_{i}"] = m_k
+            st.session_state[f"mc_cam_{i}"] = c_k
+
+    # Quick presets eliminate tedious dropdown setup for common questions.
+    p_cols = st.columns([1, 1, 1, 1], gap="small")
+    p_cols[0].button(
+        "4 Student (Test Bappenda 2)",
+        width="stretch",
+        key="mc_preset_4s",
+        on_click=_apply_preset,
+        args=([
+            ("student_distilled_hybrid", "bogor-kab-bappenda2"),
+            ("student_distilled", "bogor-kab-bappenda2"),
+            ("student_distilled_feature_only", "bogor-kab-bappenda2"),
+            ("student_baseline", "bogor-kab-bappenda2"),
+        ],),
+    )
+    p_cols[1].button(
+        "Teacher vs Hybrid vs One-Shot",
+        width="stretch",
+        key="mc_preset_3m",
+        on_click=_apply_preset,
+        args=([
+            ("teacher_v3", default_cam),
+            ("student_distilled_hybrid", default_cam),
+            ("one_shot", default_cam),
+        ],),
+    )
+    p_cols[2].button(
+        "Hybrid di 4 Titik CCTV",
+        width="stretch",
+        key="mc_preset_4c",
+        on_click=_apply_preset,
+        args=([
+            ("student_distilled_hybrid", "bogor-kab-bappenda1"),
+            ("student_distilled_hybrid", "bogor-kab-bappenda2"),
+            ("student_distilled_hybrid", "bogor-kab-pdam2"),
+            ("student_distilled_hybrid", "bogor-kab-pemda2"),
+        ],),
+    )
+    st.session_state.setdefault("mc_num_channels", 3)
+    num_channels = p_cols[3].selectbox("Jumlah channel", options=[2, 3, 4], key="mc_num_channels")
+
+    defaults = [
+        ("teacher_v3", default_cam),
+        ("student_distilled_hybrid", default_cam),
+        ("one_shot", default_cam),
+        ("student_baseline", default_cam),
+    ]
+    selected_pairs: list[tuple[str, str]] = []
+    slot_cols = st.columns(int(num_channels), gap="small")
+    for idx, col in enumerate(slot_cols):
+        dm, dc = defaults[idx]
+        with col:
+            with st.container(border=True):
+                st.caption(f"CHANNEL 0{idx + 1}")
+                st.session_state.setdefault(f"mc_model_{idx}", dm)
+                if st.session_state[f"mc_model_{idx}"] not in UNIFIED_MODEL_ORDER:
+                    st.session_state[f"mc_model_{idx}"] = dm
+                st.session_state.setdefault(f"mc_cam_{idx}", dc)
+                if st.session_state[f"mc_cam_{idx}"] not in CAMERA_IDS:
+                    st.session_state[f"mc_cam_{idx}"] = dc
+                m_key = st.selectbox(
+                    "Model",
+                    options=list(UNIFIED_MODEL_ORDER),
+                    format_func=lambda k: UNIFIED_MODEL_SHORT[k],
+                    key=f"mc_model_{idx}",
+                    label_visibility="collapsed",
+                )
+                c_id = st.selectbox(
+                    "Kamera",
+                    options=list(CAMERA_IDS),
+                    format_func=lambda c: format_camera_label(c).split(" — ")[0],
+                    key=f"mc_cam_{idx}",
+                    label_visibility="collapsed",
+                )
+                selected_pairs.append((m_key, c_id))
+
+    # Build comparison rows & chart data
+    has_one_shot = any(m == "one_shot" for m, _ in selected_pairs)
+    table_rows: list[dict[str, str]] = []
+    chart_rows: list[dict[str, Any]] = []
+    for idx, (m_key, c_id) in enumerate(selected_pairs):
+        cam_short = format_camera_label(c_id).split(" — ")[0]
+        split_name = DEFAULT_SPLIT_BY_CAMERA.get(c_id, "unknown").upper()
+        if m_key == "one_shot":
+            os_row = _get_one_shot_camera_row(one_shot, c_id)
+            cross = _safe_int(os_row.get("crossings_counted")) if os_row is not None else None
+            tracks = None
+            fps_val = None
+            dur_val = next((c["duration_s"] for c in CAMERA_LOCATIONS if c["camera_id"] == c_id), 600.0)
+        else:
+            st_m = _get_rk_camera_stats(bundle, m_key, c_id)
+            cross = st_m["crossings"]
+            tracks = st_m["tracks"]
+            fps_val = st_m["fps"]
+            dur_val = st_m["duration_s"] or next((c["duration_s"] for c in CAMERA_LOCATIONS if c["camera_id"] == c_id), 600.0)
+
+        ch_label = f"CH{idx + 1}: {UNIFIED_MODEL_SHORT[m_key]} ({cam_short})"
+        rate = (cross / (dur_val / 60.0)) if (cross is not None and dur_val and dur_val > 0) else None
+        table_rows.append(
+            {
+                "Channel": f"0{idx + 1}",
+                "Model": UNIFIED_MODEL_LABELS[m_key],
+                "Titik CCTV": cam_short,
+                "Split": split_name,
+                "Crossing": format_count(cross),
+                "Laju/mnt": f"{rate:.1f}" if rate is not None else NOT_AVAILABLE_LABEL,
+                "Track Total": format_count(tracks) if tracks is not None else "n/a",
+                "FPS Inferensi": f"{fps_val:.1f}" if fps_val is not None else "n/a",
+            }
+        )
+        if cross is not None:
+            chart_rows.append(
+                {
+                    "Channel": ch_label,
+                    "Model": UNIFIED_MODEL_SHORT[m_key],
+                    "Crossing": cross,
+                }
+            )
+
+    c_left, c_right = st.columns([1.05, 1.35], gap="medium")
+    with c_left:
+        if chart_rows:
+            st.vega_lite_chart(
+                pd.DataFrame(chart_rows),
+                {
+                    "height": 230,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0},
+                    "encoding": {
+                        "y": {"field": "Channel", "type": "nominal", "sort": None, "title": None},
+                        "x": {"field": "Crossing", "type": "quantitative", "title": "Jumlah Crossing Tidak Standar"},
+                        "color": {
+                            "field": "Model",
+                            "type": "nominal",
+                            "scale": {
+                                "domain": list(UNIFIED_MODEL_COLORS.keys()),
+                                "range": list(UNIFIED_MODEL_COLORS.values()),
+                            },
+                            "legend": None,
+                        },
+                        "tooltip": [
+                            {"field": "Channel", "type": "nominal"},
+                            {"field": "Crossing", "type": "quantitative"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+        else:
+            st.info("Data crossing belum tersedia untuk channel yang dipilih.")
+    with c_right:
+        st.dataframe(pd.DataFrame(table_rows), hide_index=True, width="stretch")
+        if has_one_shot:
+            st.caption(
+                "Catatan perbandingan: One-Shot memakai skema 5 kelas (Mobil/Motor TidakStandar), "
+                "sedangkan Teacher v3 & 4 Student KD memakai skema 2 kelas (Standar vs TidakStandar)."
+            )
+
+    st.divider()
+    load_wall = st.toggle(
+        "Muat Video Wall Sinkron (Play/Pause/Seek bersama)",
+        value=False,
+        key="mc_load_video_wall",
+        help="Nonaktif secara default agar pindah channel instan. Aktifkan untuk memutar 2–4 video secara sinkron.",
+    )
+    if not load_wall:
+        st.caption("Aktifkan toggle di atas untuk memuat dan menyinkronkan pemutar video untuk channel terpilih.")
+        return
+
+    wall_channels: list[dict[str, Any]] = []
+    for m_key, c_id in selected_pairs:
+        cam_short = format_camera_label(c_id).split(" — ")[0]
+        split_name = DEFAULT_SPLIT_BY_CAMERA.get(c_id, "unknown")
+        if m_key == "one_shot":
+            v_url, dur, ts_list = _get_one_shot_video_info(
+                one_shot,
+                c_id,
+                video_base_url,
+                get_local_video_server=get_local_video_server,
+                build_remote_video_url=build_remote_video_url,
+                resolve_local_path=resolve_local_os_path,
+            )
+        else:
+            v_url, dur, ts_list = _get_rk_video_info(
+                bundle,
+                m_key,
+                c_id,
+                video_base_url,
+                get_local_video_server=get_local_video_server,
+                build_remote_video_url=build_remote_video_url,
+                resolve_local_rk_video=resolve_local_rk_video,
+            )
+        wall_channels.append(
+            {
+                "model_short": UNIFIED_MODEL_SHORT[m_key],
+                "camera_label": cam_short,
+                "split": split_name,
+                "video_url": v_url,
+                "duration": dur or 600.0,
+                "total_events": len(ts_list),
+                "timestamps": ts_list,
+            }
+        )
+
+    wall_height = 510 if len(wall_channels) <= 2 else 820
+    wall_html = build_multichannel_video_wall_html(wall_channels)
+    if hasattr(st, "iframe"):
+        st.iframe(wall_html, height=wall_height)
+    else:
+        components.html(wall_html, height=wall_height, scrolling=False)

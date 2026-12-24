@@ -760,7 +760,7 @@ def build_realtime_playback_html(
         ),
         legend_items_html=legend_html,
         id_prefix="T",
-        show_direction=True,
+        show_direction=False,
         show_mask_toggle=False,
         show_fps_monitor=True,
         inference_fps=inference_fps,

@@ -558,7 +558,7 @@ def build_realtime_playback_html(
         ),
         legend_items_html=legend_html,
         id_prefix="ID",
-        show_direction=True,
+        show_direction=False,
         show_mask_toggle=bool(video_url_with_mask and video_url_without_mask),
         show_fps_monitor=False,
         empty_waiting_text="Menunggu kendaraan melewati garis hitung...",

@@ -632,7 +632,7 @@ def build_unified_player_html(
   }}
   .player-shell {{
     display: grid;
-    grid-template-columns: minmax(0, 2.15fr) minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 1.92fr) minmax(350px, 1fr);
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 0px;
@@ -1004,10 +1004,10 @@ def build_unified_player_html(
     z-index: 2;
     background: var(--surface);
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     text-align: left;
-    padding: 6px 7px;
+    padding: 5px 5px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }}
@@ -1016,14 +1016,15 @@ def build_unified_player_html(
   }}
   thead th.action-col, tbody td.action-col {{
     text-align: right;
-    padding-right: 10px;
+    padding-right: 7px;
   }}
   tbody td {{
-    padding: 6px 7px;
+    padding: 5px 5px;
     border-bottom: 1px solid var(--border);
     color: var(--text);
     white-space: nowrap;
     vertical-align: middle;
+    font-size: 11px;
   }}
   tbody tr.feed-item {{
     cursor: pointer;
@@ -1063,15 +1064,15 @@ def build_unified_player_html(
   .btn-view-crop {{
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     border: 1px solid var(--border-strong);
     background: var(--bg);
     color: var(--text);
     border-radius: 0px;
-    padding: 3px 7px;
-    font-size: 11px;
+    padding: 3px 6px;
+    font-size: 10.5px;
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.15;
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }}
@@ -1333,7 +1334,7 @@ def build_unified_player_html(
         <tbody id="feedBody"></tbody>
       </table>
     </div>
-    <div class="jump-hint">Tekan tombol <strong>Lihat Foto</strong> pada baris log untuk menjeda video dan menampilkan foto kendaraan.</div>
+    <div class="jump-hint">Tekan tombol <strong>Foto</strong> pada baris log untuk menjeda video dan menampilkan foto kendaraan.</div>
   </div>
 </div>
 
@@ -1724,7 +1725,7 @@ function renderFeed(passedCount, currentTime) {{
 
     const tdTime = document.createElement("td");
     tdTime.className = "num-col";
-    tdTime.textContent = ev.ts.toFixed(1) + " dtk";
+    tdTime.textContent = ev.ts.toFixed(1) + "s";
     tr.appendChild(tdTime);
 
     const tdId = document.createElement("td");
@@ -1758,7 +1759,7 @@ function renderFeed(passedCount, currentTime) {{
     btn.className = "btn-view-crop";
     btn.dataset.seq = String(ev.seq);
     btn.setAttribute("aria-label", "Lihat foto " + idText + " pada detik " + ev.ts.toFixed(1));
-    btn.innerHTML = EYE_SVG + "<span>Lihat Foto</span>";
+    btn.innerHTML = EYE_SVG + "<span>Foto</span>";
     btn.addEventListener("click", (e) => {{
       e.stopPropagation();
       selectAndOpen(ev, btn);

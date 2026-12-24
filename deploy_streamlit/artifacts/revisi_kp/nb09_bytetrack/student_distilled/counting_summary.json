@@ -1,40 +1,40 @@
 {
   "model_key": "student_distilled",
-  "model_label": "Student Distilled (YOLO11n)",
+  "model_label": "Student Distilled — Response-Only KD (YOLO11n)",
   "counted_splits": [
     "test"
   ],
-  "line_crossings_counted": 118,
-  "line_crossings_all_videos": 412,
+  "line_crossings_counted": 144,
+  "line_crossings_all_videos": 454,
   "videos_counted": 2,
   "videos_found": 5,
-  "frames_processed": 33895,
-  "tracks_total": 6194,
-  "raw_detections": 463923,
-  "mean_inference_fps": 69.75,
-  "mean_ms_per_frame": 15.3,
+  "frames_processed": 67789,
+  "tracks_total": 11122,
+  "raw_detections": 928011,
+  "mean_inference_fps": 58.7,
+  "mean_ms_per_frame": 17.35,
   "selected_thresholds": {
     "Standar": 0.25,
     "TidakStandar": 0.25
   },
   "class_counts": {
-    "Standar": 289261,
-    "TidakStandar": 91039
+    "Standar": 578346,
+    "TidakStandar": 182112
   },
   "counting_totals": {
-    "test": 118,
-    "all_videos": 412,
+    "test": 144,
+    "all_videos": 454,
     "by_split": {
-      "train": 172,
-      "test": 118,
-      "val": 122
+      "train": 182,
+      "test": 144,
+      "val": 128
     },
     "by_camera": {
-      "bogor-kab-bappenda1": 123,
-      "bogor-kab-bappenda2": 77,
-      "bogor-kab-bappenda3": 49,
-      "bogor-kab-pdam2": 41,
-      "bogor-kab-pemda2": 122
+      "bogor-kab-bappenda1": 128,
+      "bogor-kab-bappenda2": 96,
+      "bogor-kab-bappenda3": 54,
+      "bogor-kab-pdam2": 48,
+      "bogor-kab-pemda2": 128
     }
   }
 }

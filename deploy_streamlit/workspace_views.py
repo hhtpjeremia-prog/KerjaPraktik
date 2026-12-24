@@ -137,7 +137,33 @@ UNIFIED_MODEL_COLORS: dict[str, str] = {
     "Baseline": "#8C9298",
 }
 
+RAW_VIDEO_FILENAMES: dict[str, str] = {
+    "bogor-kab-bappenda1": "atcs_bogor-kab-bappenda1_20261002_185759.mp4",
+    "bogor-kab-bappenda2": "atcs_bogor-kab-bappenda2_20261002_190817.mp4",
+    "bogor-kab-bappenda3": "atcs_bogor-kab-bappenda3_20261002_191842.mp4",
+    "bogor-kab-pdam2": "atcs_bogor-kab-pdam2_20261002_192854.mp4",
+    "bogor-kab-pemda2": "atcs_bogor-kab-pemda2_20261002_193906.mp4",
+}
+
 CAMERA_IDS: tuple[str, ...] = tuple(c["camera_id"] for c in CAMERA_LOCATIONS)
+
+
+def _resolve_raw_video_url(
+    camera_id: str,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+) -> str:
+    if video_base_url:
+        return build_remote_video_url(video_base_url, f"raw/{camera_id}.mp4") or ""
+    fname = RAW_VIDEO_FILENAMES.get(camera_id, "")
+    if not fname:
+        return ""
+    local_root = Path(__file__).resolve().parents[1] / "data" / "raw" / "videos" / fname
+    if local_root.is_file():
+        return get_local_video_server().register(local_root)
+    return ""
 
 
 def _safe_int(value: object) -> int | None:
@@ -282,7 +308,14 @@ def _get_rk_video_info(
     return video_url, duration, ts_list
 
 
-def _camera_summary_for_map(one_shot: OneShotSnapshot | None, bundle: DashboardBundle) -> list[dict[str, Any]]:
+def _camera_summary_for_map(
+    one_shot: OneShotSnapshot | None,
+    bundle: DashboardBundle,
+    video_base_url: str | None,
+    *,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
+) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for cam in CAMERA_LOCATIONS:
         cid = cam["camera_id"]
@@ -290,12 +323,21 @@ def _camera_summary_for_map(one_shot: OneShotSnapshot | None, bundle: DashboardB
         os_cross = _safe_int(os_row.get("crossings_counted")) if os_row is not None else None
         t_stats = _get_rk_camera_stats(bundle, "teacher_v3", cid)
         h_stats = _get_rk_camera_stats(bundle, "student_distilled_hybrid", cid)
+        raw_url = _resolve_raw_video_url(
+            cid,
+            video_base_url,
+            get_local_video_server=get_local_video_server,
+            build_remote_video_url=build_remote_video_url,
+        )
         items.append(
             {
                 **cam,
                 "one_shot_crossings": os_cross,
                 "teacher_crossings": t_stats["crossings"],
                 "hybrid_crossings": h_stats["crossings"],
+                "raw_video_url": raw_url,
+                "maps_url": f"https://www.google.com/maps?q={cam['lat']},{cam['lon']}",
+                "monitor_url": f"?ws=video&cam={cid}",
             }
         )
     return items
@@ -380,7 +422,7 @@ def build_landing_map_html(
   }}
   #mapCanvas {{
     width: 100%;
-    height: 410px;
+    height: 455px;
     background: #F4F5F6;
     position: relative;
   }}
@@ -440,27 +482,97 @@ def build_landing_map_html(
   }}
   .pop-box {{
     font-size: 12px;
-    line-height: 1.45;
-    min-width: 195px;
+    line-height: 1.4;
+    width: 296px;
+    max-width: 78vw;
     font-variant-numeric: tabular-nums;
   }}
   .pop-title {{
     font-weight: 700;
     color: #1E2124;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
+    padding-right: 16px;
   }}
   .pop-meta {{
-    font-size: 11px;
+    font-size: 10.5px;
     color: #595F66;
     margin-bottom: 6px;
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }}
+  .pop-video-wrap {{
+    background: #1E2124;
+    border: 1px solid #D8DCE0;
+    aspect-ratio: 16 / 10;
+    margin-bottom: 6px;
+    overflow: hidden;
+  }}
+  .pop-video-wrap video {{
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #1E2124;
+  }}
+  .pop-video-empty {{
+    color: #D8DCE0;
+    font-size: 11px;
+    padding: 18px 10px;
+    text-align: center;
+  }}
   .pop-row {{
     display: flex;
     justify-content: space-between;
     border-top: 1px solid #ECEEF0;
-    padding: 3px 0;
+    padding: 2px 0;
+    font-size: 11.5px;
+  }}
+  .pop-actions {{
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 5px;
+    margin-top: 7px;
+  }}
+  .pop-btn {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #1E2124;
+    color: #1E2124 !important;
+    background: #FFFFFF;
+    cursor: pointer;
+    text-align: center;
+  }}
+  .pop-btn.primary {{
+    background: #1E2124;
+    color: #FFFFFF !important;
+  }}
+  .pop-btn:hover {{
+    background: #2B5945;
+    border-color: #2B5945;
+    color: #FFFFFF !important;
+  }}
+  .pop-copy-row {{
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    color: #595F66;
+  }}
+  .pop-copy-btn {{
+    border: none;
+    background: transparent;
+    color: #2B5945;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
   }}
   .map-foot {{
     padding: 7px 12px;
@@ -555,11 +667,31 @@ function buildPopupEl(m) {{
   const meta = document.createElement("div"); meta.className = "pop-meta";
   meta.textContent = m.split + " · " + m.resolution + " · " + m.duration_s.toFixed(0) + " dtk";
   box.appendChild(t); box.appendChild(meta);
+
+  const vwrap = document.createElement("div");
+  vwrap.className = "pop-video-wrap";
+  const lowerRaw = String(m.raw_video_url || "").toLowerCase();
+  if (lowerRaw.startsWith("http://") || lowerRaw.startsWith("https://")) {{
+    const vid = document.createElement("video");
+    vid.controls = true;
+    vid.playsInline = true;
+    vid.muted = true;
+    vid.preload = "metadata";
+    vid.crossOrigin = "anonymous";
+    vid.src = m.raw_video_url;
+    vwrap.appendChild(vid);
+  }} else {{
+    const empty = document.createElement("div");
+    empty.className = "pop-video-empty";
+    empty.textContent = "Video raw belum tersedia untuk titik ini.";
+    vwrap.appendChild(empty);
+  }}
+  box.appendChild(vwrap);
+
   const rows = [
     ["One-Shot (5K)", fmtVal(m.one_shot_crossings)],
     ["Teacher v3", fmtVal(m.teacher_crossings)],
     ["Hybrid KD", fmtVal(m.hybrid_crossings)],
-    ["GPS", m.lat.toFixed(5) + ", " + m.lon.toFixed(5)],
   ];
   for (const [k, v] of rows) {{
     const r = document.createElement("div"); r.className = "pop-row";
@@ -567,6 +699,47 @@ function buildPopupEl(m) {{
     const vl = document.createElement("strong"); vl.textContent = v;
     r.appendChild(kl); r.appendChild(vl); box.appendChild(r);
   }}
+
+  const acts = document.createElement("div");
+  acts.className = "pop-actions";
+  const btnMon = document.createElement("a");
+  btnMon.className = "pop-btn primary";
+  btnMon.href = m.monitor_url || ("?ws=video&cam=" + encodeURIComponent(m.camera_id));
+  btnMon.target = "_top";
+  btnMon.textContent = "Hasil Pemrosesan";
+  const btnMap = document.createElement("a");
+  btnMap.className = "pop-btn";
+  const mapsUrl = String(m.maps_url || "");
+  if (mapsUrl.startsWith("https://")) {{
+    btnMap.href = mapsUrl;
+  }}
+  btnMap.target = "_blank";
+  btnMap.rel = "noopener noreferrer";
+  btnMap.textContent = "Koordinat Maps";
+  acts.appendChild(btnMon);
+  acts.appendChild(btnMap);
+  box.appendChild(acts);
+
+  const copyRow = document.createElement("div");
+  copyRow.className = "pop-copy-row";
+  const gpsTxt = m.lat.toFixed(6) + ", " + m.lon.toFixed(6);
+  const gpsSpan = document.createElement("span");
+  gpsSpan.textContent = gpsTxt;
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "pop-copy-btn";
+  copyBtn.textContent = "Salin GPS";
+  copyBtn.addEventListener("click", () => {{
+    if (navigator.clipboard && navigator.clipboard.writeText) {{
+      navigator.clipboard.writeText(gpsTxt).then(() => {{
+        copyBtn.textContent = "Tersalin!";
+        setTimeout(() => {{ copyBtn.textContent = "Salin GPS"; }}, 1800);
+      }}).catch(() => {{}});
+    }}
+  }});
+  copyRow.appendChild(gpsSpan);
+  copyRow.appendChild(copyBtn);
+  box.appendChild(copyRow);
   return box;
 }}
 
@@ -647,14 +820,22 @@ if (typeof L === "undefined") {{
       wrap.appendChild(tag);
       el.appendChild(wrap);
     }});
-    mk.bindPopup(buildPopupEl(m));
+    mk.bindPopup(buildPopupEl(m), {{
+      maxWidth: 340,
+      minWidth: 296,
+      autoPanPaddingTopLeft: [20, 20],
+      autoPanPaddingBottomRight: [24, 24],
+    }});
+    mk.on("popupclose", (ev) => {{
+      const el = ev.popup ? ev.popup.getElement() : null;
+      if (!el) return;
+      const v = el.querySelector("video");
+      if (v) v.pause();
+    }});
     if (isSel) selectedMarker = mk;
   }}
   if (bounds.length > 0) {{
-    map.fitBounds(bounds, {{ padding: [46, 56], maxZoom: 15 }});
-  }}
-  if (selectedMarker) {{
-    setTimeout(() => selectedMarker.openPopup(), 250);
+    map.fitBounds(bounds, {{ padding: [56, 86], maxZoom: 15 }});
   }}
 }}
 </script>
@@ -1003,6 +1184,9 @@ def render_landing_page(
     one_shot: OneShotSnapshot | None,
     bundle: DashboardBundle,
     *,
+    video_base_url: str | None = None,
+    get_local_video_server: Callable[[], LocalVideoServer],
+    build_remote_video_url: Callable[[str, object], str | None],
     carto_api_key: str = "",
     on_open_video: Callable[[str], None],
     on_open_compare: Callable[[str], None],
@@ -1043,7 +1227,13 @@ def render_landing_page(
         st.session_state.selected_map_camera = "bogor-kab-bappenda2"
 
     map_col, side_col = st.columns([1.85, 1.0], gap="medium")
-    markers = _camera_summary_for_map(one_shot, bundle)
+    markers = _camera_summary_for_map(
+        one_shot,
+        bundle,
+        video_base_url,
+        get_local_video_server=get_local_video_server,
+        build_remote_video_url=build_remote_video_url,
+    )
     with side_col:
         selected_cam = st.selectbox(
             "Inspeksi Titik CCTV",
@@ -1079,6 +1269,11 @@ def render_landing_page(
             on_open_video(selected_cam)
         if act2.button("Multi-Channel", width="stretch", key="landing_go_compare"):
             on_open_compare(selected_cam)
+        st.link_button(
+            f"Buka Koordinat di Google Maps ({cam_meta['lat']:.5f}, {cam_meta['lon']:.5f})",
+            cam_meta["maps_url"],
+            width="stretch",
+        )
 
     with map_col:
         map_html = build_landing_map_html(
@@ -1087,9 +1282,9 @@ def render_landing_page(
             carto_api_key=carto_api_key,
         )
         if hasattr(st, "iframe"):
-            st.iframe(map_html, height=495)
+            st.iframe(map_html, height=540)
         else:
-            components.html(map_html, height=495, scrolling=False)
+            components.html(map_html, height=540, scrolling=False)
 
 
 def render_multichannel_compare(

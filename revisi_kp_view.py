@@ -785,10 +785,15 @@ def render_playback(
 ) -> None:
     st.subheader("Playback overlay & timeline pelintasan")
     sel_cols = st.columns([1, 1], gap="medium")
+    model_options = list(MODEL_ORDER)
+    if (
+        "rk_playback_model" not in st.session_state
+        or st.session_state["rk_playback_model"] not in model_options
+    ):
+        st.session_state["rk_playback_model"] = model_options[_first_ready_model_index(bundle)]
     selected_model = sel_cols[0].selectbox(
         "Model",
-        options=list(MODEL_ORDER),
-        index=_first_ready_model_index(bundle),
+        options=model_options,
         format_func=lambda k: MODEL_LABELS.get(k, k),
         key="rk_playback_model",
     )
@@ -830,10 +835,14 @@ def render_playback(
         st.info("Tidak ada titik CCTV pada manifest overlay.")
         return
 
+    if (
+        "rk_playback_camera" not in st.session_state
+        or st.session_state["rk_playback_camera"] not in camera_options
+    ):
+        st.session_state["rk_playback_camera"] = camera_options[0]
     selected_camera = sel_cols[1].selectbox(
         "Titik CCTV",
         options=camera_options,
-        index=0,
         format_func=format_camera_label,
         key="rk_playback_camera",
     )

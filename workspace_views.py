@@ -360,6 +360,509 @@ def _camera_summary_for_map(
     return items
 
 
+_LANDING_MAP_V2_HTML = """
+<div class="atcs-lmap" id="atcsLandingMapRoot">
+  <div class="atcs-map-shell">
+    <div class="atcs-map-head">
+      <span class="atcs-map-head-title">Peta Koridor Cibinong, Kab. Bogor (5 Kanal ATCS)</span>
+      <span class="atcs-map-legend">
+        <span class="atcs-lg-item"><span class="atcs-lg-dot" style="background:#B42318;"></span>Test</span>
+        <span class="atcs-lg-item"><span class="atcs-lg-dot" style="background:#9A7426;"></span>Val</span>
+        <span class="atcs-lg-item"><span class="atcs-lg-dot" style="background:#2B5945;"></span>Train</span>
+      </span>
+    </div>
+    <div class="atcs-map-canvas" aria-label="Peta interaktif 5 titik CCTV ATCS Kabupaten Bogor"></div>
+    <div class="atcs-map-foot">Koordinat metadata Bappenda 1–3 berimpit (-6.484866, 106.835879); posisi penanda digeser kecil di dalam lingkaran putus-putus agar tiap titik tetap dapat diklik.</div>
+  </div>
+</div>
+"""
+
+_LANDING_MAP_V2_CSS = """
+.atcs-lmap {
+  --m-bg: #FFFFFF;
+  --m-surface: #F7F7F7;
+  --m-ink: #1E2124;
+  --m-muted: #595F66;
+  --m-border: #D8DCE0;
+  --m-accent: #2B5945;
+  --m-canvas: #F4F5F6;
+  --m-pop-bg: #FFFFFF;
+  --m-pop-line: #ECEEF0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--m-ink);
+  width: 100%;
+}
+.atcs-lmap.is-dark {
+  --m-bg: #1E2124;
+  --m-surface: #262A2F;
+  --m-ink: #F3F4F6;
+  --m-muted: #B3B8BE;
+  --m-border: #3A4048;
+  --m-accent: #3D8B68;
+  --m-canvas: #181A1D;
+  --m-pop-bg: #1E2124;
+  --m-pop-line: #3A4048;
+}
+.atcs-lmap * { box-sizing: border-box; }
+.atcs-lmap .atcs-map-shell { border: 1px solid var(--m-border); background: var(--m-bg); }
+.atcs-lmap .atcs-map-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--m-border);
+  background: var(--m-surface); font-size: 11.5px;
+}
+.atcs-lmap .atcs-map-head-title {
+  font-weight: 600; color: var(--m-ink); letter-spacing: 0.02em; text-transform: uppercase;
+}
+.atcs-lmap .atcs-map-legend {
+  display: inline-flex; flex-wrap: wrap; gap: 12px; color: var(--m-muted); font-size: 11px;
+}
+.atcs-lmap .atcs-lg-item { display: inline-flex; align-items: center; gap: 5px; }
+.atcs-lmap .atcs-lg-dot { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; }
+.atcs-lmap .atcs-map-canvas {
+  width: 100%; height: 455px; background: var(--m-canvas); position: relative; z-index: 1;
+}
+.atcs-lmap .atcs-map-inner {
+  width: 100%; height: 100%;
+}
+.atcs-lmap .atcs-pin-wrap {
+  display: flex; align-items: center; gap: 5px; transform: translate(-50%, -50%); white-space: nowrap;
+}
+.atcs-lmap .atcs-pin-wrap.pos-left { flex-direction: row-reverse; transform: translate(calc(-100% + 8px), -50%); }
+.atcs-lmap .atcs-pin-wrap.pos-right { flex-direction: row; transform: translate(-8px, -50%); }
+.atcs-lmap .atcs-pin-wrap.pos-bottom { flex-direction: column; transform: translate(-50%, -8px); gap: 3px; }
+.atcs-lmap .atcs-pin-dot {
+  width: 13px; height: 13px; border-radius: 9999px; border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #1E2124; flex-shrink: 0;
+}
+.atcs-lmap .atcs-pin-dot.selected { width: 16px; height: 16px; box-shadow: 0 0 0 2px #1E2124; }
+.atcs-lmap .atcs-pin-tag {
+  background: var(--m-bg); border: 1px solid var(--m-ink); color: var(--m-ink);
+  font-size: 10.5px; font-weight: 600; padding: 1px 5px; font-variant-numeric: tabular-nums;
+}
+.atcs-lmap .atcs-pin-tag.selected { background: var(--m-ink); color: var(--m-bg); }
+.atcs-lmap .leaflet-popup-content-wrapper {
+  border-radius: 0px !important; border: 1px solid var(--m-border) !important;
+  background: var(--m-pop-bg) !important; color: var(--m-ink) !important; box-shadow: none !important;
+}
+.atcs-lmap .leaflet-popup-tip { box-shadow: none !important; background: var(--m-pop-bg) !important; }
+.atcs-lmap .leaflet-control-zoom a {
+  background: var(--m-bg) !important; color: var(--m-ink) !important;
+  border-color: var(--m-border) !important; border-radius: 0px !important;
+}
+.atcs-lmap .leaflet-control-zoom a:hover { background: var(--m-surface) !important; }
+.atcs-lmap .leaflet-control-attribution {
+  background: var(--m-bg) !important; color: var(--m-muted) !important; opacity: 0.92;
+}
+.atcs-lmap .leaflet-control-attribution a { color: var(--m-accent) !important; }
+.atcs-lmap .atcs-pop-box {
+  font-size: 12px; line-height: 1.4; width: 296px; max-width: 78vw;
+  font-variant-numeric: tabular-nums; color: var(--m-ink);
+}
+.atcs-lmap .atcs-pop-title { font-weight: 700; color: var(--m-ink); margin-bottom: 2px; padding-right: 16px; }
+.atcs-lmap .atcs-pop-meta {
+  font-size: 10.5px; color: var(--m-muted); margin-bottom: 6px;
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+.atcs-lmap .atcs-pop-video-wrap {
+  background: #1E2124; border: 1px solid #D8DCE0; aspect-ratio: 16 / 10;
+  margin-bottom: 6px; overflow: hidden;
+}
+.atcs-lmap .atcs-pop-video-wrap video {
+  width: 100%; height: 100%; object-fit: contain; display: block; background: #1E2124;
+}
+.atcs-lmap .atcs-pop-video-empty { color: #D8DCE0; font-size: 11px; padding: 18px 10px; text-align: center; }
+.atcs-lmap .atcs-pop-row {
+  display: flex; justify-content: space-between; border-top: 1px solid var(--m-pop-line);
+  padding: 2px 0; font-size: 11.5px; color: var(--m-ink);
+}
+.atcs-lmap .atcs-pop-actions {
+  display: grid; grid-template-columns: 1.25fr 1fr; gap: 5px; margin-top: 7px;
+}
+.atcs-lmap .atcs-pop-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 5px 7px; font-size: 11px; font-weight: 600; text-decoration: none !important;
+  border: 1px solid var(--m-ink); color: var(--m-ink) !important; background: var(--m-bg);
+  cursor: pointer; text-align: center; border-radius: 0px; line-height: 1.25;
+}
+.atcs-lmap .atcs-pop-btn.primary { background: var(--m-ink); color: var(--m-bg) !important; }
+.atcs-lmap .atcs-pop-btn:hover {
+  background: #2B5945 !important; border-color: #2B5945 !important; color: #FFFFFF !important;
+}
+.atcs-lmap .atcs-pop-copy-row {
+  margin-top: 4px; display: flex; justify-content: space-between; align-items: center;
+  font-size: 10.5px; color: var(--m-muted);
+}
+.atcs-lmap .atcs-pop-copy-btn {
+  border: none; background: transparent; color: var(--m-accent); font-size: 10.5px;
+  font-weight: 600; cursor: pointer; text-decoration: underline; padding: 0;
+}
+.atcs-lmap .atcs-map-foot {
+  padding: 7px 12px; border-top: 1px solid var(--m-border); background: var(--m-surface);
+  font-size: 11px; color: var(--m-muted); font-variant-numeric: tabular-nums;
+}
+.atcs-lmap .atcs-svg-fallback { width: 100%; height: 100%; display: block; background: var(--m-canvas); }
+"""
+
+_LANDING_MAP_V2_JS = """
+const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+
+function ensureLeaflet() {
+  if (!document.getElementById("atcs-leaflet-css")) {
+    const link = document.createElement("link");
+    link.id = "atcs-leaflet-css";
+    link.rel = "stylesheet";
+    link.href = LEAFLET_CSS;
+    link.crossOrigin = "";
+    document.head.appendChild(link);
+  }
+  if (window.L) return Promise.resolve(true);
+  if (window.__atcsLeafletPromise) return window.__atcsLeafletPromise;
+  window.__atcsLeafletPromise = new Promise((resolve) => {
+    const existing = document.getElementById("atcs-leaflet-js");
+    if (existing) {
+      existing.addEventListener("load", () => resolve(Boolean(window.L)), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const sc = document.createElement("script");
+    sc.id = "atcs-leaflet-js";
+    sc.src = LEAFLET_JS;
+    sc.crossOrigin = "";
+    sc.onload = () => resolve(Boolean(window.L));
+    sc.onerror = () => resolve(false);
+    document.head.appendChild(sc);
+  });
+  return window.__atcsLeafletPromise;
+}
+
+function splitColor(sp) {
+  if (sp === "test") return "#B42318";
+  if (sp === "val") return "#9A7426";
+  return "#2B5945";
+}
+
+function fmtVal(v) {
+  return (v === null || v === undefined) ? "n/a" : String(v);
+}
+
+export default function(component) {
+  const { data, parentElement, setTriggerValue } = component;
+  const payload = data || {};
+  const markers = Array.isArray(payload.markers) ? payload.markers : [];
+  const selectedId = String(payload.selected || "");
+  const cartoKey = String(payload.cartoKey || "").trim();
+  const isDark = Boolean(payload.darkMode);
+
+  const root = parentElement.querySelector(".atcs-lmap");
+  const container = parentElement.querySelector(".atcs-map-canvas");
+  if (!root || !container) return;
+
+  root.classList.toggle("is-dark", isDark);
+  container.textContent = "";
+
+  let disposed = false;
+  let map = null;
+  let resizeTimer = null;
+
+  function renderSvgFallback() {
+    if (!markers.length) return;
+    const lons = markers.map((m) => m.display_lon);
+    const lats = markers.map((m) => m.display_lat);
+    const minLon = Math.min(...lons) - 0.004, maxLon = Math.max(...lons) + 0.004;
+    const minLat = Math.min(...lats) - 0.0025, maxLat = Math.max(...lats) + 0.0025;
+    const W = 760, H = 410;
+    const px = (lon) => ((lon - minLon) / (maxLon - minLon)) * (W - 100) + 50;
+    const py = (lat) => H - (((lat - minLat) / (maxLat - minLat)) * (H - 90) + 45);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("class", "atcs-svg-fallback");
+    const ring = document.createElementNS(ns, "circle");
+    ring.setAttribute("cx", String(px(106.835879)));
+    ring.setAttribute("cy", String(py(-6.484866)));
+    ring.setAttribute("r", "44");
+    ring.setAttribute("fill", "none");
+    ring.setAttribute("stroke", "#767676");
+    ring.setAttribute("stroke-dasharray", "4 4");
+    svg.appendChild(ring);
+    for (const m of markers) {
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", String(px(m.display_lon)));
+      c.setAttribute("cy", String(py(m.display_lat)));
+      c.setAttribute("r", m.camera_id === selectedId ? "9" : "7");
+      c.setAttribute("fill", splitColor(m.split));
+      c.setAttribute("stroke", isDark ? "#F3F4F6" : "#1E2124");
+      c.setAttribute("stroke-width", "1.5");
+      c.style.cursor = "pointer";
+      c.addEventListener("click", () => setTriggerValue("open_video", String(m.camera_id)));
+      svg.appendChild(c);
+      const t = document.createElementNS(ns, "text");
+      t.setAttribute("x", String(px(m.display_lon) + 12));
+      t.setAttribute("y", String(py(m.display_lat) + 4));
+      t.setAttribute("font-size", "12");
+      t.setAttribute("font-weight", "600");
+      t.setAttribute("fill", isDark ? "#F3F4F6" : "#1E2124");
+      t.textContent = m.label + " (" + String(m.split || "").toUpperCase() + ")";
+      svg.appendChild(t);
+    }
+    container.textContent = "";
+    container.appendChild(svg);
+  }
+
+  function buildPopupEl(m) {
+    const box = document.createElement("div");
+    box.className = "atcs-pop-box";
+    const t = document.createElement("div");
+    t.className = "atcs-pop-title";
+    t.textContent = m.full_name;
+    const meta = document.createElement("div");
+    meta.className = "atcs-pop-meta";
+    meta.textContent = m.split + " · " + m.resolution + " · 2 Okt 2026 " + (m.recorded_window || "");
+    box.appendChild(t);
+    box.appendChild(meta);
+
+    const vwrap = document.createElement("div");
+    vwrap.className = "atcs-pop-video-wrap";
+    const lowerRaw = String(m.raw_video_url || "").toLowerCase();
+    if (lowerRaw.startsWith("http://") || lowerRaw.startsWith("https://")) {
+      vwrap.setAttribute("data-raw-url", String(m.raw_video_url));
+      const hint = document.createElement("div");
+      hint.className = "atcs-pop-video-empty";
+      hint.textContent = "Memuat pratinjau video raw...";
+      vwrap.appendChild(hint);
+    } else {
+      const empty = document.createElement("div");
+      empty.className = "atcs-pop-video-empty";
+      empty.textContent = "Video raw belum tersedia untuk titik ini.";
+      vwrap.appendChild(empty);
+    }
+    box.appendChild(vwrap);
+
+    const rows = [
+      ["One-Shot (5 Classes)", fmtVal(m.one_shot_crossings)],
+      ["Teacher v3", fmtVal(m.teacher_crossings)],
+      ["Hybrid KD", fmtVal(m.hybrid_crossings)],
+    ];
+    for (const [k, v] of rows) {
+      const r = document.createElement("div");
+      r.className = "atcs-pop-row";
+      const kl = document.createElement("span");
+      kl.textContent = k;
+      const vl = document.createElement("strong");
+      vl.textContent = v;
+      r.appendChild(kl);
+      r.appendChild(vl);
+      box.appendChild(r);
+    }
+
+    const acts = document.createElement("div");
+    acts.className = "atcs-pop-actions";
+    const btnMon = document.createElement("button");
+    btnMon.type = "button";
+    btnMon.className = "atcs-pop-btn primary";
+    btnMon.textContent = "Hasil Pemrosesan";
+    btnMon.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const popVid = box.querySelector("video");
+      if (popVid) popVid.pause();
+      setTriggerValue("open_video", String(m.camera_id));
+    });
+    const btnMap = document.createElement("a");
+    btnMap.className = "atcs-pop-btn";
+    const mapsUrl = String(m.maps_url || "");
+    if (mapsUrl.startsWith("https://")) btnMap.href = mapsUrl;
+    btnMap.target = "_blank";
+    btnMap.rel = "noopener noreferrer";
+    btnMap.textContent = "Koordinat Maps";
+    acts.appendChild(btnMon);
+    acts.appendChild(btnMap);
+    box.appendChild(acts);
+
+    const copyRow = document.createElement("div");
+    copyRow.className = "atcs-pop-copy-row";
+    const gpsTxt = Number(m.lat).toFixed(6) + ", " + Number(m.lon).toFixed(6);
+    const gpsSpan = document.createElement("span");
+    gpsSpan.textContent = gpsTxt;
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "atcs-pop-copy-btn";
+    copyBtn.textContent = "Salin GPS";
+    copyBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(gpsTxt).then(() => {
+          copyBtn.textContent = "Tersalin!";
+          setTimeout(() => { copyBtn.textContent = "Salin GPS"; }, 1800);
+        }).catch(() => {});
+      }
+    });
+    copyRow.appendChild(gpsSpan);
+    copyRow.appendChild(copyBtn);
+    box.appendChild(copyRow);
+    return box;
+  }
+
+  ensureLeaflet().then((ok) => {
+    if (disposed) return;
+    if (!ok || !window.L) {
+      renderSvgFallback();
+      return;
+    }
+    const L = window.L;
+    if (container.__atcsLeafletMap) {
+      try { container.__atcsLeafletMap.remove(); } catch (_) {}
+      container.__atcsLeafletMap = null;
+    }
+    const mapNode = document.createElement("div");
+    mapNode.className = "atcs-map-inner";
+    container.textContent = "";
+    container.appendChild(mapNode);
+    map = L.map(mapNode, { zoomControl: false, scrollWheelZoom: false });
+    L.control.zoom({ position: "bottomleft" }).addTo(map);
+    container.__atcsLeafletMap = map;
+    if (cartoKey) {
+      const styleName = isDark ? "dark_all" : "light_all";
+      L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/" + styleName + "/{z}/{x}/{y}{r}.png?apikey=" + encodeURIComponent(cartoKey),
+        { attribution: "&copy; OpenStreetMap contributors &copy; CARTO", maxZoom: 19 }
+      ).addTo(map);
+    } else {
+      const baseName = isDark ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+      const refName = isDark ? "World_Dark_Gray_Reference" : "World_Light_Gray_Reference";
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + baseName + "/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors", maxZoom: 16 }
+      ).addTo(map);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + refName + "/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "", maxZoom: 16, opacity: 0.85 }
+      ).addTo(map);
+    }
+
+    L.circle([-6.484866, 106.835879], {
+      radius: 260,
+      color: "#595F66",
+      weight: 1.2,
+      dashArray: "4 4",
+      fillColor: "#1E2124",
+      fillOpacity: 0.04,
+    }).addTo(map);
+
+    const bounds = [];
+    for (const m of markers) {
+      bounds.push([m.display_lat, m.display_lon]);
+      if (m.shared_anchor) {
+        L.polyline([[m.lat, m.lon], [m.display_lat, m.display_lon]], {
+          color: "#767676",
+          weight: 1,
+          dashArray: "2 3",
+        }).addTo(map);
+      }
+      const isSel = m.camera_id === selectedId;
+      const icon = L.divIcon({ className: "", html: "", iconSize: [0, 0] });
+      const mk = L.marker([m.display_lat, m.display_lon], { icon }).addTo(map);
+      mk.on("add", () => {
+        const el = mk.getElement();
+        if (!el) return;
+        const wrap = document.createElement("div");
+        const posCls = m.label_pos ? (" pos-" + m.label_pos) : " pos-right";
+        wrap.className = "atcs-pin-wrap" + posCls;
+        const dot = document.createElement("span");
+        dot.className = "atcs-pin-dot" + (isSel ? " selected" : "");
+        dot.style.background = splitColor(m.split);
+        const tag = document.createElement("span");
+        tag.className = "atcs-pin-tag" + (isSel ? " selected" : "");
+        tag.textContent = m.label;
+        wrap.appendChild(dot);
+        wrap.appendChild(tag);
+        el.appendChild(wrap);
+      });
+      mk.bindPopup(buildPopupEl(m), {
+        maxWidth: 340,
+        minWidth: 296,
+        autoPanPaddingTopLeft: [28, 28],
+        autoPanPaddingBottomRight: [28, 86],
+      });
+      mk.on("popupopen", (ev) => {
+        const el = ev.popup ? ev.popup.getElement() : null;
+        if (!el) return;
+        const vwrap = el.querySelector(".atcs-pop-video-wrap[data-raw-url]");
+        if (!vwrap || vwrap.querySelector("video")) return;
+        const rawUrl = vwrap.getAttribute("data-raw-url") || "";
+        const lower = rawUrl.toLowerCase();
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) return;
+        const vid = document.createElement("video");
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.muted = true;
+        vid.preload = "metadata";
+        vid.crossOrigin = "anonymous";
+        vid.src = rawUrl;
+        vwrap.textContent = "";
+        vwrap.appendChild(vid);
+      });
+      mk.on("popupclose", (ev) => {
+        const el = ev.popup ? ev.popup.getElement() : null;
+        if (!el) return;
+        const v = el.querySelector("video");
+        if (v) {
+          v.pause();
+          v.removeAttribute("src");
+          v.load();
+          const vwrap = v.parentElement;
+          if (vwrap && vwrap.hasAttribute("data-raw-url")) {
+            const hint = document.createElement("div");
+            hint.className = "atcs-pop-video-empty";
+            hint.textContent = "Memuat pratinjau video raw...";
+            vwrap.textContent = "";
+            vwrap.appendChild(hint);
+          }
+        }
+      });
+    }
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [56, 86], maxZoom: 15 });
+    }
+    resizeTimer = setTimeout(() => {
+      if (!disposed && map) map.invalidateSize();
+    }, 150);
+  });
+
+  return () => {
+    disposed = true;
+    if (resizeTimer) {
+      clearTimeout(resizeTimer);
+      resizeTimer = null;
+    }
+    if (map) {
+      try { map.remove(); } catch (_) {}
+      map = null;
+    }
+    if (container.__atcsLeafletMap) {
+      try { container.__atcsLeafletMap.remove(); } catch (_) {}
+      container.__atcsLeafletMap = null;
+    }
+    container.textContent = "";
+  };
+}
+"""
+
+_LANDING_MAP_COMPONENT = (
+    st.components.v2.component(
+        "atcs_landing_map",
+        html=_LANDING_MAP_V2_HTML,
+        css=_LANDING_MAP_V2_CSS,
+        js=_LANDING_MAP_V2_JS,
+        isolate_styles=False,
+    )
+    if hasattr(getattr(st, "components", None), "v2")
+    else None
+)
+
+
 def build_landing_map_html(
     markers: list[dict[str, Any]],
     selected_camera_id: str,
@@ -1298,7 +1801,6 @@ def render_landing_page(
             options=list(CAMERA_IDS),
             index=CAMERA_IDS.index(st.session_state.selected_map_camera),
             format_func=format_camera_label,
-            key="landing_cam_select",
         )
         st.session_state.selected_map_camera = selected_cam
         cam_meta = next(c for c in markers if c["camera_id"] == selected_cam)
@@ -1335,16 +1837,33 @@ def render_landing_page(
         )
 
     with map_col:
-        map_html = build_landing_map_html(
-            markers,
-            st.session_state.selected_map_camera,
-            carto_api_key=carto_api_key,
-            dark_mode=dark_mode,
-        )
-        if hasattr(st, "iframe"):
-            st.iframe(map_html, height=540)
+        if _LANDING_MAP_COMPONENT is not None:
+            map_result = _LANDING_MAP_COMPONENT(
+                data={
+                    "markers": markers,
+                    "selected": st.session_state.selected_map_camera,
+                    "cartoKey": carto_api_key.strip(),
+                    "darkMode": bool(dark_mode),
+                },
+                key="atcs_landing_map_v2",
+                width="stretch",
+                height="content",
+                on_open_video_change=lambda: None,
+            )
+            clicked_cam = map_result.get("open_video") if map_result is not None else None
+            if isinstance(clicked_cam, str) and clicked_cam in CAMERA_IDS:
+                on_open_video(clicked_cam)
         else:
-            components.html(map_html, height=540, scrolling=False)
+            map_html = build_landing_map_html(
+                markers,
+                st.session_state.selected_map_camera,
+                carto_api_key=carto_api_key,
+                dark_mode=dark_mode,
+            )
+            if hasattr(st, "iframe"):
+                st.iframe(map_html, height=540)
+            else:
+                components.html(map_html, height=540, scrolling=False)
 
     st.markdown("#### Kronologi Perekaman (2 Oktober 2026 · Berurutan, Bukan Live Streaming)")
     chrono_rows = [

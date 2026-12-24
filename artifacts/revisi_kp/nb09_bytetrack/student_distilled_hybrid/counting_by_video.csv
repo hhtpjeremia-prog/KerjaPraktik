@@ -1,6 +1,6 @@
 video_stem,camera_id,split,crossings_counted,Standar,TidakStandar,tracks_total,frames_processed,fps,duration_seconds,inference_fps,ms_per_frame
-atcs_bogor-kab-bappenda1_20261002_185759,bogor-kab-bappenda1,train,129,42532,15563,843,7500,24.999,600.018,89.72,11.15
-atcs_bogor-kab-bappenda2_20261002_190817,bogor-kab-bappenda2,test,84,59034,20703,1636,7500,24.999,600.016,93.68,10.67
-atcs_bogor-kab-bappenda3_20261002_191842,bogor-kab-bappenda3,train,64,80019,33716,1487,7500,24.999,600.015,87.84,11.38
-atcs_bogor-kab-pdam2_20261002_192854,bogor-kab-pdam2,test,61,77560,11892,1229,7475,24.917,600.0,90.37,11.07
-atcs_bogor-kab-pemda2_20261002_193906,bogor-kab-pemda2,val,161,43163,26162,1814,3920,25.0,313.602,91.0,10.99
+atcs_bogor-kab-bappenda1_20261002_185759,bogor-kab-bappenda1,train,129,85120,31123,1639,15000,24.999,600.018,46.44,21.53
+atcs_bogor-kab-bappenda2_20261002_190817,bogor-kab-bappenda2,test,104,118086,41386,2870,15000,24.999,600.016,45.86,21.81
+atcs_bogor-kab-bappenda3_20261002_191842,bogor-kab-bappenda3,train,75,159978,67423,2676,15000,24.999,600.015,47.7,20.97
+atcs_bogor-kab-pdam2_20261002_192854,bogor-kab-pdam2,test,68,154990,23784,2136,14950,24.917,600.0,53.42,18.72
+atcs_bogor-kab-pemda2_20261002_193906,bogor-kab-pemda2,val,172,86224,52429,3588,7839,25.0,313.602,52.38,19.09

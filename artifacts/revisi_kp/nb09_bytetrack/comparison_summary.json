@@ -2,215 +2,215 @@
   "models": {
     "teacher_v3": {
       "model_label": "Teacher v3 (Grounding DINO-tiny)",
-      "line_crossings_counted_test": 206,
-      "line_crossings_all_videos": 506,
-      "tracks_total": 4529,
-      "raw_detections": 671800,
-      "frames_processed": 33895,
-      "inference_fps": 3.63,
-      "ms_per_frame": 277.23,
+      "line_crossings_counted_test": 270,
+      "line_crossings_all_videos": 595,
+      "tracks_total": 5859,
+      "raw_detections": 1342892,
+      "frames_processed": 67789,
+      "inference_fps": 3.58,
+      "ms_per_frame": 280.52,
       "class_counts": {
-        "Standar": 303887,
-        "TidakStandar": 118871
+        "Standar": 607670,
+        "TidakStandar": 237641
       }
     },
     "student_baseline": {
       "model_label": "Student Baseline (YOLO11n)",
-      "line_crossings_counted_test": 135,
-      "line_crossings_all_videos": 483,
-      "tracks_total": 6860,
-      "raw_detections": 506073,
-      "frames_processed": 33895,
-      "inference_fps": 61.43,
-      "ms_per_frame": 17.17,
+      "line_crossings_counted_test": 157,
+      "line_crossings_all_videos": 527,
+      "tracks_total": 12429,
+      "raw_detections": 1011735,
+      "frames_processed": 67789,
+      "inference_fps": 66.4,
+      "ms_per_frame": 16.34,
       "class_counts": {
-        "Standar": 278802,
-        "TidakStandar": 101021
+        "Standar": 557204,
+        "TidakStandar": 202005
       }
     },
     "student_distilled": {
       "model_label": "Student Distilled — Response-Only KD (YOLO11n)",
-      "line_crossings_counted_test": 118,
-      "line_crossings_all_videos": 412,
-      "tracks_total": 6194,
-      "raw_detections": 463923,
-      "frames_processed": 33895,
-      "inference_fps": 69.75,
-      "ms_per_frame": 15.3,
+      "line_crossings_counted_test": 144,
+      "line_crossings_all_videos": 454,
+      "tracks_total": 11122,
+      "raw_detections": 928011,
+      "frames_processed": 67789,
+      "inference_fps": 58.7,
+      "ms_per_frame": 17.35,
       "class_counts": {
-        "Standar": 289261,
-        "TidakStandar": 91039
+        "Standar": 578346,
+        "TidakStandar": 182112
       }
     },
     "student_distilled_feature_only": {
       "model_label": "Student Distilled — Feature-Only KD (YOLO11n)",
-      "line_crossings_counted_test": 73,
-      "line_crossings_all_videos": 280,
-      "tracks_total": 6270,
-      "raw_detections": 603831,
-      "frames_processed": 33895,
-      "inference_fps": 91.21,
-      "ms_per_frame": 10.97,
+      "line_crossings_counted_test": 89,
+      "line_crossings_all_videos": 322,
+      "tracks_total": 11167,
+      "raw_detections": 1207270,
+      "frames_processed": 67789,
+      "inference_fps": 66.38,
+      "ms_per_frame": 16.36,
       "class_counts": {
-        "Standar": 333664,
-        "TidakStandar": 76977
+        "Standar": 667069,
+        "TidakStandar": 153809
       }
     },
     "student_distilled_hybrid": {
       "model_label": "Student Distilled — Hybrid Feature+Response KD (YOLO11n)",
-      "line_crossings_counted_test": 145,
-      "line_crossings_all_videos": 499,
-      "tracks_total": 7009,
-      "raw_detections": 518120,
-      "frames_processed": 33895,
-      "inference_fps": 90.52,
-      "ms_per_frame": 11.05,
+      "line_crossings_counted_test": 172,
+      "line_crossings_all_videos": 548,
+      "tracks_total": 12909,
+      "raw_detections": 1036284,
+      "frames_processed": 67789,
+      "inference_fps": 49.16,
+      "ms_per_frame": 20.42,
       "class_counts": {
-        "Standar": 302308,
-        "TidakStandar": 108036
+        "Standar": 604398,
+        "TidakStandar": 216145
       }
     }
   },
   "per_camera_crossings": {
     "bogor-kab-bappenda1": {
-      "teacher_v3": 144,
-      "student_baseline": 156,
-      "student_distilled": 123,
-      "student_distilled_feature_only": 96,
+      "teacher_v3": 155,
+      "student_baseline": 164,
+      "student_distilled": 128,
+      "student_distilled_feature_only": 113,
       "student_distilled_hybrid": 129
     },
     "bogor-kab-bappenda2": {
-      "teacher_v3": 104,
-      "student_baseline": 80,
-      "student_distilled": 77,
-      "student_distilled_feature_only": 44,
-      "student_distilled_hybrid": 84
+      "teacher_v3": 155,
+      "student_baseline": 103,
+      "student_distilled": 96,
+      "student_distilled_feature_only": 49,
+      "student_distilled_hybrid": 104
     },
     "bogor-kab-bappenda3": {
-      "teacher_v3": 64,
-      "student_baseline": 51,
-      "student_distilled": 49,
-      "student_distilled_feature_only": 33,
-      "student_distilled_hybrid": 64
+      "teacher_v3": 75,
+      "student_baseline": 70,
+      "student_distilled": 54,
+      "student_distilled_feature_only": 41,
+      "student_distilled_hybrid": 75
     },
     "bogor-kab-pdam2": {
-      "teacher_v3": 102,
-      "student_baseline": 55,
-      "student_distilled": 41,
-      "student_distilled_feature_only": 29,
-      "student_distilled_hybrid": 61
+      "teacher_v3": 115,
+      "student_baseline": 54,
+      "student_distilled": 48,
+      "student_distilled_feature_only": 40,
+      "student_distilled_hybrid": 68
     },
     "bogor-kab-pemda2": {
-      "teacher_v3": 92,
-      "student_baseline": 141,
-      "student_distilled": 122,
-      "student_distilled_feature_only": 78,
-      "student_distilled_hybrid": 161
+      "teacher_v3": 95,
+      "student_baseline": 136,
+      "student_distilled": 128,
+      "student_distilled_feature_only": 79,
+      "student_distilled_hybrid": 172
     }
   },
   "student_vs_teacher_mimicry": {
     "student_baseline": {
-      "count_mae_vs_teacher": 29.0,
+      "count_mae_vs_teacher": 33.6,
       "signed_delta_by_camera": {
-        "bogor-kab-bappenda1": 12,
-        "bogor-kab-bappenda2": -24,
-        "bogor-kab-bappenda3": -13,
-        "bogor-kab-pdam2": -47,
-        "bogor-kab-pemda2": 49
+        "bogor-kab-bappenda1": 9,
+        "bogor-kab-bappenda2": -52,
+        "bogor-kab-bappenda3": -5,
+        "bogor-kab-pdam2": -61,
+        "bogor-kab-pemda2": 41
       },
       "abs_delta_by_camera": {
-        "bogor-kab-bappenda1": 12,
-        "bogor-kab-bappenda2": 24,
-        "bogor-kab-bappenda3": 13,
-        "bogor-kab-pdam2": 47,
-        "bogor-kab-pemda2": 49
+        "bogor-kab-bappenda1": 9,
+        "bogor-kab-bappenda2": 52,
+        "bogor-kab-bappenda3": 5,
+        "bogor-kab-pdam2": 61,
+        "bogor-kab-pemda2": 41
       },
       "temporal_agreement": {
         "tolerance_seconds": 2.0,
-        "teacher_events": 506,
-        "student_events": 483,
-        "matched_events": 372,
-        "temporal_recall": 0.7352,
-        "temporal_precision": 0.7702,
-        "temporal_f1": 0.7523
+        "teacher_events": 595,
+        "student_events": 527,
+        "matched_events": 425,
+        "temporal_recall": 0.7143,
+        "temporal_precision": 0.8065,
+        "temporal_f1": 0.7576
       }
     },
     "student_distilled": {
-      "count_mae_vs_teacher": 30.8,
+      "count_mae_vs_teacher": 41.4,
       "signed_delta_by_camera": {
-        "bogor-kab-bappenda1": -21,
-        "bogor-kab-bappenda2": -27,
-        "bogor-kab-bappenda3": -15,
-        "bogor-kab-pdam2": -61,
-        "bogor-kab-pemda2": 30
+        "bogor-kab-bappenda1": -27,
+        "bogor-kab-bappenda2": -59,
+        "bogor-kab-bappenda3": -21,
+        "bogor-kab-pdam2": -67,
+        "bogor-kab-pemda2": 33
       },
       "abs_delta_by_camera": {
-        "bogor-kab-bappenda1": 21,
-        "bogor-kab-bappenda2": 27,
-        "bogor-kab-bappenda3": 15,
-        "bogor-kab-pdam2": 61,
-        "bogor-kab-pemda2": 30
+        "bogor-kab-bappenda1": 27,
+        "bogor-kab-bappenda2": 59,
+        "bogor-kab-bappenda3": 21,
+        "bogor-kab-pdam2": 67,
+        "bogor-kab-pemda2": 33
       },
       "temporal_agreement": {
         "tolerance_seconds": 2.0,
-        "teacher_events": 506,
-        "student_events": 412,
-        "matched_events": 345,
-        "temporal_recall": 0.6818,
-        "temporal_precision": 0.8374,
-        "temporal_f1": 0.7516
+        "teacher_events": 595,
+        "student_events": 454,
+        "matched_events": 390,
+        "temporal_recall": 0.6555,
+        "temporal_precision": 0.859,
+        "temporal_f1": 0.7436
       }
     },
     "student_distilled_feature_only": {
-      "count_mae_vs_teacher": 45.2,
+      "count_mae_vs_teacher": 54.6,
       "signed_delta_by_camera": {
-        "bogor-kab-bappenda1": -48,
-        "bogor-kab-bappenda2": -60,
-        "bogor-kab-bappenda3": -31,
-        "bogor-kab-pdam2": -73,
-        "bogor-kab-pemda2": -14
+        "bogor-kab-bappenda1": -42,
+        "bogor-kab-bappenda2": -106,
+        "bogor-kab-bappenda3": -34,
+        "bogor-kab-pdam2": -75,
+        "bogor-kab-pemda2": -16
       },
       "abs_delta_by_camera": {
-        "bogor-kab-bappenda1": 48,
-        "bogor-kab-bappenda2": 60,
-        "bogor-kab-bappenda3": 31,
-        "bogor-kab-pdam2": 73,
-        "bogor-kab-pemda2": 14
+        "bogor-kab-bappenda1": 42,
+        "bogor-kab-bappenda2": 106,
+        "bogor-kab-bappenda3": 34,
+        "bogor-kab-pdam2": 75,
+        "bogor-kab-pemda2": 16
       },
       "temporal_agreement": {
         "tolerance_seconds": 2.0,
-        "teacher_events": 506,
-        "student_events": 280,
-        "matched_events": 251,
-        "temporal_recall": 0.496,
-        "temporal_precision": 0.8964,
-        "temporal_f1": 0.6387
+        "teacher_events": 595,
+        "student_events": 322,
+        "matched_events": 297,
+        "temporal_recall": 0.4992,
+        "temporal_precision": 0.9224,
+        "temporal_f1": 0.6478
       }
     },
     "student_distilled_hybrid": {
-      "count_mae_vs_teacher": 29.0,
+      "count_mae_vs_teacher": 40.2,
       "signed_delta_by_camera": {
-        "bogor-kab-bappenda1": -15,
-        "bogor-kab-bappenda2": -20,
+        "bogor-kab-bappenda1": -26,
+        "bogor-kab-bappenda2": -51,
         "bogor-kab-bappenda3": 0,
-        "bogor-kab-pdam2": -41,
-        "bogor-kab-pemda2": 69
+        "bogor-kab-pdam2": -47,
+        "bogor-kab-pemda2": 77
       },
       "abs_delta_by_camera": {
-        "bogor-kab-bappenda1": 15,
-        "bogor-kab-bappenda2": 20,
+        "bogor-kab-bappenda1": 26,
+        "bogor-kab-bappenda2": 51,
         "bogor-kab-bappenda3": 0,
-        "bogor-kab-pdam2": 41,
-        "bogor-kab-pemda2": 69
+        "bogor-kab-pdam2": 47,
+        "bogor-kab-pemda2": 77
       },
       "temporal_agreement": {
         "tolerance_seconds": 2.0,
-        "teacher_events": 506,
-        "student_events": 499,
-        "matched_events": 383,
-        "temporal_recall": 0.7569,
-        "temporal_precision": 0.7675,
-        "temporal_f1": 0.7622
+        "teacher_events": 595,
+        "student_events": 548,
+        "matched_events": 433,
+        "temporal_recall": 0.7277,
+        "temporal_precision": 0.7901,
+        "temporal_f1": 0.7577
       }
     }
   }

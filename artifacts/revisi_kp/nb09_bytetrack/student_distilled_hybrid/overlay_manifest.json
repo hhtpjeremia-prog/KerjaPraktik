@@ -6,7 +6,7 @@
     "overlay_path": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda1_overlay.mp4",
     "overlay_path_with_standar": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda1_overlay_with_standar.mp4",
     "overlay_h264": true,
-    "fps": 12.5,
+    "fps": 24.999,
     "duration_seconds": 600.018,
     "counting_line": {
       "y": 414.72,
@@ -25,7 +25,7 @@
     "overlay_path": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda2_overlay.mp4",
     "overlay_path_with_standar": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda2_overlay_with_standar.mp4",
     "overlay_h264": true,
-    "fps": 12.5,
+    "fps": 24.999,
     "duration_seconds": 600.016,
     "counting_line": {
       "y": 345.6,
@@ -44,7 +44,7 @@
     "overlay_path": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda3_overlay.mp4",
     "overlay_path_with_standar": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-bappenda3_overlay_with_standar.mp4",
     "overlay_h264": true,
-    "fps": 12.5,
+    "fps": 24.999,
     "duration_seconds": 600.015,
     "counting_line": {
       "y": 345.6,
@@ -63,7 +63,7 @@
     "overlay_path": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-pdam2_overlay.mp4",
     "overlay_path_with_standar": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-pdam2_overlay_with_standar.mp4",
     "overlay_h264": true,
-    "fps": 12.458,
+    "fps": 24.917,
     "duration_seconds": 600.0,
     "counting_line": {
       "y": 259.2,
@@ -82,7 +82,7 @@
     "overlay_path": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-pemda2_overlay.mp4",
     "overlay_path_with_standar": "outputs/nb09_bytetrack/student_distilled_hybrid/overlays/bogor-kab-pemda2_overlay_with_standar.mp4",
     "overlay_h264": true,
-    "fps": 12.5,
+    "fps": 25.0,
     "duration_seconds": 313.602,
     "counting_line": {
       "y": 345.6,

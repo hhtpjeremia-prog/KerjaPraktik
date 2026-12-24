@@ -4,37 +4,37 @@
   "counted_splits": [
     "test"
   ],
-  "line_crossings_counted": 206,
-  "line_crossings_all_videos": 506,
+  "line_crossings_counted": 270,
+  "line_crossings_all_videos": 595,
   "videos_counted": 2,
   "videos_found": 5,
-  "frames_processed": 33895,
-  "tracks_total": 4529,
-  "raw_detections": 671800,
-  "mean_inference_fps": 3.63,
-  "mean_ms_per_frame": 277.23,
+  "frames_processed": 67789,
+  "tracks_total": 5859,
+  "raw_detections": 1342892,
+  "mean_inference_fps": 3.58,
+  "mean_ms_per_frame": 280.52,
   "selected_thresholds": {
     "Standar": 0.25,
     "TidakStandar": 0.25
   },
   "class_counts": {
-    "Standar": 303887,
-    "TidakStandar": 118871
+    "Standar": 607670,
+    "TidakStandar": 237641
   },
   "counting_totals": {
-    "test": 206,
-    "all_videos": 506,
+    "test": 270,
+    "all_videos": 595,
     "by_split": {
-      "train": 208,
-      "test": 206,
-      "val": 92
+      "train": 230,
+      "test": 270,
+      "val": 95
     },
     "by_camera": {
-      "bogor-kab-bappenda1": 144,
-      "bogor-kab-bappenda2": 104,
-      "bogor-kab-bappenda3": 64,
-      "bogor-kab-pdam2": 102,
-      "bogor-kab-pemda2": 92
+      "bogor-kab-bappenda1": 155,
+      "bogor-kab-bappenda2": 155,
+      "bogor-kab-bappenda3": 75,
+      "bogor-kab-pdam2": 115,
+      "bogor-kab-pemda2": 95
     }
   }
 }

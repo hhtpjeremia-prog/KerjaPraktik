@@ -13,13 +13,25 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_OUTPUT = PROJECT_ROOT / "pseudo-labelingMethods" / "output"
 DST_ARTIFACTS = DEPLOY_ROOT / "artifacts"
 DEFAULT_REVISI_KP_ROOT = PROJECT_ROOT / "Knowledge-DistillationMethods"
-REVISI_KP_MODELS = ("teacher_v3", "student_baseline", "student_distilled")
+REVISI_KP_MODELS = (
+    "teacher_v3",
+    "student_baseline",
+    "student_distilled",
+    "student_distilled_feature_only",
+    "student_distilled_hybrid",
+)
 REVISI_KP_CURVE_SUBPATHS = (
     Path("student_baseline_shared_hitl_v2_yolo11n_cosine_full60_v1")
     / "shared_hitl_v2_supervised_cosine_full60"
     / "results.csv",
     Path("student_distilled_shared_hitl_v2_yolo11n_fullkd_cosine_full60_v1")
     / "shared_hitl_v2_offline_dino_kd_full1191_cosine_full60"
+    / "results.csv",
+    Path("student_distilled_feature_only_kd_yolo11n_v1")
+    / "shared_hitl_v2_feature_only_kd_full1191_cosine_full60"
+    / "results.csv",
+    Path("student_distilled_hybrid_feature_kd_yolo11n_v1")
+    / "shared_hitl_v2_hybrid_feature_kd_full1191_cosine_full60"
     / "results.csv",
     Path("teacher_dino_v3") / "train_progress.jsonl",
 )

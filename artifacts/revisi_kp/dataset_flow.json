@@ -1,0 +1,231 @@
+{
+  "source_policy": "Precomputed directly from outputs/nb01, pseudo_labels, pseudo_labels_hitl_v2, shared_split_hitl_v2_1191_345_254",
+  "cameras": [
+    {
+      "camera_id": "bogor-kab-bappenda1",
+      "label": "Bappenda 1",
+      "split": "train",
+      "note": "Arah Kantor Bupati"
+    },
+    {
+      "camera_id": "bogor-kab-bappenda3",
+      "label": "Bappenda 3",
+      "split": "train",
+      "note": "Arah Cibinong"
+    },
+    {
+      "camera_id": "bogor-kab-pemda2",
+      "label": "Pemda 2",
+      "split": "val",
+      "note": "Validasi & pemilihan checkpoint"
+    },
+    {
+      "camera_id": "bogor-kab-bappenda2",
+      "label": "Bappenda 2",
+      "split": "test",
+      "note": "Uji holdout (rare-event challenge)"
+    },
+    {
+      "camera_id": "bogor-kab-pdam2",
+      "label": "PDAM 2",
+      "split": "test",
+      "note": "Uji holdout (rare-event challenge)"
+    }
+  ],
+  "pipeline_steps": [
+    {
+      "step": 1,
+      "name": "Akuisisi 5 CCTV ATCS",
+      "detail": "5 rekaman malam (~67.790 frame total, ~25 fps) dari Dishub Kab. Bogor via Diskominfo."
+    },
+    {
+      "step": 2,
+      "name": "Poligon ROI & Sampling",
+      "detail": "Pemotongan area jalan per kamera + sampling temporal & deduplikasi dHash (8×9) + SSIM."
+    },
+    {
+      "step": 3,
+      "name": "Wave 0 — Anotasi Manual (Gold)",
+      "detail": "528 frame awal (195 train, 79 val, 254 test) + kotak pantulan aspal (1.706 background)."
+    },
+    {
+      "step": 4,
+      "name": "HITL Putaran 1 (Train)",
+      "detail": "Teacher v1 memberi proposal 278 frame → 277 frame terkurasi manusia untuk melatih Teacher v2."
+    },
+    {
+      "step": 5,
+      "name": "HITL Putaran 2 (Train + Val)",
+      "detail": "Teacher v2 memberi proposal 992 frame (726 train + 266 val) → 985 frame terkurasi untuk Teacher v3."
+    },
+    {
+      "step": 6,
+      "name": "Shared Split Final",
+      "detail": "1.790 frame (1.191 train / 345 val / 254 test) dipakai bersama oleh Teacher v3 & seluruh 4 Student YOLO11n."
+    }
+  ],
+  "gold_split": [
+    {
+      "split": "train",
+      "cameras": "bogor-kab-bappenda1, bogor-kab-bappenda3",
+      "frames": 195,
+      "Standar": 423,
+      "TidakStandar": 904,
+      "PantulanCahaya_bg": 710
+    },
+    {
+      "split": "val",
+      "cameras": "bogor-kab-pemda2",
+      "frames": 79,
+      "Standar": 466,
+      "TidakStandar": 569,
+      "PantulanCahaya_bg": 167
+    },
+    {
+      "split": "test",
+      "cameras": "bogor-kab-bappenda2, bogor-kab-pdam2",
+      "frames": 254,
+      "Standar": 744,
+      "TidakStandar": 1409,
+      "PantulanCahaya_bg": 829
+    }
+  ],
+  "shared_split": {
+    "split_frame_counts": {
+      "train": 1191,
+      "val": 345,
+      "test": 254
+    },
+    "source_frame_counts": {
+      "train": {
+        "gold": 195,
+        "hitl_v1": 277,
+        "hitl_v2": 719
+      },
+      "val": {
+        "gold": 79,
+        "hitl_v1": 0,
+        "hitl_v2": 266
+      },
+      "test": {
+        "gold": 254,
+        "hitl_v1": 0,
+        "hitl_v2": 0
+      }
+    },
+    "split_summaries": {
+      "train": {
+        "frames": 1191,
+        "boxes": {
+          "Standar": 6056,
+          "TidakStandar": 3412
+        }
+      },
+      "val": {
+        "frames": 345,
+        "boxes": {
+          "Standar": 3506,
+          "TidakStandar": 1767
+        }
+      },
+      "test": {
+        "frames": 254,
+        "boxes": {
+          "Standar": 744,
+          "TidakStandar": 1409
+        }
+      }
+    },
+    "test_policy": "gold_test_only; evaluate final checkpoint only"
+  },
+  "hitl_r1": {
+    "store": {
+      "total_frames": 278,
+      "status_counts": {
+        "unknown": 278
+      },
+      "box_origin_counts": {
+        "pseudo": 897,
+        "edited": 1046,
+        "manual": 242
+      },
+      "deleted_boxes": 80,
+      "active_boxes": 2105,
+      "class_counts": {
+        "TidakStandar": 802,
+        "Standar": 1303
+      }
+    },
+    "curated_frames": 277,
+    "curated_summary": {
+      "exported_frames": 277,
+      "frames_by_status": {
+        "human_reviewed": 277,
+        "empty_excluded": 1
+      },
+      "boxes_by_class": {
+        "Standar": 1303,
+        "TidakStandar": 802
+      },
+      "boxes_by_source": {
+        "pseudo": 834,
+        "edited": 1041,
+        "manual": 230
+      }
+    }
+  },
+  "hitl_r2": {
+    "store": {
+      "total_frames": 992,
+      "status_counts": {
+        "unknown": 992
+      },
+      "box_origin_counts": {
+        "pseudo": 7698,
+        "edited": 2921,
+        "manual": 310
+      },
+      "deleted_boxes": 655,
+      "active_boxes": 10274,
+      "class_counts": {
+        "TidakStandar": 2904,
+        "Standar": 7370
+      }
+    },
+    "curated_frames": 985,
+    "curated_summary": {
+      "exported_frames": 985,
+      "frames_by_status": {
+        "human_reviewed": 985,
+        "rejected_excluded": 7
+      },
+      "boxes_by_class": {
+        "Standar": 7370,
+        "TidakStandar": 2904
+      },
+      "boxes_by_source": {
+        "pseudo": 7095,
+        "edited": 2905,
+        "manual": 274
+      }
+    }
+  },
+  "unlabeled_pools": {
+    "unlabeled_train": {
+      "frames": 279,
+      "summary": {}
+    },
+    "unlabeled_train_r2": {
+      "frames": 121,
+      "summary": {}
+    },
+    "unlabeled_val_r2": {
+      "frames": 266,
+      "summary": {}
+    },
+    "unlabeled_train_hitl_v2": {
+      "frames": 726,
+      "summary": {}
+    }
+  }
+}

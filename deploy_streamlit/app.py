@@ -188,7 +188,7 @@ def main() -> None:
         st.divider()
         st.toggle("Night Mode", key="night_mode")
         video_base_url = resolve_video_base_url()
-        st.caption("Data: 5 titik CCTV ATCS Kab. Bogor (rekaman malam ~25 fps).")
+        st.caption("Arsip rekaman 2 Okt 2026 (18:57–19:44 WIB), bukan live streaming.")
         st.caption("Open-source credits tercantum di `CREDITS.md`.")
 
     one_shot = load_cached_counting_snapshot()
@@ -233,8 +233,9 @@ def main() -> None:
 
     if workspace == NAV_VIDEO:
         st.markdown(
-            '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.3 · PEMANTAUAN VIDEO</div>'
-            '<div class="pl-page-title">Pemutar Overlay &amp; Bukti Crop</div>',
+            '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.3 · PEMUTARAN REKAMAN (OFFLINE)</div>'
+            '<div class="pl-page-title">Pemutar Overlay &amp; Bukti Crop</div>'
+            '<div class="pl-page-sub">Pemutaran ulang arsip rekaman malam 2 Oktober 2026 (18:57–19:44 WIB), bukan pemantauan live streaming.</div>',
             unsafe_allow_html=True,
         )
         ctrl = st.columns([1.2, 1.0], gap="medium")

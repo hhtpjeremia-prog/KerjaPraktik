@@ -61,6 +61,42 @@
 
 Dashboard ini menyajikan hasil eksperimen Kerja Praktek (KP) Departemen Matematika FSAD ITS Surabaya bersama **Diskominfo Kabupaten Bogor** dalam satu antarmuka web ringan (~9 MB artefak lokal, tanpa dependensi PyTorch/YOLO/SAM2 di runtime cloud). Pemutar video mendukung *real-time synced playback* di mana penghitung kumulatif kendaraan bertambah otomatis saat kendaraan melintasi garis hitung virtual pada layar.
 
+### Peta Arsitektur Folder (Panduan Pembaca Baru)
+
+```text
+deploy_streamlit/
+├── app.py                   # Entry point tipis (~180 baris): routing 5 halaman & sidebar
+├── config.py                # Pusat konstanta: navigasi, GPS 5 kamera, label/warna model, secrets
+├── assets/                  # File web murni (tanpa template HTML/CSS/JS raksasa di Python)
+│   ├── theme.css            # Tema global Palantir (Light) & Night Mode
+│   ├── landing_map.{html,css,js}  # Peta interaktif Leaflet (st.components.v2)
+│   ├── player.html          # Pemutar video overlay sinkron + popup bukti crop
+│   └── video_wall.html      # Dinding video paralel 2-up / 4-up
+├── services/                # Logika data, streaming lokal, dan helper bersama
+│   ├── one_shot_data.py     # Pemuat artefak One-Shot (5 kelas)
+│   ├── kd_data.py           # Pemuat artefak Teacher v3 + 4 Student KD & statistik
+│   ├── loaders.py           # Wrapper cache Streamlit + LocalVideoServer
+│   ├── media_server.py      # Server HTTP Range lokal untuk pemutaran offline
+│   ├── video_urls.py        # Resolver URL/path video & serializer event timeline
+│   └── formatters.py        # Helper konversi aman, angka Indonesia, p-value, label kamera
+├── ui/                      # Komponen UI yang dipakai lintas halaman
+│   ├── theme.py             # Render theme.css & tabel HTML kontras tinggi
+│   ├── charts.py            # Grafik Vega-Lite aman NaN/Inf + warna adaptif Night Mode
+│   ├── map_component.py     # Wrapper st.components.v2 untuk peta /0.1
+│   ├── video_player.py      # Builder pemutar video dari assets/player.html
+│   └── video_wall.py        # Builder dinding video dari assets/video_wall.html
+└── pages_view/              # Satu modul per ruang kerja
+    ├── landing_view.py      # /0.1 Peta & Ringkasan + Kronologi 2 Okt 2026
+    ├── compare_view.py      # /0.2 Multi-Channel Compare (2–4 channel + video wall)
+    ├── playback_view.py     # /0.3 Pemantauan Video & Galeri Crop Event
+    ├── dataset_view.py      # /0.4 Dataset & Audit (deck 8 tahap)
+    ├── stats_quant_view.py  # /0.5 Statistika Inferensial & Prioritas Survei
+    ├── stats_kd_view.py     # /0.5 Performa, Kompresi & Bukti Visual Model KD
+    └── stats_oneshot_view.py# /0.5 Validasi Holdout One-Shot
+```
+
+Alur baca singkat: mulai dari [`app.py`](app.py) → [`config.py`](config.py) → halaman yang ingin dipelajari di `pages_view/`. Semua CSS/HTML/JS berada di `assets/`.
+
 ### Dual-Mode Pipeline Switcher
 
 Aplikasi menyediakan pemilih **Pendekatan pipeline** di sidebar untuk beralih antar dua pendekatan penelitian:

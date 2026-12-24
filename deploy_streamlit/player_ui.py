@@ -318,13 +318,20 @@ button[data-baseweb="tab"] p {{
 button[data-baseweb="tab"][aria-selected="true"] {{
   color: {tab_active} !important;
 }}
-[data-testid="stAlert"] {{
+[data-testid="stAlert"],
+[data-testid="stAlertContainer"],
+[data-testid="stAlert"] > div,
+[data-testid="stAlert"] [role="alert"] {{
   border-radius: 0px !important;
-  border: 1px solid {border} !important;
   background-color: {surface} !important;
   color: {ink} !important;
 }}
-[data-testid="stAlert"] p {{
+[data-testid="stAlert"] {{
+  border: 1px solid {border} !important;
+}}
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] code,
+[data-testid="stAlert"] strong {{
   color: {ink} !important;
 }}
 [data-testid="stRadio"] p, [data-testid="stToggle"] p {{

@@ -75,7 +75,7 @@ from revisi_kp_view import (
     render_revisi_kp_dashboard,
     render_visual_panels_explorer,
 )
-from workspace_views import render_landing_page, render_multichannel_compare
+from workspace_views import CAMERA_IDS, render_landing_page, render_multichannel_compare
 
 PAGE_TITLE = "Monitoring CCTV Lampu Kendaraan | Kab. Bogor"
 NAV_LANDING = "/0.1  Peta & Ringkasan"
@@ -126,19 +126,28 @@ def resolve_video_base_url() -> str | None:
     return raw.rstrip("/") if raw else None
 
 
+def _apply_video_navigation(cam_id: str) -> None:
+    """Pindahkan navigasi ke /0.3 Pemutar Video pada kamera yang dipilih."""
+    st.session_state["active_workspace"] = NAV_VIDEO
+    st.session_state["ws_video_pipeline"] = APPROACH_REVISI_KP
+    st.session_state["ws_video_subview"] = "Pemutar Video"
+    if cam_id in CAMERA_IDS:
+        st.session_state["rk_playback_camera"] = cam_id
+        st.session_state["playback_camera"] = cam_id
+        st.session_state["selected_map_camera"] = cam_id
+        st.session_state.pop("playback_video", None)
+
+
 def _apply_pending_navigation() -> None:
     """Terapkan perpindahan halaman/kamera dari query params atau tombol sebelum widget dirender."""
     qp_ws = str(st.query_params.get("ws", "")).strip().lower()
     qp_cam = str(st.query_params.get("cam", "")).strip()
     if qp_ws == "video":
-        st.session_state["active_workspace"] = NAV_VIDEO
-        if qp_cam:
-            st.session_state["rk_playback_camera"] = qp_cam
-            st.session_state["playback_camera"] = qp_cam
+        _apply_video_navigation(qp_cam)
         st.query_params.clear()
     elif qp_ws == "compare":
         st.session_state["active_workspace"] = NAV_COMPARE
-        if qp_cam:
+        if qp_cam in CAMERA_IDS:
             st.session_state["compare_default_camera"] = qp_cam
         st.query_params.clear()
 
@@ -147,10 +156,9 @@ def _apply_pending_navigation() -> None:
         st.session_state["active_workspace"] = pending_ws
     pending_cam = st.session_state.pop("pending_video_camera", None)
     if pending_cam:
-        st.session_state["rk_playback_camera"] = pending_cam
-        st.session_state["playback_camera"] = pending_cam
+        _apply_video_navigation(str(pending_cam))
     pending_cmp_cam = st.session_state.pop("pending_compare_camera", None)
-    if pending_cmp_cam:
+    if pending_cmp_cam in CAMERA_IDS:
         st.session_state["compare_default_camera"] = pending_cmp_cam
         for idx in range(4):
             if f"mc_cam_{idx}" in st.session_state:
@@ -592,11 +600,15 @@ def render_playback(snapshot: CountingSnapshot) -> None:
     )
     camera_options = ["Semua titik", *counted_cameras, *other_cameras]
     default_camera_index = 1 if counted_cameras else 0
+    if (
+        "playback_camera" not in st.session_state
+        or st.session_state["playback_camera"] not in camera_options
+    ):
+        st.session_state["playback_camera"] = camera_options[default_camera_index]
     selector_cols = st.columns([1, 1.4], gap="medium")
     selected_camera = selector_cols[0].selectbox(
         "Titik CCTV",
         camera_options,
-        index=default_camera_index,
         format_func=lambda c: "Semua titik" if c == "Semua titik" else format_camera_label(str(c)),
         key="playback_camera",
     )

@@ -2753,14 +2753,14 @@ def render_dataset_pipeline_tab(bundle: DashboardBundle | None = None) -> None:
         left, right = st.columns([1.0, 1.3], gap="medium")
         with left:
             cam_df = pd.DataFrame([
-                {"Kamera": "Bappenda 1", "Split": "TRAIN", "Resolusi": "704×576", "Frame": "15.000", "Durasi": "600 dtk"},
-                {"Kamera": "Bappenda 3", "Split": "TRAIN", "Resolusi": "640×480", "Frame": "15.000", "Durasi": "600 dtk"},
-                {"Kamera": "Pemda 2", "Split": "VAL", "Resolusi": "640×480", "Frame": "7.840", "Durasi": "313,6 dtk"},
-                {"Kamera": "Bappenda 2", "Split": "TEST", "Resolusi": "640×480", "Frame": "15.000", "Durasi": "600 dtk"},
-                {"Kamera": "PDAM 2", "Split": "TEST", "Resolusi": "640×360", "Frame": "14.950", "Durasi": "600 dtk"},
+                {"Kamera": "Bappenda 1", "Split": "TRAIN", "Waktu Rekam (WIB)": "18:57–19:07", "Resolusi": "704×576", "Frame": "15.000"},
+                {"Kamera": "Bappenda 2", "Split": "TEST", "Waktu Rekam (WIB)": "19:08–19:18", "Resolusi": "640×480", "Frame": "15.000"},
+                {"Kamera": "Bappenda 3", "Split": "TRAIN", "Waktu Rekam (WIB)": "19:18–19:28", "Resolusi": "640×480", "Frame": "15.000"},
+                {"Kamera": "PDAM 2", "Split": "TEST", "Waktu Rekam (WIB)": "19:28–19:38", "Resolusi": "640×360", "Frame": "14.950"},
+                {"Kamera": "Pemda 2", "Split": "VAL", "Waktu Rekam (WIB)": "19:39–19:44", "Resolusi": "640×480", "Frame": "7.840"},
             ])
             _show_table(cam_df, hide_index=True, width="stretch")
-            st.caption("Area di luar poligon jalan di-mask hitam `(0,0,0)` agar lampu bangunan/trotoar tidak ikut terbaca. Catatan: Bappenda 1–3 memiliki koordinat metadata berimpit.")
+            st.caption("Direkam berurutan tanggal 2 Okt 2026 (bukan live streaming / bukan simultan). Area luar poligon di-mask hitam `(0,0,0)`; Bappenda 1–3 berkoordinat metadata berimpit.")
         with right:
             _render_ppt_image("ppt_flow/03_roi_split.jpg", "Perbandingan frame penuh, masking Polygon ROI, dan pembagian kamera")
 

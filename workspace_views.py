@@ -43,6 +43,8 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "shared_anchor": True,
         "resolution": "704×576",
         "duration_s": 600.0,
+        "recorded_window": "18:57:59 – 19:07:59 WIB",
+        "recorded_order": 1,
     },
     {
         "camera_id": "bogor-kab-bappenda2",
@@ -57,6 +59,8 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "shared_anchor": True,
         "resolution": "640×480",
         "duration_s": 600.0,
+        "recorded_window": "19:08:17 – 19:18:17 WIB",
+        "recorded_order": 2,
     },
     {
         "camera_id": "bogor-kab-bappenda3",
@@ -71,6 +75,8 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "shared_anchor": True,
         "resolution": "640×480",
         "duration_s": 600.0,
+        "recorded_window": "19:18:42 – 19:28:42 WIB",
+        "recorded_order": 3,
     },
     {
         "camera_id": "bogor-kab-pdam2",
@@ -85,6 +91,8 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "shared_anchor": False,
         "resolution": "640×360",
         "duration_s": 600.0,
+        "recorded_window": "19:28:54 – 19:38:54 WIB",
+        "recorded_order": 4,
     },
     {
         "camera_id": "bogor-kab-pemda2",
@@ -99,6 +107,8 @@ CAMERA_LOCATIONS: tuple[dict[str, Any], ...] = (
         "shared_anchor": False,
         "resolution": "640×480",
         "duration_s": 313.6,
+        "recorded_window": "19:39:06 – 19:44:20 WIB",
+        "recorded_order": 5,
     },
 )
 
@@ -700,7 +710,7 @@ function buildPopupEl(m) {{
   box.className = "pop-box";
   const t = document.createElement("div"); t.className = "pop-title"; t.textContent = m.full_name;
   const meta = document.createElement("div"); meta.className = "pop-meta";
-  meta.textContent = m.split + " · " + m.resolution + " · " + m.duration_s.toFixed(0) + " dtk";
+  meta.textContent = m.split + " · " + m.resolution + " · 2 Okt 2026 " + (m.recorded_window || "");
   box.appendChild(t); box.appendChild(meta);
 
   const vwrap = document.createElement("div");
@@ -1236,11 +1246,11 @@ def render_landing_page(
 ) -> None:
     """Render /0.1 Peta & Ringkasan sebagai landing page utama yang ringkas."""
     st.markdown(
-        '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.1 · MONITORING CCTV ATCS KAB. BOGOR</div>'
+        '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.1 · ARSIP REKAMAN CCTV ATCS KAB. BOGOR (BUKAN LIVE STREAMING)</div>'
         '<div class="pl-page-title">Peta Titik Pantau &amp; Ringkasan Sistem</div>'
-        '<div class="pl-page-sub">Pemantauan otomatis lampu kendaraan standar dan tidak standar dari 5 kamera CCTV ATCS Kabupaten Bogor (rekaman malam hari).</div>'
+        '<div class="pl-page-sub">Analisis rekaman historis malam hari tanggal <strong>2 Oktober 2026 (18:57–19:44 WIB)</strong> dari 5 kamera CCTV ATCS Kabupaten Bogor (bukan pemantauan live streaming).</div>'
         '<div class="pl-intro-grid">'
-        '<div class="pl-intro-cell"><div class="pl-intro-kicker">01 · Apa yang Dipantau</div><div class="pl-intro-body">Kendaraan bermotor yang melintasi garis hitung virtual pada rekaman malam, dipisahkan antara lampu standar dan tidak standar.</div></div>'
+        '<div class="pl-intro-cell"><div class="pl-intro-kicker">01 · Sumber Rekaman (Offline)</div><div class="pl-intro-body">5 klip direkam <strong>berurutan</strong> (bukan simultan &amp; bukan <em>live streaming</em>) pada 2 Okt 2026, total ~45 menit (4 kamera × 600 dtk, Pemda 2: 313,6 dtk).</div></div>'
         '<div class="pl-intro-cell"><div class="pl-intro-kicker">02 · Cara Kerja Singkat</div><div class="pl-intro-body">Setiap kamera diuji dengan beberapa model deteksi (<em>One-Shot</em>, <em>Teacher v3</em>, dan versi ringan hasil <em>Knowledge Distillation</em>) agar hasil bisa dibandingkan secara transparan.</div></div>'
         '<div class="pl-intro-cell"><div class="pl-intro-kicker">03 · Mulai dari Sini</div><div class="pl-intro-body">Klik titik pada peta untuk menonton video asli (<em>raw</em>), atau buka menu <strong>Multi-Channel Compare</strong> di sidebar untuk menyandingkan hingga 4 video dan angka sekaligus.</div></div>'
         '</div>',
@@ -1295,6 +1305,7 @@ def render_landing_page(
         st.markdown(
             f"**{cam_meta['full_name']}**  \n"
             f"Split: `{cam_meta['split'].upper()}` · Resolusi: `{cam_meta['resolution']}` · Durasi: `{cam_meta['duration_s']:.0f} dtk`  \n"
+            f"Direkam: `{cam_meta['recorded_window']}` (2 Okt 2026)  \n"
             f"GPS: `{cam_meta['lat']:.6f}, {cam_meta['lon']:.6f}`"
         )
         if cam_meta["shared_anchor"]:
@@ -1334,6 +1345,21 @@ def render_landing_page(
             st.iframe(map_html, height=540)
         else:
             components.html(map_html, height=540, scrolling=False)
+
+    st.markdown("#### Kronologi Perekaman (2 Oktober 2026 · Berurutan, Bukan Live Streaming)")
+    chrono_rows = [
+        {
+            "Urutan": f"0{c['recorded_order']}",
+            "Titik CCTV": c["label"],
+            "Split": c["split"].upper(),
+            "Waktu Rekam (WIB)": c["recorded_window"],
+            "Durasi": f"{c['duration_s']:.1f} dtk",
+            "Catatan": "Aliran HLS terputus di tengah sesi" if c["camera_id"] == "bogor-kab-pemda2" else "Sesi penuh",
+        }
+        for c in sorted(CAMERA_LOCATIONS, key=lambda x: x["recorded_order"])
+    ]
+    st.markdown(render_themed_table(pd.DataFrame(chrono_rows), dark_mode=dark_mode), unsafe_allow_html=True)
+    st.caption("Jeda awal antara Bappenda 1 (18:57:59) hingga Pemda 2 (19:39:06) sekitar ~41 menit; angka lintas kamera mencerminkan sesi berurutan tersebut, bukan kondisi simultan real-time.")
 
 
 def render_multichannel_compare(

@@ -409,9 +409,9 @@ def build_realtime_playback_html(
 ) -> str:
     cam_label = format_camera_label(camera_id)
     legend_html = (
-        '<span class="legend-item"><span class="swatch" style="background:#B91C1C;"></span>BBox merah = lampu tidak standar</span>'
-        '<span class="legend-item"><span class="swatch" style="background:#B45309;"></span>Garis kuning/amber = garis hitung virtual</span>'
-        '<span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #5A635E;"></span>Tanpa bbox = standar / tidak ditampilkan</span>'
+        '<span class="legend-item"><span class="swatch" style="background:#DA1E28;"></span>BBox merah = lampu tidak standar</span>'
+        '<span class="legend-item"><span class="swatch" style="background:#F1C21B;"></span>Garis kuning/amber = garis hitung virtual</span>'
+        '<span class="legend-item"><span class="swatch" style="background:transparent;border:1px solid #525252;"></span>Tanpa bbox = standar / tidak ditampilkan</span>'
     )
     primary = video_url_with_mask or video_url_without_mask or ""
     alt = video_url_without_mask or "" if video_url_with_mask else ""

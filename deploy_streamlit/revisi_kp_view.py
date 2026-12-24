@@ -86,11 +86,11 @@ SHORT_MODEL_LABELS: dict[str, str] = {
 }
 
 MODEL_PALETTE: dict[str, str] = {
-    "Student Baseline": "#64748B",
-    "Response-Only KD": "#3B82F6",
-    "Feature-Only KD": "#F59E0B",
-    "Hybrid Feature+Response KD": "#1F7A4D",
-    "Teacher v3": "#0F172A",
+    "Student Baseline": "#8D8D8D",
+    "Response-Only KD": "#4589FF",
+    "Feature-Only KD": "#B28600",
+    "Hybrid Feature+Response KD": "#0F62FE",
+    "Teacher v3": "#161616",
 }
 
 
@@ -105,9 +105,10 @@ def render_revisi_kp_dashboard(
     render_header(bundle)
     if not render_state_notice(bundle):
         return
-    tab_monitor, tab_perf, tab_evidence, tab_quant = st.tabs(
+    tab_monitor, tab_dataset, tab_perf, tab_evidence, tab_quant = st.tabs(
         [
             "Pemantauan Umum",
+            "Alur Penyusunan Dataset",
             "Performa & Efisiensi Model",
             "Bukti Visual & Ground Truth",
             "Analisis Kuantitatif & Survei",
@@ -120,6 +121,8 @@ def render_revisi_kp_dashboard(
             get_local_video_server=get_local_video_server,
             build_remote_video_url=build_remote_video_url,
         )
+    with tab_dataset:
+        render_dataset_pipeline_tab()
     with tab_perf:
         render_perf_efficiency_tab(bundle)
     with tab_evidence:
@@ -396,7 +399,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
                 fps_chart_df,
                 {
                     "height": 210,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#0F62FE"},
                     "encoding": {
                         "x": {
                             "field": "Model",
@@ -1589,7 +1592,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                     refl_df,
                     {
                         "height": 230,
-                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "mark": {"type": "bar", "cornerRadiusEnd": 0},
                         "encoding": {
                             "y": {"field": "Model", "type": "nominal", "sort": list(MODEL_PALETTE.keys()), "title": None},
                             "yOffset": {"field": "Metrik"},
@@ -1602,7 +1605,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                             "color": {
                                 "field": "Metrik",
                                 "type": "nominal",
-                                "scale": {"range": ["#1F7A4D", "#D97706"]},
+                                "scale": {"range": ["#0F62FE", "#B28600"]},
                             },
                             "tooltip": [
                                 {"field": "Model", "type": "nominal"},
@@ -1647,7 +1650,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                     prog_df,
                     {
                         "height": 200,
-                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "mark": {"type": "bar", "cornerRadiusEnd": 0},
                         "encoding": {
                             "x": {"field": "Tahap", "type": "nominal", "sort": None, "title": None},
                             "xOffset": {"field": "Metrik"},
@@ -1656,7 +1659,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
                                 "type": "quantitative",
                                 "scale": {"domain": _finite_domain(prog_df, ["Nilai"], zero_floor=True, min_upper=0.7)},
                             },
-                            "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#0F172A", "#1F7A4D"]}},
+                            "color": {"field": "Metrik", "type": "nominal", "scale": {"range": ["#161616", "#0F62FE"]}},
                             "tooltip": [
                                 {"field": "Tahap", "type": "nominal"},
                                 {"field": "Metrik", "type": "nominal"},
@@ -1735,7 +1738,7 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
                     },
                     "layer": [
                         {
-                            "mark": {"type": "bar", "cornerRadiusEnd": 4},
+                            "mark": {"type": "bar", "cornerRadiusEnd": 0},
                             "encoding": {
                                 "x": {
                                     "field": "mAP50",
@@ -1756,11 +1759,11 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
                                             "Teacher v3",
                                         ],
                                         "range": [
-                                            "#64748B",
-                                            "#3B82F6",
-                                            "#F59E0B",
-                                            "#1F7A4D",
-                                            "#0F172A",
+                                            "#8D8D8D",
+                                            "#4589FF",
+                                            "#B28600",
+                                            "#0F62FE",
+                                            "#161616",
                                         ],
                                     },
                                 },
@@ -2147,7 +2150,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
                 crossing_df,
                 {
                     "height": 230,
-                    "mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#1F7A4D"},
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0, "color": "#0F62FE"},
                     "encoding": {
                         "y": {"field": "Sumber", "type": "nominal", "sort": "-x", "title": None},
                         "x": {
@@ -2195,7 +2198,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
                             "type": "nominal",
                             "scale": {
                                 "domain": ["Standar", "TidakStandar", "PantulanCahaya"],
-                                "range": ["#3B82F6", "#D97706", "#94A3B8"],
+                                "range": ["#0F62FE", "#B28600", "#8D8D8D"],
                             },
                         },
                         "tooltip": [
@@ -2372,7 +2375,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                     },
                     "layer": [
                         {
-                            "mark": {"type": "bar", "cornerRadiusEnd": 4, "opacity": 0.85, "color": "#d95f02"},
+                            "mark": {"type": "bar", "cornerRadiusEnd": 0, "opacity": 0.85, "color": "#d95f02"},
                             "encoding": {
                                 "x": {
                                     "field": "Share (%)",
@@ -2500,7 +2503,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                     rate_long_df,
                     {
                         "height": 220,
-                        "mark": {"type": "bar", "cornerRadiusEnd": 3},
+                        "mark": {"type": "bar", "cornerRadiusEnd": 0},
                         "encoding": {
                             "x": {
                                 "field": "Kamera",
@@ -2528,7 +2531,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
                                 "type": "nominal",
                                 "scale": {
                                     "domain": ["Standar", "TidakStandar"],
-                                    "range": ["#3B82F6", "#D97706"],
+                                    "range": ["#0F62FE", "#B28600"],
                                 },
                             },
                             "tooltip": [
@@ -2618,6 +2621,207 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
         "tinggi ROI kamera per detik, bukan kecepatan absolut `km/jam` karena tidak tersedia kalibrasi homografi per titik."
     )
 
+
+
+def render_dataset_pipeline_tab() -> None:
+    """Render tab Alur Penyusunan Dataset dari 5 CCTV ATCS hingga shared split final."""
+    st.subheader("Alur Penyusunan Dataset & Audit Provenance HITL")
+    flow_path = _resolve_revisi_artifact("dataset_flow.json")
+    if flow_path is None:
+        st.info("Artefak `dataset_flow.json` belum tersedia di `artifacts/revisi_kp/`.")
+        return
+
+    try:
+        flow = json.loads(flow_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        st.error(f"Gagal membaca `dataset_flow.json`: {exc}")
+        return
+
+    shared = flow.get("shared_split", {}) if isinstance(flow.get("shared_split"), dict) else {}
+    split_frames = shared.get("split_frame_counts", {}) if isinstance(shared.get("split_frame_counts"), dict) else {}
+    split_sums = shared.get("split_summaries", {}) if isinstance(shared.get("split_summaries"), dict) else {}
+    source_frames = shared.get("source_frame_counts", {}) if isinstance(shared.get("source_frame_counts"), dict) else {}
+
+    total_frames = sum(int(v) for v in split_frames.values()) if split_frames else 1790
+    total_boxes = sum(
+        int((s.get("boxes") or {}).get("Standar", 0)) + int((s.get("boxes") or {}).get("TidakStandar", 0))
+        for s in split_sums.values()
+        if isinstance(s, dict)
+    )
+    gold_refl = sum(int(r.get("PantulanCahaya_bg", 0)) for r in (flow.get("gold_split") or []))
+
+    k_cols = st.columns(4, gap="medium")
+    k_cols[0].metric("Frame Sumber (5 CCTV)", "67.790", delta="Rekaman malam ~25 fps", delta_color="off", border=True)
+    k_cols[1].metric("Dataset Final", _format_int_id(total_frames), delta="1.191 train · 345 val · 254 test", delta_color="off", border=True)
+    k_cols[2].metric("Total Kotak Aktif", _format_int_id(total_boxes), delta="2 kelas: Standar & TidakStandar", delta_color="off", border=True)
+    k_cols[3].metric("Kotak Refleksi (Audit BG)", _format_int_id(gold_refl), delta="Dipakai untuk audit Ref-FP", delta_color="off", border=True)
+
+    steps = flow.get("pipeline_steps") or []
+    if steps:
+        import html as _html
+        st.markdown("#### Tahapan End-to-End (6 Langkah)")
+        cards_html = []
+        for s in steps:
+            step_no = int(s.get("step", 0))
+            name = _html.escape(str(s.get("name", "")))
+            detail = _html.escape(str(s.get("detail", "")))
+            cards_html.append(
+                f'<div style="border:1px solid #E0E0E0;border-top:2px solid #0F62FE;background:#FFFFFF;padding:10px 12px;">'
+                f'<div style="font-size:11px;font-weight:600;color:#0F62FE;letter-spacing:0.04em;">LANGKAH 0{step_no}</div>'
+                f'<div style="font-size:13px;font-weight:600;color:#161616;margin:3px 0 4px;">{name}</div>'
+                f'<div style="font-size:12px;color:#525252;line-height:1.4;">{detail}</div>'
+                f"</div>"
+            )
+        st.markdown(
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:6px 0 14px;">'
+            + "".join(cards_html)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+    st.divider()
+    st.markdown("#### 1. Pembagian Shared Split Final (1.191 / 345 / 254)")
+    split_chart_rows: list[dict[str, Any]] = []
+    split_table_rows: list[dict[str, str]] = []
+    for sp_key, sp_label in (("train", "Train"), ("val", "Val"), ("test", "Test (Challenge)")):
+        src_map = source_frames.get(sp_key, {}) if isinstance(source_frames.get(sp_key), dict) else {}
+        box_map = (split_sums.get(sp_key, {}) or {}).get("boxes", {}) if isinstance(split_sums.get(sp_key), dict) else {}
+        for origin_key, origin_label in (("gold", "Wave 0 Gold"), ("hitl_v1", "HITL R1"), ("hitl_v2", "HITL R2")):
+            cnt = int(src_map.get(origin_key, 0))
+            if cnt > 0:
+                split_chart_rows.append({"Split": sp_label, "Sumber": origin_label, "Frame": cnt})
+        std_n = int(box_map.get("Standar", 0))
+        ts_n = int(box_map.get("TidakStandar", 0))
+        tot_n = std_n + ts_n
+        ts_pct = (ts_n / tot_n * 100.0) if tot_n > 0 else 0.0
+        split_table_rows.append(
+            {
+                "Split": sp_label,
+                "Gold": _format_int_id(src_map.get("gold", 0)),
+                "HITL R1": _format_int_id(src_map.get("hitl_v1", 0)),
+                "HITL R2": _format_int_id(src_map.get("hitl_v2", 0)),
+                "Total Frame": _format_int_id(split_frames.get(sp_key, 0)),
+                "Standar": _format_int_id(std_n),
+                "TidakStandar": _format_int_id(ts_n),
+                "% TidakStandar": f"{ts_pct:.1f}%",
+            }
+        )
+
+    sc_left, sc_right = st.columns([1.0, 1.35], gap="medium")
+    with sc_left:
+        if split_chart_rows:
+            st.vega_lite_chart(
+                pd.DataFrame(split_chart_rows),
+                {
+                    "height": 230,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0},
+                    "encoding": {
+                        "x": {"field": "Split", "type": "nominal", "sort": ["Train", "Val", "Test (Challenge)"], "title": None},
+                        "y": {"field": "Frame", "type": "quantitative", "title": "Jumlah Frame"},
+                        "color": {
+                            "field": "Sumber",
+                            "type": "nominal",
+                            "scale": {
+                                "domain": ["Wave 0 Gold", "HITL R1", "HITL R2"],
+                                "range": ["#161616", "#4589FF", "#0F62FE"],
+                            },
+                        },
+                        "tooltip": [
+                            {"field": "Split", "type": "nominal"},
+                            {"field": "Sumber", "type": "nominal"},
+                            {"field": "Frame", "type": "quantitative"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+    with sc_right:
+        st.dataframe(pd.DataFrame(split_table_rows), hide_index=True, width="stretch")
+        st.caption(
+            "Catatan: `test` (254 frame) berasal dari Wave 0 Gold (`manual_override` dominan) sehingga "
+            "berperan sebagai *rare-event challenge set*, bukan distribusi alami jalan raya."
+        )
+
+    st.divider()
+    st.markdown("#### 2. Audit Provenance Kotak Human-in-the-Loop (HITL R1 & R2)")
+    r1_store = (flow.get("hitl_r1") or {}).get("store", {})
+    r2_store = (flow.get("hitl_r2") or {}).get("store", {})
+    prov_chart_rows: list[dict[str, Any]] = []
+    prov_table_rows: list[dict[str, str]] = []
+    for label, store, cur_frames in (
+        ("HITL R1 (Train)", r1_store, (flow.get("hitl_r1") or {}).get("curated_frames")),
+        ("HITL R2 (Train+Val)", r2_store, (flow.get("hitl_r2") or {}).get("curated_frames")),
+    ):
+        orig = store.get("box_origin_counts") or {}
+        deleted_n = int(store.get("deleted_boxes", 0))
+        pseudo_n = int(orig.get("pseudo", 0))
+        edited_n = int(orig.get("edited", 0))
+        manual_n = int(orig.get("manual", 0))
+        for cat, val in (("Pseudo (diterima)", pseudo_n), ("Edited (diperbaiki)", edited_n), ("Manual (ditambah)", manual_n), ("Deleted (dihapus)", deleted_n)):
+            prov_chart_rows.append({"Putaran": label, "Asal Kotak": cat, "Jumlah": val})
+        prov_table_rows.append(
+            {
+                "Putaran": label,
+                "Proposal → Kurasi": f"{_format_int_id(store.get('total_frames'))} → {_format_int_id(cur_frames)}",
+                "Pseudo": _format_int_id(pseudo_n),
+                "Edited": _format_int_id(edited_n),
+                "Manual": _format_int_id(manual_n),
+                "Deleted": _format_int_id(deleted_n),
+                "Kotak Aktif": _format_int_id(store.get("active_boxes")),
+            }
+        )
+
+    pc_left, pc_right = st.columns([1.0, 1.35], gap="medium")
+    with pc_left:
+        if prov_chart_rows:
+            st.vega_lite_chart(
+                pd.DataFrame(prov_chart_rows),
+                {
+                    "height": 230,
+                    "mark": {"type": "bar", "cornerRadiusEnd": 0},
+                    "encoding": {
+                        "x": {"field": "Asal Kotak", "type": "nominal", "sort": None, "title": None},
+                        "xOffset": {"field": "Putaran"},
+                        "y": {"field": "Jumlah", "type": "quantitative", "title": "Jumlah Kotak"},
+                        "color": {
+                            "field": "Putaran",
+                            "type": "nominal",
+                            "scale": {"range": ["#8D8D8D", "#0F62FE"]},
+                        },
+                        "tooltip": [
+                            {"field": "Putaran", "type": "nominal"},
+                            {"field": "Asal Kotak", "type": "nominal"},
+                            {"field": "Jumlah", "type": "quantitative"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+    with pc_right:
+        st.dataframe(pd.DataFrame(prov_table_rows), hide_index=True, width="stretch")
+        st.caption(
+            "Sumber langsung: `hitl_store.json` (R1) dan `hitl_store_v2.json` (R2). "
+            "Angka menunjukkan proporsi koreksi manusia (*edited/manual/deleted*) terhadap proposal Teacher."
+        )
+
+    st.divider()
+    st.markdown("#### 3. Bukti Visual Pipeline Dataset (ROI, Mekanisme dHash–SSIM & Sampling)")
+    fig_items = (
+        ("cv_evidence/fig02_kamera_roi_split_v20.png", "Poligon ROI & pembagian kamera (train / val / test)"),
+        ("cv_evidence/fig02_sampling_dedup_counts.png", "Rekap sampling & deduplikasi per kamera"),
+        ("cv_evidence/fig_dhash_ssim_mechanism.png", "Mekanisme deduplikasi dHash (8×9) + SSIM"),
+    )
+    img_cols = st.columns(2, gap="medium")
+    for idx, (rel, cap) in enumerate(fig_items[:2]):
+        p = _resolve_revisi_artifact(rel)
+        with img_cols[idx]:
+            if p is not None:
+                st.image(str(p), caption=cap, width="stretch")
+            else:
+                st.caption(f"Gambar tidak ditemukan: `{rel}`")
+    p_dhash = _resolve_revisi_artifact(fig_items[2][0])
+    if p_dhash is not None:
+        st.image(str(p_dhash), caption=fig_items[2][1], width="stretch")
 
 def render_footer() -> None:
     st.caption(

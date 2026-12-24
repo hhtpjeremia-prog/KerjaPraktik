@@ -44,9 +44,9 @@ def encode_one(job: tuple[Path, Path, str]) -> tuple[str, int, int]:
         "-g", "50",
         "-keyint_min", "25",
         "-sc_threshold", "0",
-        "-b:v", "220k",
-        "-maxrate", "350k",
-        "-bufsize", "700k",
+        "-b:v", "500k",
+        "-maxrate", "650k",
+        "-bufsize", "1300k",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         "-an",
@@ -89,7 +89,8 @@ def upload_chunk(api: HfApi, chunk: list[tuple[Path, str]], chunk_idx: int, tota
 
 
 def main() -> None:
-    jobs: list[tuple[Path, Path, str]] = []
+    default_jobs: list[tuple[Path, Path, str]] = []
+    standar_jobs: list[tuple[Path, Path, str]] = []
     for model in MODELS:
         ov_dir = SRC_ROOT / model / "overlays"
         for src in sorted(ov_dir.glob("*overlay*.mp4")):
@@ -97,39 +98,45 @@ def main() -> None:
                 continue
             rel = f"revisi_kp/{model}/{src.name}"
             dst = STAGE_ROOT / rel
-            jobs.append((src, dst, rel))
-
-    print(f"[PLAN] {len(jobs)} MP4 files (25 fps, -g 50, ~220k CBR/VBR, faststart)", flush=True)
-    if len(jobs) != 50:
-        print(f"[WARN] Expected 50 files, found {len(jobs)}", flush=True)
-
-    orig_total = 0
-    comp_total = 0
-    t0 = time.perf_counter()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-        for idx, (rel, o_b, c_b) in enumerate(ex.map(encode_one, jobs), 1):
-            orig_total += o_b
-            comp_total += c_b
-            if idx % 5 == 0 or idx == len(jobs):
-                print(f"[ENC {idx:02d}/{len(jobs)}] {rel} -> {c_b/1e6:.1f} MB (was {o_b/1e6:.1f} MB)", flush=True)
+            if "_with_standar" in src.name:
+                standar_jobs.append((src, dst, rel))
+            else:
+                default_jobs.append((src, dst, rel))
 
     print(
-        f"[ENC DONE] {orig_total/1e6:.1f} MB -> {comp_total/1e6:.1f} MB in {time.perf_counter()-t0:.0f}s",
+        f"[PLAN] batch1_default={len(default_jobs)}, batch2_standar={len(standar_jobs)} "
+        "(25 fps, -g 50, 500k max=650k, faststart)",
         flush=True,
     )
-
     api = HfApi()
-    uploads = [(dst, rel) for _, dst, rel in jobs]
-    chunks = [uploads[i : i + UPLOAD_CHUNK] for i in range(0, len(uploads), UPLOAD_CHUNK)]
-    commit_urls: list[str] = []
-    for c_idx, chunk in enumerate(chunks, 1):
-        url = upload_chunk(api, chunk, c_idx, len(chunks))
-        commit_urls.append(url)
-        print(f"[UP {c_idx:02d}/{len(chunks)}] {url}", flush=True)
+    all_commits: list[str] = []
 
-    print(f"[DONE] Uploaded {len(uploads)} files in {len(commit_urls)} commits.", flush=True)
-    if commit_urls:
-        print(f"[LAST COMMIT] {commit_urls[-1]}", flush=True)
+    for batch_name, batch_jobs in (("default", default_jobs), ("with_standar", standar_jobs)):
+        orig_total = 0
+        comp_total = 0
+        t0 = time.perf_counter()
+        print(f"=== BATCH {batch_name}: encoding {len(batch_jobs)} files ===", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+            for idx, (rel, o_b, c_b) in enumerate(ex.map(encode_one, batch_jobs), 1):
+                orig_total += o_b
+                comp_total += c_b
+                if idx % 5 == 0 or idx == len(batch_jobs):
+                    print(f"[ENC {batch_name} {idx:02d}/{len(batch_jobs)}] {rel} -> {c_b/1e6:.1f} MB (was {o_b/1e6:.1f} MB)", flush=True)
+        print(
+            f"[ENC {batch_name} DONE] {orig_total/1e6:.1f} MB -> {comp_total/1e6:.1f} MB in {time.perf_counter()-t0:.0f}s",
+            flush=True,
+        )
+        uploads = [(dst, rel) for _, dst, rel in batch_jobs]
+        chunks = [uploads[i : i + UPLOAD_CHUNK] for i in range(0, len(uploads), UPLOAD_CHUNK)]
+        for c_idx, chunk in enumerate(chunks, 1):
+            url = upload_chunk(api, chunk, c_idx, len(chunks))
+            all_commits.append(url)
+            print(f"[UP {batch_name} {c_idx:02d}/{len(chunks)}] {url}", flush=True)
+        print(f"[BATCH {batch_name} UPLOADED] {len(uploads)} files live on HF.", flush=True)
+
+    print(f"[DONE] Uploaded {len(default_jobs) + len(standar_jobs)} files in {len(all_commits)} commits.", flush=True)
+    if all_commits:
+        print(f"[LAST COMMIT] {all_commits[-1]}", flush=True)
     shutil.rmtree(STAGE_ROOT, ignore_errors=True)
 
 

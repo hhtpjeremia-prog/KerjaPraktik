@@ -14,51 +14,79 @@ MAX_TOTAL_CROP_BYTES = 4 * 1024 * 1024
 
 STREAMLIT_STYLE_BLOCK = """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+html, body, [class*="css"] {
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+h1, h2, h3 {
+  letter-spacing: -0.01em;
+  color: #161616;
+}
+[data-testid="stMetric"] {
+  border-radius: 0px !important;
+  border-color: #E0E0E0 !important;
+  box-shadow: none !important;
+}
 [data-testid="stMetricValue"] {
   font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: #161616;
 }
 [data-testid="stMetricLabel"] p {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   letter-spacing: 0.02em;
+  color: #525252;
+}
+[data-testid="stExpander"], [data-testid="stVerticalBlockBorderWrapper"] {
+  border-radius: 0px !important;
+  box-shadow: none !important;
 }
 .st-key-btn_approach_newstyle button,
 .st-key-btn_approach_revisi_kp button {
-  border-radius: 6px;
-  font-weight: 600;
+  border-radius: 0px;
+  font-weight: 500;
   min-height: 2.6rem;
   box-shadow: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  letter-spacing: 0.01em;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .st-key-btn_approach_newstyle button[kind="secondary"],
 .st-key-btn_approach_revisi_kp button[kind="secondary"],
 .st-key-btn_approach_newstyle button[data-testid="stBaseButton-secondary"],
 .st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-secondary"] {
   background-color: #FFFFFF;
-  border: 1px solid #DCE2DF;
-  color: #1A1D1B;
+  border: 1px solid #E0E0E0;
+  color: #161616;
 }
 .st-key-btn_approach_newstyle button[kind="secondary"]:hover,
 .st-key-btn_approach_revisi_kp button[kind="secondary"]:hover,
 .st-key-btn_approach_newstyle button[data-testid="stBaseButton-secondary"]:hover,
 .st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-secondary"]:hover {
-  background-color: #F6F8F7;
-  border-color: #1F7A4D;
-  color: #1A1D1B;
+  background-color: #F4F4F4;
+  border-color: #0F62FE;
+  color: #161616;
 }
 .st-key-btn_approach_newstyle button[kind="primary"],
 .st-key-btn_approach_revisi_kp button[kind="primary"],
 .st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"],
 .st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"] {
-  background-color: #1F7A4D;
-  border: 1px solid #1F7A4D;
+  background-color: #0F62FE;
+  border: 1px solid #0F62FE;
   color: #FFFFFF;
 }
 .st-key-btn_approach_newstyle button[kind="primary"]:hover,
 .st-key-btn_approach_revisi_kp button[kind="primary"]:hover,
 .st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"]:hover,
 .st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"]:hover {
-  background-color: #19643F;
-  border-color: #19643F;
+  background-color: #0050E6;
+  border-color: #0050E6;
+}
+button[data-baseweb="tab"] {
+  border-radius: 0px !important;
+  font-weight: 500;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+  color: #161616 !important;
 }
 </style>
 """
@@ -233,26 +261,30 @@ def build_unified_player_html(
 <html lang="id">
 <head>
 <meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
 <style>
   :root {{
     --bg: #FFFFFF;
-    --surface: #F6F8F7;
-    --surface-hover: #EDF2EF;
-    --border: #DCE2DF;
-    --border-strong: #BFC9C3;
-    --text: #1A1D1B;
-    --muted: #5A635E;
-    --accent: #1F7A4D;
-    --accent-hover: #19643F;
-    --accent-soft: #E8F3ED;
-    --danger: #B91C1C;
-    --danger-soft: #FEF2F2;
-    --warn: #B45309;
-    --warn-soft: #FFFBEB;
+    --surface: #F4F4F4;
+    --surface-hover: #E8E8E8;
+    --border: #E0E0E0;
+    --border-strong: #8D8D8D;
+    --text: #161616;
+    --muted: #525252;
+    --accent: #0F62FE;
+    --accent-hover: #0050E6;
+    --accent-soft: #EDF5FF;
+    --danger: #DA1E28;
+    --danger-soft: #FFF1F1;
+    --warn: #8E6A00;
+    --warn-soft: #FCF4D6;
+    --success: #24A148;
+    --success-soft: #DEFBE6;
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: transparent;
     color: var(--text);
     font-size: 13px;
@@ -263,7 +295,7 @@ def build_unified_player_html(
     grid-template-columns: minmax(0, 2.15fr) minmax(320px, 1fr);
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0px;
     overflow: hidden;
   }}
   @media (max-width: 980px) {{
@@ -319,14 +351,14 @@ def build_unified_player_html(
     color: var(--muted);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 2px;
     padding: 2px 7px;
     font-variant-numeric: tabular-nums;
   }}
   .meta-badge.accent {{
     color: var(--accent);
     background: var(--accent-soft);
-    border-color: #BFE0CD;
+    border-color: #A6C8FF;
   }}
   .controls-row {{
     display: inline-flex;
@@ -337,7 +369,7 @@ def build_unified_player_html(
   .seg-toggle {{
     display: inline-flex;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0px;
     overflow: hidden;
     background: var(--surface);
   }}
@@ -357,7 +389,7 @@ def build_unified_player_html(
   }}
   .speed-select {{
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0px;
     background: var(--bg);
     color: var(--text);
     font-size: 12px;
@@ -367,8 +399,8 @@ def build_unified_player_html(
     cursor: pointer;
   }}
   .video-stage {{
-    background: #0F1412;
-    border-radius: 6px;
+    background: #161616;
+    border-radius: 0px;
     overflow: hidden;
     line-height: 0;
   }}
@@ -376,13 +408,13 @@ def build_unified_player_html(
     width: 100%;
     max-height: 455px;
     display: block;
-    background: #0F1412;
+    background: #161616;
   }}
   .video-fallback {{
-    border: 1px solid #FECACA;
+    border: 1px solid #FFB3B8;
     background: var(--danger-soft);
     color: var(--danger);
-    border-radius: 6px;
+    border-radius: 0px;
     padding: 8px 10px;
     font-size: 12px;
     display: flex;
@@ -392,7 +424,7 @@ def build_unified_player_html(
     gap: 8px;
   }}
   .video-fallback.stalled {{
-    border-color: #FDE68A;
+    border-color: #F1C21B;
     background: var(--warn-soft);
     color: var(--warn);
   }}
@@ -406,7 +438,7 @@ def build_unified_player_html(
     border: 1px solid currentColor;
     background: #FFFFFF;
     color: inherit;
-    border-radius: 5px;
+    border-radius: 0px;
     padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
@@ -444,18 +476,18 @@ def build_unified_player_html(
     font-size: 11px;
     font-weight: 600;
     padding: 1px 7px;
-    border-radius: 4px;
+    border-radius: 2px;
     border: 1px solid transparent;
   }}
   .fps-status.ok {{
     color: var(--accent);
     background: var(--accent-soft);
-    border-color: #BFE0CD;
+    border-color: #A6C8FF;
   }}
   .fps-status.warn {{
     color: var(--warn);
     background: var(--warn-soft);
-    border-color: #FDE68A;
+    border-color: #F1C21B;
   }}
   .fps-grid {{
     display: grid;
@@ -476,13 +508,13 @@ def build_unified_player_html(
     width: 100%;
     height: 6px;
     background: var(--surface);
-    border-radius: 99px;
+    border-radius: 2px;
     overflow: hidden;
   }}
   .fps-fill {{
     height: 100%;
     width: 0%;
-    border-radius: 99px;
+    border-radius: 2px;
     transition: width 180ms ease;
   }}
   .fps-fill.ok {{ background: var(--accent); }}
@@ -596,7 +628,7 @@ def build_unified_player_html(
   .feed-tabs {{
     display: inline-flex;
     border: 1px solid var(--border);
-    border-radius: 5px;
+    border-radius: 0px;
     overflow: hidden;
     background: var(--surface);
   }}
@@ -648,7 +680,7 @@ def build_unified_player_html(
   }}
   tbody td {{
     padding: 6px 7px;
-    border-bottom: 1px solid #EEF2F0;
+    border-bottom: 1px solid #E8E8E8;
     color: var(--text);
     white-space: nowrap;
     vertical-align: middle;
@@ -661,7 +693,7 @@ def build_unified_player_html(
     background: var(--surface-hover);
   }}
   tbody tr.feed-item.recent {{
-    background: #F1F8F4;
+    background: #EDF5FF;
   }}
   tbody tr.feed-item.selected {{
     background: var(--accent-soft);
@@ -674,19 +706,19 @@ def build_unified_player_html(
     font-size: 10.5px;
     font-weight: 600;
     padding: 1px 6px;
-    border-radius: 99px;
+    border-radius: 2px;
     border: 1px solid transparent;
     line-height: 1.35;
   }}
   .cls-pill.nonstd {{
     color: var(--danger);
     background: var(--danger-soft);
-    border-color: #FECACA;
+    border-color: #FFB3B8;
   }}
   .cls-pill.std {{
-    color: var(--accent);
-    background: var(--accent-soft);
-    border-color: #BFE0CD;
+    color: var(--success);
+    background: var(--success-soft);
+    border-color: #A7F0BA;
   }}
   .btn-view-crop {{
     display: inline-flex;
@@ -695,7 +727,7 @@ def build_unified_player_html(
     border: 1px solid var(--border-strong);
     background: var(--bg);
     color: var(--text);
-    border-radius: 5px;
+    border-radius: 0px;
     padding: 3px 7px;
     font-size: 11px;
     font-weight: 600;
@@ -734,7 +766,7 @@ def build_unified_player_html(
   .crop-modal-backdrop {{
     position: fixed;
     inset: 0;
-    background: rgba(15, 20, 18, 0.56);
+    background: rgba(22, 22, 22, 0.65);
     display: none;
     align-items: center;
     justify-content: center;
@@ -748,7 +780,7 @@ def build_unified_player_html(
     width: min(640px, 100%);
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -774,7 +806,7 @@ def build_unified_player_html(
     line-height: 1;
     width: 28px;
     height: 28px;
-    border-radius: 5px;
+    border-radius: 0px;
     cursor: pointer;
   }}
   .crop-modal-close:hover {{
@@ -799,7 +831,7 @@ def build_unified_player_html(
   .crop-img-box {{
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0px;
     min-height: 190px;
     display: flex;
     align-items: center;
@@ -811,7 +843,7 @@ def build_unified_player_html(
     max-width: 100%;
     max-height: 270px;
     object-fit: contain;
-    border-radius: 4px;
+    border-radius: 2px;
     display: none;
   }}
   .crop-img-empty {{
@@ -831,7 +863,7 @@ def build_unified_player_html(
     justify-content: space-between;
     gap: 10px;
     padding: 7px 0;
-    border-bottom: 1px solid #EEF2F0;
+    border-bottom: 1px solid #E8E8E8;
   }}
   .crop-meta-row:last-child {{
     border-bottom: none;
@@ -865,7 +897,7 @@ def build_unified_player_html(
     border: 1px solid var(--border-strong);
     background: var(--bg);
     color: var(--text);
-    border-radius: 6px;
+    border-radius: 0px;
     padding: 6px 11px;
     font-size: 12px;
     font-weight: 600;

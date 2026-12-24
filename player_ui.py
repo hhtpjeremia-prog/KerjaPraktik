@@ -12,57 +12,145 @@ from typing import Any
 MAX_CROP_FILE_BYTES = 128 * 1024
 MAX_TOTAL_CROP_BYTES = 4 * 1024 * 1024
 
-STREAMLIT_STYLE_BLOCK = """
+def get_streamlit_style_block(dark_mode: bool = False) -> str:
+    """Bangun CSS tema Palantir Stark White (Light) atau Tactical Dark (Night Mode)."""
+    if dark_mode:
+        bg = "#141618"
+        surface = "#1E2124"
+        elevated = "#262A2F"
+        ink = "#F3F4F6"
+        muted = "#B3B8BE"
+        border = "#3A4048"
+        accent = "#3D8B68"
+        btn_pri_bg = "#F3F4F6"
+        btn_pri_fg = "#141618"
+        tab_active = "#FFFFFF"
+    else:
+        bg = "#FFFFFF"
+        surface = "#F7F7F7"
+        elevated = "#FFFFFF"
+        ink = "#1E2124"
+        muted = "#595F66"
+        border = "#D8DCE0"
+        accent = "#2B5945"
+        btn_pri_bg = "#1E2124"
+        btn_pri_fg = "#FFFFFF"
+        tab_active = "#1E2124"
+
+    return f"""
 <style>
-html, body, [class*="css"] {
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
+  background-color: {bg};
+  color: {ink};
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
-h1, h2, h3 {
+}}
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label {{
+  color: {ink};
+}}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{
+  color: {muted} !important;
+}}
+h1, h2, h3, h4 {{
   letter-spacing: -0.02em;
   font-weight: 500;
-  color: #1E2124;
-}
-section[data-testid="stSidebar"] {
-  background-color: #F7F7F7;
-  border-right: 1px solid #D8DCE0;
-}
-section[data-testid="stSidebar"] [role="radiogroup"] label {
+  color: {ink};
+}}
+section[data-testid="stSidebar"] {{
+  background-color: {surface} !important;
+  border-right: 1px solid {border};
+}}
+section[data-testid="stSidebar"] [role="radiogroup"] label {{
   padding: 7px 10px;
   border-radius: 0px;
   border-left: 2px solid transparent;
   margin-bottom: 2px;
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
-}
-section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
-  background-color: #FFFFFF;
-  border-left: 2px solid #2B5945;
+  color: {ink};
+}}
+section[data-testid="stSidebar"] [role="radiogroup"] label p {{
+  color: {ink};
+}}
+section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
+  background-color: {elevated};
+  border-left: 2px solid {accent};
   font-weight: 600;
-  color: #1E2124;
-}
-[data-testid="stMetric"] {
+}}
+[data-testid="stMetric"] {{
   border-radius: 0px !important;
-  border-color: #D8DCE0 !important;
-  background-color: #FFFFFF;
+  border-color: {border} !important;
+  background-color: {surface} !important;
   box-shadow: none !important;
-}
-[data-testid="stMetricValue"] {
+}}
+[data-testid="stMetricValue"] {{
   font-variant-numeric: tabular-nums;
   font-weight: 400;
-  color: #1E2124;
-}
-[data-testid="stMetricLabel"] p {
-  font-size: 0.76rem;
+  color: {ink} !important;
+}}
+[data-testid="stMetricLabel"] p {{
+  font-size: 0.74rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #595F66;
-}
-[data-testid="stExpander"], [data-testid="stVerticalBlockBorderWrapper"] {
+  color: {muted} !important;
+}}
+[data-testid="stMetricDelta"] {{
+  color: {muted} !important;
+}}
+[data-testid="stExpander"], [data-testid="stVerticalBlockBorderWrapper"] {{
   border-radius: 0px !important;
-  border-color: #D8DCE0 !important;
+  border-color: {border} !important;
+  background-color: {bg};
   box-shadow: none !important;
-}
-.pl-eyebrow {
+}}
+[data-baseweb="select"] > div, [data-baseweb="input"] > div {{
+  background-color: {elevated} !important;
+  border-color: {border} !important;
+  border-radius: 0px !important;
+  color: {ink} !important;
+}}
+[data-baseweb="select"] span, [data-baseweb="select"] div, input {{
+  color: {ink} !important;
+}}
+button[kind="secondary"], button[data-testid="stBaseButton-secondary"],
+a[kind="secondary"], a[data-testid="stBaseLinkButton-secondary"] {{
+  background-color: {elevated} !important;
+  border: 1px solid {border} !important;
+  border-radius: 0px !important;
+  color: {ink} !important;
+  box-shadow: none !important;
+}}
+button[kind="secondary"]:hover, button[data-testid="stBaseButton-secondary"]:hover,
+a[kind="secondary"]:hover, a[data-testid="stBaseLinkButton-secondary"]:hover {{
+  border-color: {accent} !important;
+  background-color: {surface} !important;
+}}
+button[kind="primary"], button[data-testid="stBaseButton-primary"] {{
+  background-color: {btn_pri_bg} !important;
+  border: 1px solid {btn_pri_bg} !important;
+  border-radius: 0px !important;
+  color: {btn_pri_fg} !important;
+  box-shadow: none !important;
+}}
+button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {{
+  background-color: {accent} !important;
+  border-color: {accent} !important;
+  color: #FFFFFF !important;
+}}
+button[data-baseweb="tab"] {{
+  border-radius: 0px !important;
+  font-weight: 500;
+  color: {muted} !important;
+}}
+button[data-baseweb="tab"][aria-selected="true"] {{
+  color: {tab_active} !important;
+}}
+hr {{
+  border-color: {border} !important;
+}}
+.pl-eyebrow {{
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -70,79 +158,73 @@ section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #595F66;
+  color: {muted};
   margin-bottom: 4px;
   font-variant-numeric: tabular-nums;
-}
-.pl-dot {
+}}
+.pl-dot {{
   width: 7px;
   height: 7px;
   border-radius: 9999px;
-  background-color: #2B5945;
+  background-color: {accent};
   display: inline-block;
-}
-.pl-page-title {
+}}
+.pl-page-title {{
   font-size: 1.75rem;
   font-weight: 400;
   letter-spacing: -0.025em;
-  color: #1E2124;
+  color: {ink};
   line-height: 1.15;
   margin: 0 0 4px 0;
-}
-.pl-page-sub {
+}}
+.pl-page-sub {{
   font-size: 0.9rem;
-  color: #595F66;
+  color: {muted};
   margin: 0 0 12px 0;
-}
-.st-key-btn_approach_newstyle button,
-.st-key-btn_approach_revisi_kp button {
-  border-radius: 0px;
-  font-weight: 500;
-  min-height: 2.6rem;
-  box-shadow: none;
-  letter-spacing: 0.01em;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-.st-key-btn_approach_newstyle button[kind="secondary"],
-.st-key-btn_approach_revisi_kp button[kind="secondary"],
-.st-key-btn_approach_newstyle button[data-testid="stBaseButton-secondary"],
-.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-secondary"] {
-  background-color: #FFFFFF;
-  border: 1px solid #D8DCE0;
-  color: #1E2124;
-}
-.st-key-btn_approach_newstyle button[kind="secondary"]:hover,
-.st-key-btn_approach_revisi_kp button[kind="secondary"]:hover,
-.st-key-btn_approach_newstyle button[data-testid="stBaseButton-secondary"]:hover,
-.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-secondary"]:hover {
-  background-color: #F7F7F7;
-  border-color: #1E2124;
-  color: #1E2124;
-}
-.st-key-btn_approach_newstyle button[kind="primary"],
-.st-key-btn_approach_revisi_kp button[kind="primary"],
-.st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"],
-.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"] {
-  background-color: #1E2124;
-  border: 1px solid #1E2124;
-  color: #FFFFFF;
-}
-.st-key-btn_approach_newstyle button[kind="primary"]:hover,
-.st-key-btn_approach_revisi_kp button[kind="primary"]:hover,
-.st-key-btn_approach_newstyle button[data-testid="stBaseButton-primary"]:hover,
-.st-key-btn_approach_revisi_kp button[data-testid="stBaseButton-primary"]:hover {
-  background-color: #2B5945;
-  border-color: #2B5945;
-}
-button[data-baseweb="tab"] {
-  border-radius: 0px !important;
-  font-weight: 500;
-}
-button[data-baseweb="tab"][aria-selected="true"] {
-  color: #1E2124 !important;
-}
+}}
+.pl-intro-grid {{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid {border};
+  background-color: {surface};
+  margin: 4px 0 14px 0;
+}}
+@media (max-width: 820px) {{
+  .pl-intro-grid {{
+    grid-template-columns: 1fr;
+  }}
+}}
+.pl-intro-cell {{
+  padding: 10px 14px;
+  border-right: 1px solid {border};
+}}
+.pl-intro-cell:last-child {{
+  border-right: none;
+}}
+.pl-intro-kicker {{
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: {accent};
+  margin-bottom: 3px;
+}}
+.pl-intro-body {{
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: {ink};
+}}
+.pl-sidebar-brand {{
+  font-size: 15px;
+  font-weight: 600;
+  color: {ink};
+  margin-bottom: 10px;
+}}
 </style>
 """
+
+
+STREAMLIT_STYLE_BLOCK = get_streamlit_style_block(False)
 
 
 def _finite_float_or_none(value: object) -> float | None:
@@ -203,6 +285,7 @@ def build_unified_player_html(
     pause_on_seek: bool = False,
     not_available_label: str = "n/a",
     stride_badge_text: str = "",
+    dark_mode: bool = False,
 ) -> str:
     """Bangun HTML pemutar video sinkron satu kontainer untuk kedua metode."""
     safe_fps = _finite_float_or_none(fps) or 25.0
@@ -310,28 +393,43 @@ def build_unified_player_html(
     }
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
+    if dark_mode:
+        p_bg, p_surface, p_hover = "#1E2124", "#262A2F", "#2F353C"
+        p_border, p_border_strong = "#3A4048", "#6B7280"
+        p_text, p_muted = "#F3F4F6", "#B3B8BE"
+        p_accent, p_accent_hover, p_accent_soft = "#3D8B68", "#2B6D50", "#1E3028"
+        p_danger, p_danger_soft = "#F97066", "#361D1C"
+        p_warn, p_warn_soft = "#F0C674", "#332B19"
+    else:
+        p_bg, p_surface, p_hover = "#FFFFFF", "#F7F7F7", "#ECEEF0"
+        p_border, p_border_strong = "#D8DCE0", "#767676"
+        p_text, p_muted = "#1E2124", "#595F66"
+        p_accent, p_accent_hover, p_accent_soft = "#2B5945", "#1F4333", "#EEF4F1"
+        p_danger, p_danger_soft = "#B42318", "#FEF3F2"
+        p_warn, p_warn_soft = "#7A5B00", "#FCF6E3"
+
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8" />
 <style>
   :root {{
-    --bg: #FFFFFF;
-    --surface: #F7F7F7;
-    --surface-hover: #ECEEF0;
-    --border: #D8DCE0;
-    --border-strong: #767676;
-    --text: #1E2124;
-    --muted: #595F66;
-    --accent: #2B5945;
-    --accent-hover: #1F4333;
-    --accent-soft: #EEF4F1;
-    --danger: #B42318;
-    --danger-soft: #FEF3F2;
-    --warn: #7A5B00;
-    --warn-soft: #FCF6E3;
-    --success: #2B5945;
-    --success-soft: #EEF4F1;
+    --bg: {p_bg};
+    --surface: {p_surface};
+    --surface-hover: {p_hover};
+    --border: {p_border};
+    --border-strong: {p_border_strong};
+    --text: {p_text};
+    --muted: {p_muted};
+    --accent: {p_accent};
+    --accent-hover: {p_accent_hover};
+    --accent-soft: {p_accent_soft};
+    --danger: {p_danger};
+    --danger-soft: {p_danger_soft};
+    --warn: {p_warn};
+    --warn-soft: {p_warn_soft};
+    --success: {p_accent};
+    --success-soft: {p_accent_soft};
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -487,7 +585,7 @@ def build_unified_player_html(
   .video-fallback-btn {{
     display: inline-block;
     border: 1px solid currentColor;
-    background: #FFFFFF;
+    background: var(--bg);
     color: inherit;
     border-radius: 0px;
     padding: 3px 9px;
@@ -731,7 +829,7 @@ def build_unified_player_html(
   }}
   tbody td {{
     padding: 6px 7px;
-    border-bottom: 1px solid #ECEEF0;
+    border-bottom: 1px solid var(--border);
     color: var(--text);
     white-space: nowrap;
     vertical-align: middle;
@@ -744,7 +842,7 @@ def build_unified_player_html(
     background: var(--surface-hover);
   }}
   tbody tr.feed-item.recent {{
-    background: #EEF4F1;
+    background: var(--accent-soft);
   }}
   tbody tr.feed-item.selected {{
     background: var(--accent-soft);
@@ -914,7 +1012,7 @@ def build_unified_player_html(
     justify-content: space-between;
     gap: 10px;
     padding: 7px 0;
-    border-bottom: 1px solid #ECEEF0;
+    border-bottom: 1px solid var(--border);
   }}
   .crop-meta-row:last-child {{
     border-bottom: none;

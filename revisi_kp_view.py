@@ -395,7 +395,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
             )
         fps_chart_df = _clean_finite_chart_df(pd.DataFrame(chart_rows), ["FPS Inferensi"])
         if not fps_chart_df.empty:
-            st.vega_lite_chart(
+            _vega_chart(
                 fps_chart_df,
                 {
                     "height": 210,
@@ -465,7 +465,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
     with st.container(border=True):
         st.markdown("**(c) Fidelity / Kesepakatan Waktu Student vs Teacher v3**")
         st.caption(
-            "Fidelity / Kesepakatan Waktu vs Teacher v3 (bukan akurasi GT) · Konfigurasi tracking: `stride=1 (NB06 parity)`."
+            "Fidelity / Kesepakatan Waktu vs Teacher v3 (bukan akurasi GT) · Konfigurasi tracking: `25 fps full-frame`."
         )
         mimicry = (
             bundle.comparison_summary.get("student_vs_teacher_mimicry", {})
@@ -478,7 +478,7 @@ def render_comparison_overview(bundle: DashboardBundle) -> None:
             else {}
         )
         if not isinstance(mimicry, dict) or not mimicry:
-            st.info("Data mimicry Student vs Teacher v3 belum tersedia pada `comparison_summary.json`.")
+            st.info("Data kesepakatan waktu Student vs Teacher v3 belum tersedia.")
         else:
             student_keys = [k for k in MODEL_ORDER if k != "teacher_v3"]
             mimicry_rows = []
@@ -770,7 +770,8 @@ def build_realtime_playback_html(
         initial_seek_seconds=_finite_float_or_none(initial_seek_seconds),
         pause_on_seek=bool(pause_on_seek),
         not_available_label=NOT_AVAILABLE_LABEL,
-        stride_badge_text="stride=1 (NB06 parity)",
+        stride_badge_text="25 fps · full-frame tracking",
+        dark_mode=bool(st.session_state.get("night_mode", False)),
     )
 
 
@@ -1245,7 +1246,7 @@ def render_compression_summary(bundle: DashboardBundle) -> None:
     )
 
     if not fp:
-        st.info("Artefak `model_footprint.json` belum ditemukan; menampilkan ringkasan standar.")
+        st.info("Menampilkan ringkasan ukuran model standar.")
         return
 
     teacher_stack = pkg.get("teacher_inference_stack", {}) if isinstance(pkg, dict) else {}
@@ -1295,7 +1296,7 @@ def render_training_curves_5model(bundle: DashboardBundle) -> None:
     curves_by_model = _all_training_curves(bundle)
     present_keys = [k for k in MODEL_ORDER if k in curves_by_model and not curves_by_model[k].empty]
     if not present_keys:
-        st.info("Kurva pelatihan belum tersedia di `artifacts/revisi_kp/`.")
+        st.info("Kurva pelatihan belum tersedia.")
         return
 
     combined_rows: list[dict[str, Any]] = []
@@ -1364,7 +1365,7 @@ def render_training_curves_5model(bundle: DashboardBundle) -> None:
         if not combined_df.empty:
             epoch_domain = _finite_domain(combined_df, ["Epoch"], zero_floor=False, min_span=1.0, pad_ratio=0.02)
             map_domain = _finite_domain(combined_df, ["Val mAP@50"], zero_floor=False, min_span=0.02, pad_ratio=0.08)
-            st.vega_lite_chart(
+            _vega_chart(
                 combined_df,
                 {
                     "height": 240,
@@ -1440,7 +1441,7 @@ def render_visual_panels_explorer(bundle: DashboardBundle) -> None:
     manifest = bundle.cv_panels_manifest if isinstance(bundle.cv_panels_manifest, dict) else None
     panels = manifest.get("panels") if manifest else None
     if not isinstance(panels, list) or not panels:
-        st.info("Artefak panel visual (`cv_evidence/panels_manifest.json`) belum tersedia.")
+        st.info("Panel perbandingan visual Ground Truth belum tersedia.")
         return
 
     cameras = manifest.get("cameras")
@@ -1531,7 +1532,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
     st.subheader("Bukti CV: Audit Refleksi Cahaya, Pembagian ROI & Deduplikasi")
     proof = bundle.reflection_cv_proof if isinstance(bundle.reflection_cv_proof, dict) else None
     if not proof:
-        st.info("Artefak `cv_evidence/reflection_and_cv_proof.json` belum tersedia.")
+        st.info("Data audit refleksi cahaya belum tersedia.")
         return
 
     models_5 = proof.get("shared_split_5model_comparison") or []
@@ -1588,7 +1589,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
         with c_left:
             refl_df = _clean_finite_chart_df(pd.DataFrame(refl_chart_rows), ["Persen"])
             if not refl_df.empty:
-                st.vega_lite_chart(
+                _vega_chart(
                     refl_df,
                     {
                         "height": 230,
@@ -1646,7 +1647,7 @@ def render_reflection_and_cv_proof(bundle: DashboardBundle) -> None:
         with p_left:
             prog_df = _clean_finite_chart_df(pd.DataFrame(prog_chart_rows), ["Nilai"])
             if not prog_df.empty:
-                st.vega_lite_chart(
+                _vega_chart(
                     prog_df,
                     {
                         "height": 200,
@@ -1723,7 +1724,7 @@ def render_kd_ablation_5model(bundle: DashboardBundle) -> None:
         if not chart_df.empty:
             model_order = [str(m) for m in df["model"].tolist()]
             max_map50 = max(0.50, float(chart_df["mAP50"].max()) * 1.15)
-            st.vega_lite_chart(
+            _vega_chart(
                 chart_df,
                 {
                     "height": 240,
@@ -1968,7 +1969,7 @@ def _render_mann_whitney_block(
             plot_df = _clean_finite_chart_df(plot_df, ["Nilai"])
             if not plot_df.empty:
                 x_domain = _finite_domain(plot_df, ["Nilai"], zero_floor=False, min_span=0.01, pad_ratio=0.06)
-                st.vega_lite_chart(
+                _vega_chart(
                     plot_df,
                     {
                         "height": 210,
@@ -2026,10 +2027,10 @@ def render_quantitative_survey_tab(bundle: DashboardBundle) -> None:
 
 
 def render_quantification_all_sources(bundle: DashboardBundle) -> None:
-    st.subheader("Kuantifikasi Lintas Sumber: Ground Truth, One-Shot (nb06), Teacher v3 & 4 Student (nb09)")
+    st.subheader("Kuantifikasi Lintas Sumber: Ground Truth, One-Shot (5 Classes), Teacher v3 & 4 Student")
     q = bundle.quantification_all_sources if isinstance(bundle.quantification_all_sources, dict) else None
     if not q:
-        st.info("Artefak `quantification_all_sources.json` belum tersedia di `artifacts/revisi_kp/`.")
+        st.info("Data kuantifikasi lintas sumber belum tersedia.")
         return
 
     gt = q.get("ground_truth_dataset") or {}
@@ -2057,7 +2058,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
         border=True,
     )
     kpi_cols[1].metric(
-        "One-Shot Pseudo-Labeling (nb06)",
+        "One-Shot Pseudo-Labeling (5 Classes)",
         f"{_format_int_id(nb06.get('line_crossings_counted'))} crossing",
         delta=f"{_format_int_id(nb06_refl)} PantulanCahaya (test)",
         delta_color="off",
@@ -2092,7 +2093,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
             "FPS": None,
         },
         {
-            "Sumber": "One-Shot Pseudo-Labeling (nb06)",
+            "Sumber": "One-Shot Pseudo-Labeling (5 Classes)",
             "Frames": int(nb06.get("frames_processed", 0)),
             "Standar": nb06_std,
             "TidakStandar": nb06_ts,
@@ -2146,7 +2147,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
         st.markdown("**Crossing TidakStandar (Split Test)**")
         crossing_df = _clean_finite_chart_df(pd.DataFrame(crossing_chart_rows), ["Crossing Test"])
         if not crossing_df.empty:
-            st.vega_lite_chart(
+            _vega_chart(
                 crossing_df,
                 {
                     "height": 230,
@@ -2180,7 +2181,7 @@ def render_quantification_all_sources(bundle: DashboardBundle) -> None:
         st.markdown("**Komposisi Proporsi Kelas (%) Lintas 7 Sumber**")
         share_df = _clean_finite_chart_df(pd.DataFrame(share_chart_rows), ["Proporsi (%)"])
         if not share_df.empty:
-            st.vega_lite_chart(
+            _vega_chart(
                 share_df,
                 {
                     "height": 230,
@@ -2366,7 +2367,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
         )
         b1_left, b1_right = st.columns([1.0, 1.35], gap="medium")
         with b1_left:
-            st.vega_lite_chart(
+            _vega_chart(
                 cam_df,
                 {
                     "height": 240,
@@ -2499,7 +2500,7 @@ def render_quantitative_stats_blocks(bundle: DashboardBundle) -> None:
         r_left, r_right = st.columns([1.0, 1.15], gap="medium")
         with r_left:
             if not rate_long_df.empty:
-                st.vega_lite_chart(
+                _vega_chart(
                     rate_long_df,
                     {
                         "height": 220,
@@ -2628,7 +2629,7 @@ def render_dataset_pipeline_tab() -> None:
     st.subheader("Alur Penyusunan Dataset & Audit Provenance HITL")
     flow_path = _resolve_revisi_artifact("dataset_flow.json")
     if flow_path is None:
-        st.info("Artefak `dataset_flow.json` belum tersedia di `artifacts/revisi_kp/`.")
+        st.info("Data alur penyusunan dataset belum tersedia.")
         return
 
     try:
@@ -2666,10 +2667,10 @@ def render_dataset_pipeline_tab() -> None:
             name = _html.escape(str(s.get("name", "")))
             detail = _html.escape(str(s.get("detail", "")))
             cards_html.append(
-                f'<div style="border:1px solid #D8DCE0;border-top:2px solid #2B5945;background:#FFFFFF;padding:10px 12px;">'
-                f'<div style="font-size:11px;font-weight:600;color:#2B5945;letter-spacing:0.04em;">LANGKAH 0{step_no}</div>'
-                f'<div style="font-size:13px;font-weight:600;color:#1E2124;margin:3px 0 4px;">{name}</div>'
-                f'<div style="font-size:12px;color:#595F66;line-height:1.4;">{detail}</div>'
+                f'<div style="border:1px solid {"#3A4048" if st.session_state.get("night_mode") else "#D8DCE0"};border-top:2px solid {"#3D8B68" if st.session_state.get("night_mode") else "#2B5945"};background:{"#1E2124" if st.session_state.get("night_mode") else "#FFFFFF"};padding:10px 12px;">'
+                f'<div style="font-size:11px;font-weight:600;color:{"#3D8B68" if st.session_state.get("night_mode") else "#2B5945"};letter-spacing:0.04em;">LANGKAH 0{step_no}</div>'
+                f'<div style="font-size:13px;font-weight:600;color:{"#F3F4F6" if st.session_state.get("night_mode") else "#1E2124"};margin:3px 0 4px;">{name}</div>'
+                f'<div style="font-size:12px;color:{"#B3B8BE" if st.session_state.get("night_mode") else "#595F66"};line-height:1.4;">{detail}</div>'
                 f"</div>"
             )
         st.markdown(
@@ -2710,7 +2711,7 @@ def render_dataset_pipeline_tab() -> None:
     sc_left, sc_right = st.columns([1.0, 1.35], gap="medium")
     with sc_left:
         if split_chart_rows:
-            st.vega_lite_chart(
+            _vega_chart(
                 pd.DataFrame(split_chart_rows),
                 {
                     "height": 230,
@@ -2774,7 +2775,7 @@ def render_dataset_pipeline_tab() -> None:
     pc_left, pc_right = st.columns([1.0, 1.35], gap="medium")
     with pc_left:
         if prov_chart_rows:
-            st.vega_lite_chart(
+            _vega_chart(
                 pd.DataFrame(prov_chart_rows),
                 {
                     "height": 230,
@@ -2822,6 +2823,29 @@ def render_dataset_pipeline_tab() -> None:
     p_dhash = _resolve_revisi_artifact(fig_items[2][0])
     if p_dhash is not None:
         st.image(str(p_dhash), caption=fig_items[2][1], width="stretch")
+
+
+def _vega_chart(df: pd.DataFrame, spec: dict[str, Any], **kwargs: Any) -> None:
+    """Render Vega-Lite chart yang otomatis mengikuti mode Light atau Night Mode."""
+    is_dark = bool(st.session_state.get("night_mode", False))
+    ink = "#F3F4F6" if is_dark else "#1E2124"
+    muted = "#B3B8BE" if is_dark else "#595F66"
+    grid = "#3A4048" if is_dark else "#E5E7EB"
+    themed = dict(spec)
+    themed.setdefault("background", "transparent")
+    base_cfg = {
+        "axis": {"labelColor": muted, "titleColor": ink, "gridColor": grid, "domainColor": grid, "tickColor": grid},
+        "legend": {"labelColor": ink, "titleColor": ink},
+        "title": {"color": ink},
+        "view": {"stroke": "transparent"},
+    }
+    if isinstance(themed.get("config"), dict):
+        merged = dict(base_cfg)
+        merged.update(themed["config"])
+        themed["config"] = merged
+    else:
+        themed["config"] = base_cfg
+    st.vega_lite_chart(df, themed, **kwargs)
 
 def render_footer() -> None:
     st.caption(

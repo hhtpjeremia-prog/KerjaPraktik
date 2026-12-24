@@ -111,16 +111,16 @@ UNIFIED_MODEL_ORDER: tuple[str, ...] = (
 )
 
 UNIFIED_MODEL_LABELS: dict[str, str] = {
-    "one_shot": "One-Shot Pseudo-Labeling (5-Kelas)",
+    "one_shot": "One-Shot Pseudo-Labeling (5 Classes)",
     "teacher_v3": "Teacher v3 · Grounding DINO",
-    "student_distilled_hybrid": "Student Hybrid KD (Feature+Response)",
-    "student_distilled": "Student Response-Only KD",
-    "student_distilled_feature_only": "Student Feature-Only KD",
-    "student_baseline": "Student Baseline (YOLO11n)",
+    "student_distilled_hybrid": "Hybrid KD (Feature + Response)",
+    "student_distilled": "Response-Only KD",
+    "student_distilled_feature_only": "Feature-Only KD",
+    "student_baseline": "Baseline (YOLO11n)",
 }
 
 UNIFIED_MODEL_SHORT: dict[str, str] = {
-    "one_shot": "One-Shot (5K)",
+    "one_shot": "One-Shot (5 Classes)",
     "teacher_v3": "Teacher v3",
     "student_distilled_hybrid": "Hybrid KD",
     "student_distilled": "Response KD",
@@ -129,7 +129,7 @@ UNIFIED_MODEL_SHORT: dict[str, str] = {
 }
 
 UNIFIED_MODEL_COLORS: dict[str, str] = {
-    "One-Shot (5K)": "#335C81",
+    "One-Shot (5 Classes)": "#335C81",
     "Teacher v3": "#1E2124",
     "Hybrid KD": "#2B5945",
     "Response KD": "#5A7285",
@@ -348,6 +348,7 @@ def build_landing_map_html(
     selected_camera_id: str,
     *,
     carto_api_key: str = "",
+    dark_mode: bool = False,
 ) -> str:
     """Bangun peta interaktif Leaflet (Esri Light Gray / CARTO opsional) dengan fallback SVG."""
     payload_json = json.dumps(
@@ -355,9 +356,16 @@ def build_landing_map_html(
             "markers": markers,
             "selected": selected_camera_id,
             "cartoKey": carto_api_key.strip(),
+            "darkMode": bool(dark_mode),
         },
         ensure_ascii=False,
     ).replace("</", "<\\/")
+    if dark_mode:
+        m_bg, m_surface, m_ink, m_muted, m_border, m_accent = "#1E2124", "#262A2F", "#F3F4F6", "#B3B8BE", "#3A4048", "#3D8B68"
+        m_canvas, m_pop_bg, m_pop_line = "#181A1D", "#1E2124", "#3A4048"
+    else:
+        m_bg, m_surface, m_ink, m_muted, m_border, m_accent = "#FFFFFF", "#F7F7F7", "#1E2124", "#595F66", "#D8DCE0", "#2B5945"
+        m_canvas, m_pop_bg, m_pop_line = "#F4F5F6", "#FFFFFF", "#ECEEF0"
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -366,12 +374,12 @@ def build_landing_map_html(
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 <style>
   :root {{
-    --bg: #FFFFFF;
-    --surface: #F7F7F7;
-    --ink: #1E2124;
-    --muted: #595F66;
-    --border: #D8DCE0;
-    --accent: #2B5945;
+    --bg: {m_bg};
+    --surface: {m_surface};
+    --ink: {m_ink};
+    --muted: {m_muted};
+    --border: {m_border};
+    --accent: {m_accent};
     --test: #B42318;
     --val: #9A7426;
   }}
@@ -423,7 +431,7 @@ def build_landing_map_html(
   #mapCanvas {{
     width: 100%;
     height: 455px;
-    background: #F4F5F6;
+    background: {m_canvas};
     position: relative;
   }}
   .pin-wrap {{
@@ -460,25 +468,28 @@ def build_landing_map_html(
     box-shadow: 0 0 0 2px #1E2124;
   }}
   .pin-tag {{
-    background: #FFFFFF;
-    border: 1px solid #1E2124;
-    color: #1E2124;
+    background: {m_bg};
+    border: 1px solid {m_ink};
+    color: {m_ink};
     font-size: 10.5px;
     font-weight: 600;
     padding: 1px 5px;
     font-variant-numeric: tabular-nums;
   }}
   .pin-tag.selected {{
-    background: #1E2124;
-    color: #FFFFFF;
+    background: {m_ink};
+    color: {m_bg};
   }}
   .leaflet-popup-content-wrapper {{
     border-radius: 0px !important;
-    border: 1px solid #1E2124 !important;
+    border: 1px solid {m_border} !important;
+    background: {m_pop_bg} !important;
+    color: {m_ink} !important;
     box-shadow: none !important;
   }}
   .leaflet-popup-tip {{
     box-shadow: none !important;
+    background: {m_pop_bg} !important;
   }}
   .pop-box {{
     font-size: 12px;
@@ -489,13 +500,13 @@ def build_landing_map_html(
   }}
   .pop-title {{
     font-weight: 700;
-    color: #1E2124;
+    color: {m_ink};
     margin-bottom: 2px;
     padding-right: 16px;
   }}
   .pop-meta {{
     font-size: 10.5px;
-    color: #595F66;
+    color: {m_muted};
     margin-bottom: 6px;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -523,7 +534,7 @@ def build_landing_map_html(
   .pop-row {{
     display: flex;
     justify-content: space-between;
-    border-top: 1px solid #ECEEF0;
+    border-top: 1px solid {m_pop_line};
     padding: 2px 0;
     font-size: 11.5px;
   }}
@@ -541,15 +552,15 @@ def build_landing_map_html(
     font-size: 11px;
     font-weight: 600;
     text-decoration: none;
-    border: 1px solid #1E2124;
-    color: #1E2124 !important;
-    background: #FFFFFF;
+    border: 1px solid {m_ink};
+    color: {m_ink} !important;
+    background: {m_bg};
     cursor: pointer;
     text-align: center;
   }}
   .pop-btn.primary {{
-    background: #1E2124;
-    color: #FFFFFF !important;
+    background: {m_ink};
+    color: {m_bg} !important;
   }}
   .pop-btn:hover {{
     background: #2B5945;
@@ -562,12 +573,12 @@ def build_landing_map_html(
     justify-content: space-between;
     align-items: center;
     font-size: 10.5px;
-    color: #595F66;
+    color: {m_muted};
   }}
   .pop-copy-btn {{
     border: none;
     background: transparent;
-    color: #2B5945;
+    color: {m_accent};
     font-size: 10.5px;
     font-weight: 600;
     cursor: pointer;
@@ -586,7 +597,7 @@ def build_landing_map_html(
     width: 100%;
     height: 100%;
     display: block;
-    background: #F4F5F6;
+    background: {m_canvas};
   }}
 </style>
 </head>
@@ -689,7 +700,7 @@ function buildPopupEl(m) {{
   box.appendChild(vwrap);
 
   const rows = [
-    ["One-Shot (5K)", fmtVal(m.one_shot_crossings)],
+    ["One-Shot (5 Classes)", fmtVal(m.one_shot_crossings)],
     ["Teacher v3", fmtVal(m.teacher_crossings)],
     ["Hybrid KD", fmtVal(m.hybrid_crossings)],
   ];
@@ -749,29 +760,32 @@ if (typeof L === "undefined") {{
 }} else {{
   const map = L.map("mapCanvas", {{ zoomControl: true, scrollWheelZoom: false }});
   const cartoKey = String(DATA.cartoKey || "").trim();
+  const isDark = Boolean(DATA.darkMode);
   if (cartoKey) {{
+    const styleName = isDark ? "dark_all" : "light_all";
     L.tileLayer(
-      "https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png?apikey=" + encodeURIComponent(cartoKey),
+      "https://{{s}}.basemaps.cartocdn.com/" + styleName + "/{{z}}/{{x}}/{{y}}{{r}}.png?apikey=" + encodeURIComponent(cartoKey),
       {{
         attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
         maxZoom: 19,
       }}
     ).addTo(map);
   }} else {{
-    // Free zero-key Esri World Light Gray Base paired with optional label overlay.
+    const baseName = isDark ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+    const refName = isDark ? "World_Dark_Gray_Reference" : "World_Light_Gray_Reference";
     L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{{z}}/{{y}}/{{x}}",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + baseName + "/MapServer/tile/{{z}}/{{y}}/{{x}}",
       {{
         attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors",
         maxZoom: 16,
       }}
     ).addTo(map);
     L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + refName + "/MapServer/tile/{{z}}/{{y}}/{{x}}",
       {{
         attribution: "",
         maxZoom: 16,
-        opacity: 0.78,
+        opacity: 0.85,
       }}
     ).addTo(map);
   }}
@@ -844,10 +858,14 @@ if (typeof L === "undefined") {{
 """
 
 
-def build_multichannel_video_wall_html(channels: list[dict[str, Any]]) -> str:
+def build_multichannel_video_wall_html(channels: list[dict[str, Any]], *, dark_mode: bool = False) -> str:
     """Bangun grid video 2-up/4-up dengan kontrol Play/Pause/Seek/Speed bersama."""
     payload_json = json.dumps({"channels": channels}, ensure_ascii=False).replace("</", "<\\/")
     grid_cols = "1fr 1fr" if len(channels) >= 2 else "1fr"
+    if dark_mode:
+        w_bg, w_surface, w_ink, w_muted, w_border, w_accent, w_badge_bg = "#1E2124", "#262A2F", "#F3F4F6", "#B3B8BE", "#3A4048", "#3D8B68", "#1E3028"
+    else:
+        w_bg, w_surface, w_ink, w_muted, w_border, w_accent, w_badge_bg = "#FFFFFF", "#F7F7F7", "#1E2124", "#595F66", "#D8DCE0", "#2B5945", "#EEF4F1"
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -855,13 +873,13 @@ def build_multichannel_video_wall_html(channels: list[dict[str, Any]]) -> str:
 <title>Multi-Channel Synchronized Video Wall</title>
 <style>
   :root {{
-    --bg: #FFFFFF;
-    --surface: #F7F7F7;
-    --ink: #1E2124;
-    --muted: #595F66;
-    --border: #D8DCE0;
-    --accent: #2B5945;
-    --danger: #B42318;
+    --bg: {w_bg};
+    --surface: {w_surface};
+    --ink: {w_ink};
+    --muted: {w_muted};
+    --border: {w_border};
+    --accent: {w_accent};
+    --danger: #F04438;
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -973,8 +991,8 @@ def build_multichannel_video_wall_html(channels: list[dict[str, Any]]) -> str:
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--accent);
-    background: #EEF4F1;
-    border: 1px solid #B7D0C5;
+    background: {w_badge_bg};
+    border: 1px solid {w_accent};
     padding: 2px 7px;
     white-space: nowrap;
   }}
@@ -1188,6 +1206,7 @@ def render_landing_page(
     get_local_video_server: Callable[[], LocalVideoServer],
     build_remote_video_url: Callable[[str, object], str | None],
     carto_api_key: str = "",
+    dark_mode: bool = False,
     on_open_video: Callable[[str], None],
     on_open_compare: Callable[[str], None],
 ) -> None:
@@ -1195,7 +1214,12 @@ def render_landing_page(
     st.markdown(
         '<div class="pl-eyebrow"><span class="pl-dot"></span>/0.1 · MONITORING CCTV ATCS KAB. BOGOR</div>'
         '<div class="pl-page-title">Peta Titik Pantau &amp; Ringkasan Sistem</div>'
-        '<div class="pl-page-sub">Pilih titik kamera di peta atau panel kanan untuk membuka pemantauan video atau perbandingan multi-channel.</div>',
+        '<div class="pl-page-sub">Pemantauan otomatis lampu kendaraan standar dan tidak standar dari 5 kamera CCTV ATCS Kabupaten Bogor (rekaman malam hari).</div>'
+        '<div class="pl-intro-grid">'
+        '<div class="pl-intro-cell"><div class="pl-intro-kicker">01 · Apa yang Dipantau</div><div class="pl-intro-body">Kendaraan bermotor yang melintasi garis hitung virtual pada rekaman malam, dipisahkan antara lampu standar dan tidak standar.</div></div>'
+        '<div class="pl-intro-cell"><div class="pl-intro-kicker">02 · Cara Kerja Singkat</div><div class="pl-intro-body">Setiap kamera diuji dengan beberapa model deteksi (<em>One-Shot</em>, <em>Teacher v3</em>, dan versi ringan hasil <em>Knowledge Distillation</em>) agar hasil bisa dibandingkan secara transparan.</div></div>'
+        '<div class="pl-intro-cell"><div class="pl-intro-kicker">03 · Mulai dari Sini</div><div class="pl-intro-body">Klik titik pada peta untuk menonton video asli (<em>raw</em>), atau buka menu <strong>Multi-Channel Compare</strong> di sidebar untuk menyandingkan hingga 4 video dan angka sekaligus.</div></div>'
+        '</div>',
         unsafe_allow_html=True,
     )
 
@@ -1280,6 +1304,7 @@ def render_landing_page(
             markers,
             st.session_state.selected_map_camera,
             carto_api_key=carto_api_key,
+            dark_mode=dark_mode,
         )
         if hasattr(st, "iframe"):
             st.iframe(map_html, height=540)
@@ -1296,6 +1321,7 @@ def render_multichannel_compare(
     build_remote_video_url: Callable[[str, object], str | None],
     resolve_local_os_path: Callable[[object], Path | None],
     resolve_local_rk_video: Callable[[pd.Series, str, str], Path | None],
+    dark_mode: bool = False,
 ) -> None:
     """Render /0.2 Multi-Channel Compare: 2-4 channel bebas (Model x Kamera) + video wall sinkron."""
     st.markdown(
@@ -1436,9 +1462,17 @@ def render_multichannel_compare(
     c_left, c_right = st.columns([1.05, 1.35], gap="medium")
     with c_left:
         if chart_rows:
+            axis_ink = "#F3F4F6" if dark_mode else "#1E2124"
+            grid_col = "#3A4048" if dark_mode else "#E5E7EB"
             st.vega_lite_chart(
                 pd.DataFrame(chart_rows),
                 {
+                    "background": "transparent",
+                    "config": {
+                        "axis": {"labelColor": axis_ink, "titleColor": axis_ink, "gridColor": grid_col, "domainColor": grid_col},
+                        "legend": {"labelColor": axis_ink, "titleColor": axis_ink},
+                        "view": {"stroke": "transparent"},
+                    },
                     "height": 230,
                     "mark": {"type": "bar", "cornerRadiusEnd": 0},
                     "encoding": {
@@ -1518,7 +1552,7 @@ def render_multichannel_compare(
         )
 
     wall_height = 510 if len(wall_channels) <= 2 else 820
-    wall_html = build_multichannel_video_wall_html(wall_channels)
+    wall_html = build_multichannel_video_wall_html(wall_channels, dark_mode=dark_mode)
     if hasattr(st, "iframe"):
         st.iframe(wall_html, height=wall_height)
     else:

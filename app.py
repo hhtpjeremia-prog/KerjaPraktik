@@ -57,9 +57,9 @@ from media_server import LocalVideoServer
 from player_ui import (
     MAX_CROP_FILE_BYTES,
     MAX_TOTAL_CROP_BYTES,
-    STREAMLIT_STYLE_BLOCK,
     build_unified_player_html,
     encode_crop_data_uri,
+    get_streamlit_style_block,
 )
 from revisi_kp_data import format_camera_label, resolve_revisi_kp_root
 from revisi_kp_view import (
@@ -103,7 +103,6 @@ SNAPSHOT_ARTIFACTS = (
     "event_clip_manifest.json",
 )
 
-STYLE_BLOCK = STREAMLIT_STYLE_BLOCK
 
 
 def resolve_optional_secret(key: str) -> str:
@@ -159,7 +158,8 @@ def _apply_pending_navigation() -> None:
 
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide")
-    st.markdown(STYLE_BLOCK, unsafe_allow_html=True)
+    dark_mode = bool(st.session_state.get("night_mode", False))
+    st.markdown(get_streamlit_style_block(dark_mode), unsafe_allow_html=True)
     _apply_pending_navigation()
     if "active_workspace" not in st.session_state or st.session_state["active_workspace"] not in NAV_OPTIONS:
         st.session_state["active_workspace"] = NAV_LANDING
@@ -167,7 +167,7 @@ def main() -> None:
     with st.sidebar:
         st.markdown(
             '<div class="pl-eyebrow"><span class="pl-dot"></span>CCTV ATCS · BOGOR</div>'
-            '<div style="font-size:15px;font-weight:600;color:#1E2124;margin-bottom:10px;">Monitoring Lampu Kendaraan</div>',
+            '<div class="pl-sidebar-brand">Monitoring Lampu Kendaraan</div>',
             unsafe_allow_html=True,
         )
         workspace = st.radio(
@@ -177,15 +177,10 @@ def main() -> None:
             label_visibility="collapsed",
         )
         st.divider()
+        st.toggle("Night Mode", key="night_mode")
         video_base_url = resolve_video_base_url()
-        st.caption(
-            "Stream: Hugging Face (HTTPS)"
-            if video_base_url
-            else "Stream: Lokal (HTTP 206)"
-        )
-        st.caption(f"One-Shot: `{resolve_nb06_root().name}`")
-        st.caption(f"KD: `{resolve_revisi_kp_root().name}`")
-        st.caption("Open-source: Leaflet, Esri/OSM, Streamlit, YOLO11, Grounding DINO, ByteTrack (lihat `CREDITS.md`).")
+        st.caption("Data: 5 titik CCTV ATCS Kab. Bogor (rekaman malam ~25 fps).")
+        st.caption("Open-source credits tercantum di `CREDITS.md`.")
 
     one_shot = load_cached_counting_snapshot()
     bundle = load_cached_dashboard_bundle()
@@ -208,6 +203,7 @@ def main() -> None:
             get_local_video_server=get_local_video_server,
             build_remote_video_url=_build_remote_video_url,
             carto_api_key=resolve_optional_secret("CARTO_API_KEY"),
+            dark_mode=dark_mode,
             on_open_video=_go_video,
             on_open_compare=_go_compare,
         )
@@ -222,6 +218,7 @@ def main() -> None:
             build_remote_video_url=_build_remote_video_url,
             resolve_local_os_path=_resolve_project_path,
             resolve_local_rk_video=lambda row, mk, cid: _resolve_rk_local_video(row, mk, cid, with_standar=False),
+            dark_mode=dark_mode,
         )
         return
 
@@ -367,10 +364,10 @@ def render_state_notice(snapshot: CountingSnapshot) -> bool:
         return False
     if snapshot.state == STATE_PARTIAL:
         missing_list = ", ".join(f"`{name}`" for name in snapshot.missing_artifacts)
-        st.warning(f"Artefak NB06 belum lengkap — belum ada: {missing_list}. Jalankan ulang NB06.")
+        st.warning(f"Data ringkasan One-Shot (5 Classes) belum lengkap: {missing_list}.")
         return False
     if snapshot.state == STATE_ERROR:
-        st.error(f"Artefak NB06 ada tetapi tidak bisa dibaca: {snapshot.error_message}")
+        st.error(f"Data One-Shot (5 Classes) tidak dapat dibaca: {snapshot.error_message}")
         return False
     return True
 
@@ -579,6 +576,7 @@ def build_realtime_playback_html(
             else None
         ),
         pause_on_seek=bool(pause_on_seek),
+        dark_mode=bool(st.session_state.get("night_mode", False)),
     )
 
 
@@ -586,7 +584,7 @@ def render_playback(snapshot: CountingSnapshot) -> None:
     st.subheader("Playback real-time dan counting timeline")
     if not snapshot.overlay_manifest or snapshot.timeline_frame is None:
         st.info(
-            "Playback interaktif tersedia setelah NB06 selesai dengan artefak "
+            "Video pemantauan tersedia setelah artefak hasil pelacakan disiapkan "
             "`overlay_manifest.json` dan `counting_timeline.csv`."
         )
         return
@@ -701,7 +699,7 @@ def render_playback(snapshot: CountingSnapshot) -> None:
         st.link_button("Buka / Unduh Video Langsung", fallback_remote_url)
     st.caption(
         "Pemutar ini menyinkronkan posisi detik video secara real-time dengan artefak pelintasan garis "
-        "(`counting_timeline.csv`). Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "
+        ". Toggle mask hanya mengganti lapisan tampilan tanpa mengubah hasil "
         "klasifikasi maupun jumlah kendaraan."
     )
 
@@ -812,7 +810,7 @@ def render_model_validation(snapshot: CountingSnapshot) -> None:
             if detector_rows:
                 st.dataframe(pd.DataFrame(detector_rows), hide_index=True, width="stretch")
     else:
-        st.info("Ringkasan GT holdout belum ditemukan. Periksa `output/ground_truth/annotation_summary.json`.")
+        st.info("Ringkasan Ground Truth belum tersedia.")
 
     attribute_root = nb06_root.parent / "attribute_classifier"
     attribute_history_path = attribute_root / "training_history.csv"
@@ -1090,7 +1088,7 @@ def render_threshold_table(selected_thresholds: dict) -> None:
 
 def render_footer() -> None:
     st.caption(
-        "Sumber: `output/nb06/counting_summary.json` dan `output/nb06/counting_by_video.csv`. "
+        ""
         "Angka resmi hanya berasal dari tahap tracking dan counting video kontinu."
     )
 

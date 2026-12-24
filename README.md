@@ -23,7 +23,7 @@
     ·
     <a href="docs/ARCHITECTURE.md">Architecture Docs</a>
     ·
-    <a href="Laporan_KP_Jeremia/Kerja_Praktek.pdf">Laporan KP (PDF)</a>
+    <a href="Laporan_KP_Jeremia/Kerja_Praktek_EndToEnd.pdf">Laporan End-to-End (PDF)</a>
     ·
     <a href="Laporan_KP_Jeremia/Kerja_Praktek_Dataset.pdf">Laporan Dataset (PDF)</a>
     ·
@@ -238,8 +238,9 @@ powershell -ExecutionPolicy Bypass -File Knowledge-DistillationMethods/scripts/u
 
 ### 4. Laporan LaTeX & Skill Audit Naskah
 
-- Laporan utama KP: [`Laporan_KP_Jeremia/Kerja_Praktek.tex`](Laporan_KP_Jeremia/Kerja_Praktek.tex) ([PDF](Laporan_KP_Jeremia/Kerja_Praktek.pdf))
-- Laporan pendamping dataset: [`Laporan_KP_Jeremia/Kerja_Praktek_Dataset.tex`](Laporan_KP_Jeremia/Kerja_Praktek_Dataset.tex) ([PDF](Laporan_KP_Jeremia/Kerja_Praktek_Dataset.pdf))
+- Laporan end-to-end (Dataset + KD + ByteTrack + Statistika, versi publik ter-redact): [`Laporan_KP_Jeremia/Kerja_Praktek_EndToEnd.tex`](Laporan_KP_Jeremia/Kerja_Praktek_EndToEnd.tex) ([PDF](Laporan_KP_Jeremia/Kerja_Praktek_EndToEnd.pdf))
+- Laporan pendamping dataset (versi publik ter-redact): [`Laporan_KP_Jeremia/Kerja_Praktek_Dataset.tex`](Laporan_KP_Jeremia/Kerja_Praktek_Dataset.tex) ([PDF](Laporan_KP_Jeremia/Kerja_Praktek_Dataset.pdf))
+- Arsip laporan awal One-Shot: [`Laporan_KP_Jeremia/Kerja_Praktek.tex`](Laporan_KP_Jeremia/Kerja_Praktek.tex) ([PDF](Laporan_KP_Jeremia/Kerja_Praktek.pdf))
 - Panduan notasi, sitasi `itsbib`, & verifikasi angka: [`.agents/skills/kp-its-kuantitatif/SKILL.md`](.agents/skills/kp-its-kuantitatif/SKILL.md)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

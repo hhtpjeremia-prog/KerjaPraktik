@@ -1,0 +1,43 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab I  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PENDAHULUAN}
+
+\section{Latar Belakang}
+Penggunaan lampu utama kendaraan bermotor di jalan raya diatur secara teknis melalui Peraturan Pemerintah Nomor~55 Tahun~2012 agar pencahayaan tetap aman dan tidak menyilaukan pengguna jalan lain \cite{pp2012kendaraan}. Di lapangan, persoalan lampu kendaraan malam hari yang tidak sesuai ketentuan kerap menjadi perhatian dalam pemberitaan umum karena berpotensi mengganggu kenyamanan visual pengendara dari arah berlawanan maupun sekitar. Meski demikian, pembahasan mengenai isu tersebut selama ini umumnya masih bersifat kualitatif dan belum ditopang oleh basis data kuantitatif yang dapat diverifikasi.
+
+Untuk mendukung penyusunan rekomendasi kebijakan yang lebih terukur, Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Bogor memerlukan sarana pengolahan data lalu lintas malam hari. Rekaman kamera pengawas \textit{Closed-Circuit Television} (CCTV) \textit{Area Traffic Control System} (ATCS) yang dikelola oleh Dinas Perhubungan (Dishub) Kabupaten Bogor menyediakan sumber observasi visual yang relevan sebagai data masukan sekunder. Namun, pemanfaatan rekaman tersebut menghadapi tiga kendala teknis utama. Pertama, video CCTV mentah belum memiliki label kondisi lampu sehingga belum dapat dihitung atau dianalisis secara langsung. Kedua, sifat kamera yang statis membuat rekaman didominasi \textit{frame} berulang sehingga pelabelan manual penuh atas puluhan ribu \textit{frame} tidak efisien. Ketiga, model fondasi berukuran besar seperti Grounding DINO \cite{liu2024grounding} memiliki bobot dan biaya komputasi tinggi sehingga kurang praktis dijalankan untuk pemrosesan berkelanjutan pada perangkat tepi.
+
+Laporan ini menyusun alur kerja lengkap dari hulu hingga hilir untuk menjawab kebutuhan tersebut. Tahap awal membangun dataset citra lampu kendaraan dua kelas operasional berdasarkan pengamatan visual (\texttt{Standar} dan \texttt{TidakStandar}) \cite{lin2014coco} melalui penyaringan \textit{Region of Interest} (ROI), deduplikasi berjenjang \textit{dHash}--SSIM \cite{wang2004ssim}, dan anotasi bertahap \textit{Human-in-the-Loop} (HITL). Tahap berikutnya memindahkan kemampuan deteksi \textit{Teacher v3} (Grounding DINO-\textit{tiny}) ke model ringan YOLO11n \cite{jocher2024yolo11} menggunakan metode \textit{Knowledge Distillation} luring, lalu menjalankan pelacakan multi-objek ByteTrack. Tahap akhir menganalisis perilaku gerak, paparan terhadap pengendara di sekitar, dan perbedaan antar-kamera dengan pengujian statistika inferensial serta koreksi pengujian ganda agar rekomendasi yang disampaikan ke Diskominfo tetap proporsional dan dapat dipertanggungjawabkan.
+
+\section{Rumusan Masalah}
+Rumusan masalah yang dibahas dalam laporan ini meliputi:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item bagaimana menyusun dataset citra lampu kendaraan standar dan tidak standar berbasis rekaman CCTV ATCS Dishub Kabupaten Bogor secara terstruktur dan bebas kebocoran antar-kamera;
+    \item seberapa efektif metode \textit{Knowledge Distillation} dalam menekan jumlah parameter dan ukuran model tanpa menurunkan kinerja deteksi pada data uji murni;
+    \item bagaimana perbandingan perilaku pelacakan dan penghitungan lintasan antara \textit{Teacher v3} dan empat varian \textit{Student} YOLO11n pada konfigurasi ByteTrack yang disamakan dengan alur NB06; dan
+    \item apakah kendaraan berkelas \texttt{TidakStandar} menunjukkan perbedaan proporsi spasial, tingkat paparan terhadap pengendara lain, kecepatan relatif, fluktuasi akselerasi, serta deviasi lateral (\textit{zig-zag}) dibandingkan kendaraan berkelas \texttt{Standar} setelah dikoreksi pengujian ganda.
+\end{enumerate}
+
+\section{Tujuan Kerja Praktek}
+\subsection{Tujuan Umum}
+Tujuan umum Kerja Praktek ini adalah menerapkan pengolahan citra, distilasi pengetahuan model deteksi objek, dan statistika inferensial pada rekaman CCTV ATCS guna menghasilkan bahan rekomendasi kebijakan berbasis data bagi Diskominfo Kabupaten Bogor.
+
+\subsection{Tujuan Khusus}
+Tujuan khusus yang ingin dicapai adalah:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item menyusun dataset dua kelas sebanyak 1.790 \textit{frame} (16.894 \textit{bounding box}) dengan pemisahan data \textit{train}, validasi, dan \textit{test} berbasis identitas kamera;
+    \item melatih dan mengevaluasi empat varian \textit{Student} YOLO11n (\textit{Baseline}, \textit{Response-Only KD}, \textit{Feature-Only KD}, dan \textit{Hybrid Feature+Response KD}) terhadap \textit{Teacher v3};
+    \item menjalankan pelacakan multi-objek ByteTrack untuk kelima model pada seluruh 67.789 \textit{frame} menggunakan konfigurasi \texttt{bytetrack\_nb06.yaml} (\textit{stride} = 1);
+    \item mengukur perbedaan perilaku berkendara dan paparan terhadap pengguna jalan lain menggunakan model terbaik (\textit{Hybrid Feature+Response KD}, \textit{stride} = 1) beserta Interval Kepercayaan Wilson 95\%, Uji \textit{Chi-Square}, \textit{Cram\'{e}r's V}, \textit{post-hoc z-test}, dan Uji \textit{Mann-Whitney U} terkoreksi Holm--Bonferroni; dan
+    \item menyusun peringkat prioritas lokasi survei beserta batasan interpretasi bagi instansi.
+\end{enumerate}
+
+\section{Manfaat}
+Manfaat kegiatan ini dirangkum sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Bagi Diskominfo Kabupaten Bogor}, tersedianya alur skrining visual terukur dan peringkat prioritas titik pengamatan untuk mendukung rekomendasi teknis kepada instansi terkait.
+    \item \textbf{Bagi Departemen Matematika}, terdokumentasinya penerapan pengolahan citra, kompresi model melalui distilasi pengetahuan, serta pengujian hipotesis nonparametrik pada data observasional nyata.
+    \item \textbf{Bagi mahasiswa}, meningkatnya kemampuan mengintegrasikan rekayasa dataset, evaluasi model deteksi objek, dan penalaran statistika yang tahan terhadap bias interpretasi.
+\end{enumerate}
+
+\section{Ruang Lingkup dan Batasan Klaim}
+Rekaman CCTV diperoleh dari lima kamera ATCS Dishub Kabupaten Bogor pada malam 2 Oktober 2026 pukul 18.57--19.44 WIB (durasi total 2.713,65 detik atau sekitar 45,23 menit). Seluruh label kelas \texttt{Standar} dan \texttt{TidakStandar} disusun berdasarkan pengamatan visual pada citra RGB, bukan hasil pengukuran alat fotometri bersertifikat (satuan lumen atau candela). Oleh karena itu, temuan laporan ini dibatasi sebagai skrining awal dan bahan pendukung rekomendasi survei, tidak digunakan untuk mengklaim tren ``pertumbuhan'' jangka panjang, tidak menyatakan hubungan kausalitas terhadap kecelakaan lalu lintas, dan tidak digeneralisasi ke seluruh wilayah Kabupaten Bogor di luar lima titik kamera yang diamati.

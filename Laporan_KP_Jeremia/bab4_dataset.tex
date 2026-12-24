@@ -21,7 +21,53 @@ Metadata lokasi mencatat koordinat Bappenda 1, Bappenda 2, dan Bappenda 3 yang s
 \section{Hasil Sampling dan Deduplikasi}
 Himpunan \textit{Ground Truth} awal berjumlah 528 frame setelah tiga kandidat kosong tidak dipertahankan. Dari jumlah tersebut, 195 frame train ditampilkan pada subkoleksi overlay anotasi awal sesuai kebutuhan dokumentasi; frame \textit{Ground Truth} awal validasi dan \textit{Ground Truth} manual test tetap digunakan pada dataset gabungan akhir.
 
-Pool otomatis putaran pertama menghasilkan 279 frame train untuk proposal model. Sebanyak 312 kandidat ditolak oleh dHash dan 9 kandidat ditolak oleh SSIM pada manifest sampling yang digunakan. Sampling putaran kedua menghasilkan 726 frame train dan 266 frame validasi setelah penerapan jarak temporal dan ambang kemiripan yang berbeda. Mekanisme \textit{Retensi Manual Operator} melengkapi proses otomatis dengan mempertahankan kejadian yang dianggap penting meskipun melanggar batas jarak atau dHash. Rincian mekanisme deduplikasi, studi kasus visual, dan ringkasan audit sampling pada kelima titik CCTV disajikan pada dua halaman berikut.
+Pool otomatis putaran pertama menghasilkan 279 frame train untuk proposal model. Sebanyak 312 kandidat ditolak oleh dHash dan 9 kandidat ditolak oleh SSIM pada manifest sampling yang digunakan. Sampling putaran kedua menghasilkan 726 frame train dan 266 frame validasi setelah penerapan jarak temporal dan ambang kemiripan yang berbeda. Mekanisme \textit{Retensi Manual Operator} melengkapi proses otomatis dengan mempertahankan kejadian yang dianggap penting meskipun melanggar batas jarak atau dHash.
+
+Visualisasi hasil \textit{sampling}, distribusi 528 \textit{frame} Wave~0 per kamera, contoh perhitungan \textit{dHash}, pembobotan kernel Gaussian SSIM, pasangan \textit{frame} uji deduplikasi, serta studi kasus \textit{manual\_override} ditampilkan pada \ref{fig:ppt_sampling_frame} hingga \ref{fig:ppt_manual_override}. Seluruh gambar lebar tersebut disajikan dalam orientasi lanskap (rotasi 90\textdegree) agar teks dan detail di dalamnya tetap terbaca jelas pada ukuran cetak A5; pembaca digital dapat memutar halaman 90\textdegree{} searah jarum jam bila diperlukan.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_sampling_frame.png}
+\caption{Visualisasi \textit{Frame Sampling} dari Rekaman CCTV ATCS}
+\label{fig:ppt_sampling_frame}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_sampling_per_camera.png}
+\caption{Distribusi 528 \textit{Frame} Wave~0 per Kamera (Lolos Otomatis vs Retensi Manual)}
+\label{fig:ppt_sampling_cam}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_dhash_technical.png}
+\caption{Hasil Perhitungan Teknis \textit{dHash} $8 \times 9$ Bertipe \texttt{int16}}
+\label{fig:ppt_dhash_tech}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_ssim_gaussian_kernel.png}
+\caption{Pembobotan Kernel Gaussian $11 \times 11$ ($\sigma = 1{,}5$) pada Perhitungan SSIM}
+\label{fig:ppt_ssim_kernel}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_dedup_frame_pairs.png}
+\caption{Perbandingan Pasangan \textit{Frame} pada Penyaringan \textit{dHash} dan SSIM}
+\label{fig:ppt_dedup_pairs}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.86\textheight,height=0.92\textwidth,keepaspectratio,angle=90]{datasets/figures_endtoend/fig_manual_override_case.png}
+\caption{Contoh Kasus \textit{Manual Override} untuk Meloloskan \textit{Frame} Unik}
+\label{fig:ppt_manual_override}
+\end{figure}
+
+Rincian tambahan mengenai audit sampling pada kelima titik CCTV disajikan pada dua halaman berikut.
 
 \includepdf[pages=-,pagecommand={\thispagestyle{fancy}}]{review_annotasi_02/assets/sampling_audit_a5_31.pdf}
 
@@ -112,9 +158,9 @@ Dataset final memuat 10.306 kotak \texttt{Standar} dan 6.588 kotak \texttt{Tidak
 
 Setiap citra ROI disertai label teks berformat YOLO: ID kelas diikuti titik pusat, lebar, dan tinggi kotak ternormalisasi. Kelas 0 adalah \texttt{Standar}, sedangkan kelas 1 adalah \texttt{TidakStandar}. Berkas konfigurasi mencatat jumlah kelas dan nama kelas; gambar, label, dan \textit{overlay} dokumentasi disusun dengan nama identitas \textit{frame} yang konsisten.
 
-Analisis proporsi kelas pada \ref{tab:distribusi_bbox_final} memperlihatkan fenomena pergeseran prior kelas (\textit{class prior shift}) antar-split: pada \textit{train} dan validasi, kelas \texttt{Standar} mendominasi masing-masing sebesar 64,0\% (6.056 dari 9.468 kotak) dan 66,5\% (3.506 dari 5.273 kotak), sedangkan pada \textit{test} justru kelas \texttt{TidakStandar} mendominasi sebesar 65,4\% (1.409 dari 2.153 kotak). Perbedaan ini mencerminkan perbedaan sudut pandang serta karakteristik lalu lintas pada kamera uji (Bappenda 2 dan PDAM 2). Dalam konteks pelatihan \textit{deep learning}, ketidakseimbangan dan pergeseran distribusi semacam ini menuntut perhatian khusus pada tahap pemodelan lanjutan---misalnya melalui pembobotan \textit{loss} per kelas, kalibrasi ambang kepercayaan di validasi, serta penggunaan metrik evaluasi per kelas seperti AP@50 dan F1-score alih-alih sekadar akurasi menyeluruh.
+Analisis proporsi kelas pada \ref{tab:distribusi_bbox_final} memperlihatkan fenomena pergeseran prior kelas (\textit{class prior shift}) antar-split: pada \textit{train} dan validasi, kelas \texttt{Standar} mendominasi masing-masing sebesar 64,0\% (6.056 dari 9.468 kotak) dan 66,5\% (3.506 dari 5.273 kotak), sedangkan pada \textit{test} justru kelas \texttt{TidakStandar} mendominasi sebesar 65,4\% (1.409 dari 2.153 kotak). Pergeseran tajam ini terutama disebabkan oleh \textbf{bias seleksi \textit{manual\_override}} pada proses penyusunan sampel: sebanyak 224 dari 254 \textit{frame} \textit{test} (88,2\%; yakni 145/160 di Bappenda~2 dan 79/94 di PDAM~2) dipilih secara manual untuk menangkap kejadian langka \texttt{TidakStandar}, sementara \textit{train} dan validasi didominasi ekspansi otomatis Wave~1--2. Dengan demikian, partisi \textit{test} berfungsi sebagai himpunan uji menantang (\textit{rare-event challenge set}), bukan representasi proporsi lalu lintas alami. Ketidakseimbangan tersebut menuntut penggunaan metrik evaluasi per kelas seperti $\mathrm{AP@50}$ dan \textit{F1-score} alih-alih sekadar akurasi menyeluruh.
 
 \section{Analisis Keterbatasan Dataset}
-Dataset merepresentasikan lima aliran kamera pada satu malam perekaman, bukan sampel acak seluruh kendaraan atau seluruh waktu operasi CCTV. Kamera Bappenda memiliki metadata koordinat berimpit, sehingga hasil pemisahan tidak dapat dipakai untuk mengklaim generalisasi geografis murni. Perekaman kamera secara berurutan juga mengaitkan identitas kamera dengan waktu pengambilan. Selain itu, label \texttt{Standar}/\texttt{TidakStandar} merupakan kategori operasional berbasis tampilan lampu pada citra; anotasi visual tidak mengukur intensitas cahaya fisik atau menguji kendaraan secara langsung.
+Dataset merepresentasikan lima aliran kamera pada satu malam perekaman berurutan (rentang awal berbeda sekitar 41 menit dari pukul 18.57 hingga 19.39 WIB), bukan sampel acak simultan seluruh waktu operasi CCTV. Perlu dicatat pula bahwa \texttt{PDAM 2} tercatat sebanyak 14.950 \textit{frame} dengan durasi 600,0 detik ($\approx 24{,}92$~\textit{fps} aktual). Kamera Bappenda 1, 2, dan 3 memiliki metadata koordinat berimpit, sehingga hasil pemisahan tidak dapat dipakai untuk mengklaim generalisasi geografis murni. Kelas operasional \texttt{TidakStandar} juga menyatukan beberapa kondisi optik berbeda (lampu terlalu silau/\textit{glare}, warna menyimpang/strobo, serta redup/mati sebelah) berdasarkan pengamatan visual RGB tanpa alat ukur fotometri. Selain itu, area luar poligon ROI diberi \textit{padding} hitam solid \texttt{(0,0,0)} yang ikut dihitung dalam rata-rata SSIM dan gradien \textit{dHash}, serta terdapat pasangan \textit{near-duplicate} berjarak sangat dekat ($\Delta = 1$ \textit{frame}) akibat mekanisme \textit{manual\_override}. Apabila dataset ini kelak dipublikasikan secara terbuka melalui Portal Open Data Kabupaten Bogor, diperlukan langkah anonimisasi tambahan seperti pengaburan wajah pengendara dan pelat nomor kendaraan sesuai prinsip pelindungan data pribadi.
 
 Meskipun demikian, dataset menyimpan pemisahan kamera, split, kelas, serta sumber anotasi secara eksplisit. Struktur ini memungkinkan pemeriksaan kembali atas jumlah frame dan kotak, sementara seluruh test tetap berasal dari anotasi manual dan tidak memperoleh koreksi HITL.

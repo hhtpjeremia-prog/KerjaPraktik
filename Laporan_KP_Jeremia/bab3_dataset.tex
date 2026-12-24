@@ -2,7 +2,29 @@
 \chapter{PELAKSANAAN KERJA PRAKTEK}
 
 \section{Pelaksanaan Kerja Praktek}
-Kerja Praktek dilaksanakan pada Bidang Persandian dan Statistik, Dinas Komunikasi dan Informatika Kabupaten Bogor. Tugas khusus yang dibahas adalah penyusunan dataset citra lampu kendaraan dari rekaman CCTV ATCS. Rekaman yang digunakan diambil pada 2 Oktober 2026 pada rentang malam sekitar pukul 18.57--19.44 WIB. Waktu ini dipilih karena berdekatan dengan periode pulang kerja dan kamera menghadap koridor lalu lintas utama yang menghubungkan pergerakan dari wilayah Bogor, Depok, dan Cibinong. Alasan tersebut merupakan pertimbangan pemilihan waktu pengamatan; laporan ini tidak mengukur volume lalu lintas untuk membuktikan bahwa periode tersebut merupakan puncak harian.
+Kerja Praktek dilaksanakan pada Bidang Persandian dan Statistik, Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Bogor. Tugas khusus yang dibahas adalah penyusunan dataset citra lampu kendaraan dari rekaman CCTV ATCS.
+
+\subsection{Asal Data dari Tempat Kerja Praktek}
+Seluruh data video yang diolah dalam laporan ini memang diambil dari lingkungan ekosistem pemantauan lalu lintas di \textbf{Kabupaten Bogor (tempat pelaksanaan Kerja Praktek)}. Lima titik kamera CCTV ATCS yang diamati (Simpang Bappenda~1, Bappenda~2, Bappenda~3, Pemda~2, dan PDAM~2) berada pada koridor utama sekitar kawasan pemerintahan Kabupaten Bogor. Secara kelembagaan, infrastruktur ATCS dikelola oleh Dinas Perhubungan (Dishub) Kabupaten Bogor, sedangkan Diskominfo Kabupaten Bogor memanfaatkan rekaman tersebut sebagai sumber observasi sekunder untuk mendukung fungsi analitika data dan penyusunan rekomendasi lintas OPD. Bukti bahwa pihak Diskominfo mengetahui dan menyetujui pengembangan judul penelitian ini dilampirkan pada Lampiran~4 (tangkapan layar konfirmasi Pembimbing Lapangan).
+
+\subsection{Kronologis Kegiatan dan Perbedaan dengan Logbook KP-05}
+Aktivitas harian yang tertulis pada formulir \textit{Form KP-05} berbeda dari fokus utama laporan akhir karena adanya sejumlah kendala teknis dan penyesuaian ruang lingkup selama pelaksanaan. Urutan kronologis kegiatan adalah sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{13 Juli--31 Agustus 2026 (Fase \textit{on-site} di Diskominfo Kabupaten Bogor):} kegiatan harian difokuskan pada tugas operasional Bidang Persandian dan Statistik, termasuk audit Portal Open Data, analisis data acara daerah, serta eksplorasi awal pengolahan data visual lalu lintas.
+    \item \textbf{Kendala yang menyebabkan penyesuaian topik dari pekerjaan harian:} (a) selama fase \textit{on-site}, data citra lalu lintas malam hari belum tersedia dalam bentuk terlabel sehingga tidak dapat langsung diolah bersama tugas harian; (b) waktu kerja harian lebih banyak terserap oleh kebutuhan operasional mendesak instansi; dan (c) terdapat kebutuhan untuk menghasilkan luaran akademik yang memiliki metodologi komputasi dan pengujian yang terukur, sehingga kajian lampu kendaraan dilanjutkan sebagai proyek khusus pasca-\textit{on-site}.
+    \item \textbf{2 Oktober 2026 (Akuisisi data rekaman malam):} pengambilan lima aliran rekaman CCTV ATCS dilakukan pada pukul 18.57--19.44 WIB. Waktu ini dipilih karena berdekatan dengan periode pulang kerja dan kamera menghadap koridor utama yang menghubungkan pergerakan dari wilayah Bogor, Depok, dan Cibinong (bukan untuk mengklaim periode tersebut sebagai puncak harian mutlak).
+    \item \textbf{Oktober--Desember 2026 (Penyusunan dataset dan pengembangan lanjutan):} pengolahan \textit{sampling}, deduplikasi \textit{dHash}--SSIM, anotasi HITL, dan penyusunan Laporan Kerja Praktek khusus dataset selesai pada 25 November 2026, kemudian dilanjutkan dengan eksperimen distilasi pengetahuan, pelacakan ByteTrack, serta uji statistika pada laporan teknis lanjutan (22 Desember 2026).
+\end{enumerate}
+
+Sebagai catatan administratif, lampiran \textit{Form KP-05} memuat empat formulir mingguan yang telah ditandatangani (13--17 Juli, 20--24 Juli, 17--21 Agustus, dan 24--28 Agustus 2026). Tiga minggu di antaranya (27 Juli--14 Agustus 2026) tidak terlampir pada berkas arsip fisik, dan tanda tangan minggu terakhir tercatat tanggal 27 Agustus 2026.
+
+\subsection{Kontribusi di Diskominfo Kabupaten Bogor}
+Selain penyusunan dataset dan alur pengolahan citra pada laporan ini, kontribusi nyata yang telah diselesaikan untuk Bidang Persandian dan Statistik Diskominfo Kabupaten Bogor selama periode Kerja Praktek meliputi:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Audit otomatis Portal Open Data:} memeriksa kelengkapan dan konsistensi 1.626 dataset yang tersebar pada 77 Organisasi Perangkat Daerah (OPD).
+    \item \textbf{Analisis data kegiatan dan layanan publik:} mengolah data 47.046 pengunjung kegiatan KaBogorFest 2026 serta menganalisis hasil survei kepuasan area publik sebagai bahan evaluasi layanan.
+    \item \textbf{Inisiasi alur skrining visual lalu lintas:} menyediakan dataset terstruktur beserta dokumentasi alur kerja komputasi lampu kendaraan malam hari yang telah dikonfirmasi oleh Pembimbing Lapangan sebagai bahan pembelajaran dan rujukan rekomendasi lintas OPD.
+\end{enumerate}
 
 \section{Metodologi Penyelesaian Tugas Khusus}
 Metodologi penyelesaian tugas khusus disusun sebagai rangkaian tahapan terstruktur yang meliputi akuisisi video, penetapan \textit{Region of Interest} (ROI), \textit{sampling} dan deduplikasi \textit{frame}, anotasi manual awal, pembangkitan proposal anotasi menggunakan model \textit{Grounding DINO}, koreksi manual berbasis \textit{Human-in-the-Loop} (HITL), pembagian data berdasarkan identitas kamera, serta ekspor dataset ke format YOLO. Gambaran menyeluruh alur kerja dan tahapan data ditampilkan pada \ref{fig:alur_dataset}, sedangkan diagram alur logika komputasi dan percabangan keputusan pada setiap tahap disajikan pada \ref{fig:logika_pipeline}.
@@ -182,3 +204,15 @@ Sebelum paket dataset diekspor sebagai keluaran akhir, dilakukan rangkaian pemer
     \item \textbf{Verifikasi nol kebocoran antar-\textit{split} dan kemurnian data \textit{test}}: himpunan identitas kamera pada masing-masing \textit{split} (\textit{train}, validasi, dan \textit{test}) diperiksa agar saling lepas ($\mathcal{C}_{\mathrm{train}}\cap\mathcal{C}_{\mathrm{val}}=\emptyset$, $\mathcal{C}_{\mathrm{train}}\cap\mathcal{C}_{\mathrm{test}}=\emptyset$, dan $\mathcal{C}_{\mathrm{val}}\cap\mathcal{C}_{\mathrm{test}}=\emptyset$), sehingga tidak ada satu pun \textit{frame} dari aliran kamera yang sama berada pada lebih dari satu \textit{split}. Selain itu, seluruh \textit{frame} pada \textit{split} \textit{test} diverifikasi berasal murni dari himpunan anotasi manual awal tanpa percampuran dengan data hasil koreksi HITL.
     \item \textbf{Audit visual \textit{overlay} \textit{bounding box}}: citra hasil \textit{overlay} kotak pembatas diaudit secara visual pada setiap tahapan proses---yakni tahap anotasi manual awal, proposal model \textit{Grounding DINO}, hingga koreksi HITL---untuk memastikan ketepatan posisi kotak, konsistensi pemetaan kelas \texttt{Standar} dan \texttt{TidakStandar}, serta ketiadaan pelabelan terhadap pantulan cahaya aspal sebelum ekspor final dilakukan.
 \end{enumerate}
+
+\section{Panduan Visual \textit{Sampling} dan Deduplikasi Citra}
+Untuk mempermudah pembaca yang baru pertama kali mengikuti alur penyusunan dataset ini, \ref{fig:e2e_dhash_ssim} merangkum logika penyaringan dua tahap yang digunakan untuk membuang \textit{frame} berulang.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.90\textwidth]{datasets/figures_endtoend/fig_e2e_01_dhash_ssim_concept.png}
+\caption{Alur Konseptual Penyaringan Kemiripan Citra dengan \textit{dHash} dan SSIM}
+\label{fig:e2e_dhash_ssim}
+\end{figure}
+
+Secara praktis, \textit{dHash} bekerja sebagai saringan cepat dengan mengecilkan citra ke ukuran $8 \times 9$ piksel skala abu-abu bertipe \texttt{int16} (agar perhitungan selisih antar-piksel tidak terpotong pada nol), lalu membentuk deretan 64 bit. \textit{Frame} pada zona abu-abu kemudian diperiksa oleh SSIM berukuran $160 \times 120$ menggunakan pembobotan kernel Gaussian $11 \times 11$ ($\sigma = 1{,}5$). Sebagai catatan keterbatasan komputasi, area di luar poligon ROI diisi warna hitam solid \texttt{(0,0,0)} yang ikut masuk ke dalam perhitungan rata-rata SSIM dan gradien \textit{dHash}, sehingga skor kemiripan berpotensi sedikit terdorong ke arah 1,0 apabila porsi area kosong di luar poligon cukup besar. Selain itu, perbandingan kandidat dilakukan terhadap \textit{frame} terakhir yang tersimpan (\textit{last\_hash/last\_gray}), bukan seluruh himpunan \textit{frame}. Seluruh visualisasi hasil aktual dari proses \textit{sampling}, perhitungan \textit{dHash}, kernel SSIM, pasangan uji deduplikasi, serta studi kasus \textit{manual\_override} disajikan pada Subbab~4.2.

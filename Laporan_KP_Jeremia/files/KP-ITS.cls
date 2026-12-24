@@ -260,26 +260,26 @@
     \cleardoublepage\thispagestyle{empty}
     \color{white}
     \begin{flushleft}
-    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITSBiru.png}\hfill\includegraphics[height=2.25cm]{figs/logoPerusahaan.png}\\
-    \vspace{0.75cm}
+    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITSBiru.png}\\
+    \vspace{0.55cm}
     \changepagecolor{blueITS}\afterpage{\nopagecolor}
-    \vspace{1.4cm}
-    \textsf{\noindent
-    {\fontsize{12}{2}\selectfont{\textbf{KERJA PRAKTEK~-~\@kodematakuliah}}}\\
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\@tempatKP}}}\\
-    \vspace{0.7cm}
-    {
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@judul}}}}\\
-    }
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@nama}}}
-    }\\{\fontsize{12}{2}\selectfont{NRP \@NRP}}\\
     \vspace{1.0cm}
-    {\fontsize{12}{2}\selectfont{Dosen Pembimbing}}\\
-    {\fontsize{12}{2}\selectfont{\textbf{\@pbbsatu}}}\\
+    \textsf{\noindent
+    {\fontsize{12}{14}\selectfont{\textbf{KERJA PRAKTEK~-~\@kodematakuliah}}}\\
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\@tempatKP}}}\\
+    \vspace{0.55cm}
+    {
+    {\fontsize{11.5}{14}\selectfont{\textbf{\MakeUppercase{\@judul}}}}\\
+    }
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\MakeUppercase{\@nama}}}
+    }\\{\fontsize{12}{14}\selectfont{NRP \@NRP}}\\
+    \vspace{0.85cm}
+    {\fontsize{12}{14}\selectfont{Dosen Pembimbing}}\\
+    {\fontsize{12}{14}\selectfont{\textbf{\@pbbsatu}}}\\
     NIP \@NIPpbbsatu\\
-    \vspace{0.45cm}
+    \vspace{0.35cm}
     \textbf{Program Studi Sarjana}\\
     Departemen~\@jur\\
     Fakultas~\@fak\\
@@ -296,26 +296,26 @@
     \newgeometry{left=2.5cm, right=2cm, top=0.75cm, bottom=2cm}
     \cleardoublepage\thispagestyle{empty}
     \begin{flushleft}
-    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITS}\hfill\includegraphics[height=2.25cm]{figs/logoPerusahaan.png}\\
+    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITS}\\
     \vspace{0.75cm}
     {\color{blueITS}\makebox[\textwidth]{\rule{200cm}{1cm}}}\\
-    \vspace{0.7cm}
+    \vspace{0.6cm}
     \textsf{\noindent
-    {\fontsize{12}{2}\selectfont{\textbf{KERJA PRAKTEK~-~\@kodematakuliah}}}\\
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\@tempatKP}}}\\
-    \vspace{0.7cm}
+    {\fontsize{12}{14}\selectfont{\textbf{KERJA PRAKTEK~-~\@kodematakuliah}}}\\
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\@tempatKP}}}\\
+    \vspace{0.55cm}
     {
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@judul}}}}\\
+    {\fontsize{11.5}{14}\selectfont{\textbf{\MakeUppercase{\@judul}}}}\\
     }
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@nama}}}
-    }\\{\fontsize{12}{2}\selectfont{NRP \@NRP}}\\
-    \vspace{1.0cm}
-    {\fontsize{12}{2}\selectfont{Dosen Pembimbing}}\\
-    {\fontsize{12}{2}\selectfont{\textbf{\@pbbsatu}}}\\
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\MakeUppercase{\@nama}}}
+    }\\{\fontsize{12}{14}\selectfont{NRP \@NRP}}\\
+    \vspace{0.85cm}
+    {\fontsize{12}{14}\selectfont{Dosen Pembimbing}}\\
+    {\fontsize{12}{14}\selectfont{\textbf{\@pbbsatu}}}\\
     NIP \@NIPpbbsatu\\
-    \vspace{0.45cm}
+    \vspace{0.35cm}
     \textbf{Program Studi Sarjana}\\
     Departemen~\@jur\\
     Fakultas~\@fak\\
@@ -331,26 +331,26 @@
     \newgeometry{left=2.5cm, right=2cm, top=0.75cm, bottom=2cm}
     \cleardoublepage\thispagestyle{empty}
     \begin{flushleft}
-    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITS}\hfill\includegraphics[height=2.25cm]{figs/logoPerusahaan.png}\\
+    \hspace{-5mm}\includegraphics[height=2.25cm]{figs/logoITS}\\
     \vspace{0.75cm}
     {\color{blueITS}\makebox[\textwidth]{\rule{200cm}{1cm}}}\\
-    \vspace{0.7cm}
+    \vspace{0.6cm}
     \textsf{\noindent
-    {\fontsize{12}{2}\selectfont{\textbf{PRACTICAL WORK~-~\@kodematakuliah}}}\\
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\@tempatKP}}}\\
-    \vspace{0.7cm}
+    {\fontsize{12}{14}\selectfont{\textbf{PRACTICAL WORK~-~\@kodematakuliah}}}\\
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\@tempatKP}}}\\
+    \vspace{0.55cm}
     {
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@juduleng}}}}\\
+    {\fontsize{11.5}{14}\selectfont{\textbf{\MakeUppercase{\@juduleng}}}}\\
     }
-    \vspace{0.7cm}
-    {\fontsize{12}{2}\selectfont{\textbf{\MakeUppercase{\@nama}}}
-    }\\{\fontsize{12}{2}\selectfont{NRP \@NRP}}\\
-    \vspace{1.0cm}
-    {\fontsize{12}{2}\selectfont{Advisor}}\\
-    {\fontsize{12}{2}\selectfont{\textbf{\@pbbsatu}}}\\
+    \vspace{0.55cm}
+    {\fontsize{12}{14}\selectfont{\textbf{\MakeUppercase{\@nama}}}
+    }\\{\fontsize{12}{14}\selectfont{NRP \@NRP}}\\
+    \vspace{0.85cm}
+    {\fontsize{12}{14}\selectfont{Advisor}}\\
+    {\fontsize{12}{14}\selectfont{\textbf{\@pbbsatu}}}\\
         NIP \@NIPpbbsatu\\
-    \vspace{0.45cm}
+    \vspace{0.35cm}
     \textbf{Undergraduate Study Program}\\
     Department of~\@dept\\
     Faculty of~\@fac\\
@@ -393,26 +393,25 @@
 
 \newcommand\LembarPengesahanI{%
 \cleardoublepage
-\setcounter{page}{1}
-\AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/WatermarkLembarPengesahan.jpg}}}%
+\setcounter{page}{1} 
 \begin{center}
-~\vspace{-1cm}\\
-{\fontsize{12}{2}\selectfont{\textbf{LEMBAR PENGESAHAN I}}}\vspace{0.55cm}\\
-\textbf{\MakeUppercase{\@judul}}\vspace{0.35cm}\\
-\textbf{KERJA PRAKTEK}\vspace{0.35cm}\\
-\@tempatKP\\ \@alamatKP\vspace{0.35cm}\\
+~\vspace{-1.2cm}\\
+{\fontsize{12}{14}\selectfont{\textbf{LEMBAR PENGESAHAN I}}}\vspace{0.45cm}\\
+{\small\textbf{\MakeUppercase{\@judul}}}\vspace{0.3cm}\\
+\textbf{KERJA PRAKTEK}\vspace{0.25cm}\\
+\@tempatKP\\ \@alamatKP\vspace{0.25cm}\\
     Oleh: \textbf{\@nama}\\
-    NRP~\@NRP\vspace{0.35cm}\\
-    Surabaya, \@tglsetuju \vspace{0.35cm}\\
+    NRP~\@NRP\vspace{0.3cm}\\
+    Surabaya, \@tglsetuju \vspace{0.3cm}\\
 Menyetujui\\
 \textbf{Dosen Pembimbing}\\
-\vspace{1.15cm}
-\underline{\@pbbsatu}\\
+\vspace{1.05cm}
+\underline{\strut\@pbbsatu}\\[3pt]
 NIP~\@NIPpbbsatu \vspace{0.35cm}\\
 Mengetahui\\
 \textbf{Kepala Departemen Matematika}\\
-\vspace{1.15cm}
-\underline{\@kadep}\\
+\vspace{1.05cm}
+\underline{\strut\@kadep}\\[3pt]
 NIP~\@NIPkadep\\
 \end{center}
 \phantomsection
@@ -421,7 +420,6 @@ NIP~\@NIPkadep\\
 
 \newcommand\LembarPengesahanII{%
 \cleardoublepage
-\AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/WatermarkLembarPengesahan.jpg}}}%
 \begin{center}
 ~\vspace{-1cm}\\
 {\fontsize{12}{2}\selectfont{\textbf{LEMBAR PENGESAHAN II}}}\vspace{1cm}\\
@@ -434,8 +432,12 @@ NIP~\@NIPkadep\\
        \vspace{0.5cm}
 Menyetujui\\
 \textbf{Pembimbing Lapangan}\\
+\ifdefined\showttdlapangan
+\vspace{0.15cm}\includegraphics[height=1.7cm,keepaspectratio]{figs/ttd_pembimbing_lapangan.png}\\[-0.15cm]
+\else
 \vspace{1.5cm}
-\underline{\@pbblapangan}\\
+\fi
+\underline{\strut\@pbblapangan}\\[4pt]
 \@jabatanlapangan\\
 \end{center}
 \phantomsection
@@ -444,26 +446,25 @@ Menyetujui\\
 
 \newcommand\ApprovalSheetI{%
 \cleardoublepage
-\AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/WatermarkLembarPengesahan.jpg}}}%
 \begin{center}
-~\vspace{-0.8cm}\\
-{\fontsize{12}{2}\selectfont{\textbf{APPROVAL SHEET I}}}\vspace{0.55cm}\\
-\textbf{\MakeUppercase{\@juduleng}}\vspace{0.35cm}\\
-\textbf{PRACTICAL WORK}\vspace{0.35cm}\\
-\@tempatKP\\ \@alamatKP\vspace{0.35cm}\\
+~\vspace{-1.2cm}\\
+{\fontsize{12}{14}\selectfont{\textbf{APPROVAL SHEET I}}}\vspace{0.45cm}\\
+{\small\textbf{\MakeUppercase{\@juduleng}}}\vspace{0.3cm}\\
+\textbf{PRACTICAL WORK}\vspace{0.25cm}\\
+\@tempatKP\\ \@alamatKP\vspace{0.25cm}\\
         By: \textbf{\@nama}\\
-        NRP~\@NRP\vspace{0.35cm}\\
+        NRP~\@NRP\vspace{0.3cm}\\
         Surabaya, \@approvaldate\\
-       \vspace{0.35cm}
+       \vspace{0.3cm}
 Approved by\\
 \textbf{Advisor}\\
-\vspace{1.15cm}
-\underline{\@pbbsatu}\\
+\vspace{1.05cm}
+\underline{\strut\@pbbsatu}\\[3pt]
 NIP~\@NIPpbbsatu \vspace{0.35cm}\\
 Acknowledged by\\
 \textbf{Head of Mathematics Department}\\
-\vspace{1.15cm}
-\underline{\@kadep}\\
+\vspace{1.05cm}
+\underline{\strut\@kadep}\\[3pt]
 NIP~\@NIPkadep\\
 \end{center}
 \phantomsection
@@ -472,7 +473,6 @@ NIP~\@NIPkadep\\
 
 \newcommand\ApprovalSheetII{%
 \cleardoublepage
-\AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/WatermarkLembarPengesahan.jpg}}}%
 \begin{center}
 {\fontsize{12}{2}\selectfont{\textbf{APPROVAL SHEET II}}}\vspace{1cm}\\
 \textbf{\MakeUppercase{\@juduleng}}\vspace{0.5cm}\\
@@ -484,8 +484,12 @@ NIP~\@NIPkadep\\
        \vspace{0.5cm}
 Approved by\\
 \textbf{Field Advisor}\\
+\ifdefined\showttdlapangan
+\vspace{0.15cm}\includegraphics[height=1.7cm,keepaspectratio]{figs/ttd_pembimbing_lapangan.png}\\[-0.15cm]
+\else
 \vspace{1.5cm}
-\underline{\@pbblapangan}\\
+\fi
+\underline{\strut\@pbblapangan}\\[4pt]
 \@jabatanlapangan\\
 \end{center}
 \phantomsection
@@ -495,34 +499,32 @@ Approved by\\
 \newcommand\LembarOrisinalitas{
 \cleardoublepage
     \begin{center}
-        {\fontsize{12}{2}\selectfont{\textbf{PERNYATAAN ORISINALITAS}}}
-    \end{center}\vspace{0.5cm}
+        ~\vspace{-1.0cm}\\
+        {\fontsize{12}{14}\selectfont{\textbf{PERNYATAAN ORISINALITAS}}}
+    \end{center}\vspace{0.2cm}
     \noindent
-    Yang bertanda tangan disini:\vspace{0.5cm}\\
-    \begin{tabular}{lcl}
-        Nama Mahasiswa &:& \@nama\\
-        && NRP~\@NRP \\
-        Departemen &:& \@jur~\@singfak~-~ITS\\
-        Dosen Pembimbing &:& \@pbbsatu\\
-        && NIP~\@NIPpbbsatu \\
-        Pembimbing Lapangan &:& \@pbblapangan\\
-        && \@jabatanlapangan \\
-    \end{tabular}\vspace{0.5cm}\\
- dengan ini menyatakan bahwa Kerja Praktek dengan judul “\@judul” adalah hasil karya sendiri, bersifat orisinal, dan ditulis dengan mengikuti kaidah penulisan ilmiah.\\\\
-Bilamana di kemudian hari ditemukan ketidaksesuaian dengan pernyataan ini, maka saya bersedia menerima sanksi sesuai dengan ketentuan yang berlaku di Institut Teknologi Sepuluh Nopember.\\ \vspace{0.25cm}
+    {\small Yang bertanda tangan disini:\vspace{0.2cm}\\
+    \begin{tabular}{@{}L{3.1cm}@{\;:\;}L{6.5cm}@{}}
+        Nama Mahasiswa & \@nama\\
+        & NRP~\@NRP \\
+        Departemen & \@jur~\@singfak~-~ITS\\
+        Dosen Pembimbing & \@pbbsatu\\
+        & NIP~\@NIPpbbsatu \\
+        Pembimbing Lapangan & \@pbblapangan\\
+        & \@jabatanlapangan \\
+    \end{tabular}\vspace{0.25cm}\\
+ dengan ini menyatakan bahwa Kerja Praktek dengan judul “\@judul” adalah hasil karya sendiri, bersifat orisinal, dan ditulis dengan mengikuti kaidah penulisan ilmiah.\vspace{0.2cm}\\
+Bilamana di kemudian hari ditemukan ketidaksesuaian dengan pernyataan ini, maka saya bersedia menerima sanksi sesuai dengan ketentuan yang berlaku di Institut Teknologi Sepuluh Nopember.\\ \vspace{0.15cm}
     \begin{flushright}
     \begin{tabular}{l}
     		Surabaya, \@tglsetuju\\
-    		Mahasiswa\\
-    		\\
+    		Mahasiswa\\[0.15cm]
     		\fbox{
-            \begin{tabular}[c]{@{}l@{}}Materai\\ 10.000\end{tabular}}
-            \\
-            \\
-    		\underline{\@nama}\\
+            \begin{tabular}[c]{@{}l@{}}Materai\\ 10.000\end{tabular}}\\[0.25cm]
+    		\underline{\strut\@nama}\\[3pt]
     		NRP~\@NRP
     	\end{tabular}
-    \end{flushright}
+    \end{flushright}}
 
 \phantomsection
 \addcontentsline{toc}{chapter}{PERNYATAAN ORISINALITAS}
@@ -531,33 +533,30 @@ Bilamana di kemudian hari ditemukan ketidaksesuaian dengan pernyataan ini, maka 
 \newcommand\OriginalitySheet{
 \cleardoublepage
     \begin{center}
-        {\fontsize{12}{2}\selectfont{\textbf{STATEMENT OF ORIGINALITY}}}
-    \end{center}\vspace{0.5cm}
+        ~\vspace{-1.0cm}\\
+        {\fontsize{12}{14}\selectfont{\textbf{STATEMENT OF ORIGINALITY}}}
+    \end{center}\vspace{0.2cm}
     \noindent
-    The undersigned below:\vspace{0.5cm}\\
-    \begin{tabular}{lcl}
-        Name of student &:& \@nama\\
-        && NRP~\@NRP \\
-        Department &:& \@dept~\@singfakeng~-~ITS\\
-        Advisor &:& \@pbbsatu\\
-        && NIP~\@NIPpbbsatu \\
-        Field Advisor &:& \@pbblapangan\\
-        && \@jabatanlapangan \\
-    \end{tabular}\vspace{0.5cm}\\
-hereby declare that the Practical Work with the title of “\@juduleng” is the result of my own work, is original, and is written by following the rules of scientific writing.\\\\
-If in the future there is a discrepancy with this statement, then I am willing to accept sanctions in accordance with the provisions that apply at Institut Teknologi Sepuluh Nopember.\\ \vspace{0.25cm}
+    {\small The undersigned below:\vspace{0.2cm}\\
+    \begin{tabular}{@{}L{3.1cm}@{\;:\;}L{6.5cm}@{}}
+        Name of student & \@nama\\
+        & NRP~\@NRP \\
+        Department & \@dept~\@singfakeng~-~ITS\\
+        Advisor & \@pbbsatu\\
+        & NIP~\@NIPpbbsatu \\
+        Field Advisor & \@pbblapangan\\
+        & \@jabatanlapangan \\
+    \end{tabular}\vspace{0.25cm}\\
+hereby declare that the Practical Work with the title of “\@juduleng” is the result of my own work, is original, and is written by following the rules of scientific writing.\vspace{0.2cm}\\
+If in the future there is a discrepancy with this statement, then I am willing to accept sanctions in accordance with the provisions that apply at Institut Teknologi Sepuluh Nopember.\\ \vspace{0.15cm}
     \begin{flushright}
     \begin{tabular}{l}
     		Surabaya, \@approvaldate\\
-    		Student\\
-    		\\
-    		\\
-            \\
-            \\
-    		\underline{\@nama}\\
+    		Student\\[0.9cm]
+    		\underline{\strut\@nama}\\[3pt]
     		NRP~\@NRP
     	\end{tabular}
-    \end{flushright}
+    \end{flushright}}
 \phantomsection
 \addcontentsline{toc}{chapter}{STATEMENT OF ORIGINALITY}
 }
@@ -653,10 +652,6 @@ If in the future there is a discrepancy with this statement, then I am willing t
 
     \appendix
     \renewcommand\thesection{\arabic{section}}
-    \setcounter{figure}{0}
-    \setcounter{table}{0}
-    \renewcommand\thefigure{\figurename~L.\@arabic\c@figure}
-    \renewcommand\thetable{\tablename~L.\@arabic\c@table}
     % \setcounter{chapter}{0}
     % \setcounter{section}{0}
 }
@@ -804,7 +799,7 @@ If in the future there is a discrepancy with this statement, then I am willing t
 		\end{center}
 \thispagestyle{fancy}
   \newsavebox{\foto}
-  \savebox{\foto}[4cm][b]{\includegraphics[width=4cm,height=6cm,keepaspectratio]{#1}}
+  \savebox{\foto}[4cm][b]{\includegraphics[width=4cm,height=6cm]{#1}}
   \parpic(4cm,6cm){\usebox\foto}
 }
 

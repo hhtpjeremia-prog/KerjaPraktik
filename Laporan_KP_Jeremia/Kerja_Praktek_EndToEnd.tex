@@ -1,0 +1,196 @@
+\documentclass{files/KP-ITS}
+\makeatletter
+\def\cleardoublepage{\clearpage%
+	\if@twoside
+	\ifodd\c@page\else
+	\vspace*{\fill}
+	\hfill
+	\begin{center}
+		\emph{ }
+	\end{center}
+	\vspace{\fill}
+	\thispagestyle{empty}
+	\newpage
+	\if@twocolumn\hbox{}\newpage\fi
+	\fi
+	\fi
+}
+\makeatother
+
+\newtheorem{defn}{Definisi}[section]
+\newtheorem{teo}[defn]{Teorema}
+\newtheorem{thm}{Teorema}[section]
+\newtheorem{lemma}[defn]{Lemma}
+\newtheorem{lemmas}[thm]{Lemma}
+\newtheorem{cor}[defn]{Akibat}
+\theoremstyle{definition}
+\newtheorem{con}[defn]{Contoh}
+\theoremstyle{plain}
+\newtheorem{prop}[defn]{Proposisi}
+\renewcommand{\proofname}{Bukti}
+\renewcommand{\thethm}{\arabic{chapter}.\arabic{thm}}
+\renewcommand{\thedefn}{\arabic{chapter}.\arabic{defn}}
+
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\setlength{\parindent}{1cm}
+
+\usepackage{fancyhdr}
+\usepackage{pdfpages}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhf{}
+\cfoot{\thepage}
+
+\usepackage[labelsep=quad]{caption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
+
+\hypersetup{
+    colorlinks,
+    linkcolor={black},
+    citecolor={black},
+    urlcolor={blue}
+}
+
+\newcommand{\PembatasHalaman}{%
+    \cleardoublepage
+    \thispagestyle{empty}%
+    \AddToShipoutPictureBG*{%
+        \AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figs/Pembatas TA.jpg}}%
+    }%
+    \null
+    \clearpage
+    \thispagestyle{empty}%
+    \null
+    \clearpage
+    \addtocounter{page}{-2}%
+}
+
+\begin{document}
+
+\input{files/KP-data_EndToEnd}
+\BagianAwal
+\Cover
+\LembarJudul
+\TitlePage
+
+\LembarPengesahanI
+\ApprovalSheetI
+\LembarPengesahanII
+\ApprovalSheetII
+
+\LembarOrisinalitas
+\OriginalitySheet
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Kata Pengantar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\KataPengantar
+{\small
+Puji syukur kehadirat Tuhan Yang Maha Esa atas berkat dan rahmat-Nya sehingga penulis dapat menyelesaikan laporan Kerja Praktek berjudul:
+\begin{center}
+``\MakeUppercase{Penyusunan Dataset Citra Lampu Kendaraan Standar dan Tidak Standar dengan Metode HITL dan Knowledge Distillation serta Asosiasi Perilaku Gerak dan Kepadatan Lalu Lintas}''
+\end{center}
+sebagai dokumentasi teknis pengembangan lanjutan dari Laporan Kerja Praktek \texttt{SM234701} tanggal 25~November~2026 untuk Dinas Komunikasi dan Informatika Kabupaten Bogor (Bidang Persandian dan Statistik). Dokumen ini mempertahankan tata letak laporan teknis agar konsisten secara visual, namun merupakan laporan rekomendasi analitika data lanjutan yang tidak menggantikan arsip resmi Laporan Kerja Praktek khusus dataset (\texttt{SM234701}). Fase pelaksanaan Kerja Praktek berlangsung pada 13 Juli--31 Agustus 2026, sedangkan rekaman lima kamera CCTV ATCS yang dikelola Dinas Perhubungan Kabupaten Bogor diperoleh pada 2 Oktober 2026 pukul 18.57--19.44 WIB sebagai sarana observasi sekunder.
+
+Penulis menyampaikan terima kasih kepada orang tua, Bapak Dr. Didik Khusnul Arif, S.Si., M.Si. selaku Kepala Departemen Matematika ITS, Bapak Dr. Budi Setiyono, S.Si., M.T. selaku dosen pembimbing, Bapak Ananto Prasetyo, S.T., M.I.R. selaku pembimbing lapangan di Diskominfo Kabupaten Bogor, serta seluruh rekan yang telah membantu pelaksanaan kegiatan ini.
+
+\vspace{0.25cm}
+\begin{flushright}
+\begin{tabular}{r}
+    Surabaya, 22 Desember 2026\\[0.45cm]
+    Jeremia Hasiholan Hutapea
+\end{tabular}
+\end{flushright}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Ringkasan Eksekutif  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{RINGKASAN EKSEKUTIF}
+{\small
+\begin{center}
+    {\large\textbf{RINGKASAN EKSEKUTIF}}\\[0.25cm]
+\end{center}
+\noindent Dokumen ini merupakan pengembangan teknis lanjutan dari Laporan Kerja Praktek \texttt{SM234701} (25~November~2026) yang mengubah rekaman CCTV \textit{Area Traffic Control System} (ATCS) milik Dinas Perhubungan Kabupaten Bogor (5 kamera, 67.789 \textit{frame} terdekode, 2 Oktober 2026 pukul 18.57--19.44 WIB) menjadi skrining visual lampu kendaraan malam hari serta rekomendasi prioritas survei lintas OPD.
+
+\vspace{0.12cm}
+\begin{enumerate}[leftmargin=0.7cm,itemsep=0.08cm,topsep=2pt]
+    \item \textbf{Dataset Visual Dua Kelas:} Penyaringan ROI, deduplikasi \textit{dHash}--SSIM, dan anotasi tiga gelombang HITL menghasilkan 1.790 \textit{frame} (16.894 \textit{bounding box}) kelas \texttt{Standar} dan \texttt{TidakStandar}. Partisi \textit{test} (254 \textit{frame}) didominasi 88,2\% \textit{manual\_override} sehingga berfungsi sebagai \textit{rare-event challenge set}.
+    \item \textbf{Kompresi Model (\textit{Knowledge Distillation}):} Model \textit{Hybrid Feature+Response KD} (YOLO11n) mencapai $\mathrm{mAP@50} = 0{,}4232$ (naik $+5{,}86$ pp dari \textit{Baseline}; memulihkan 93,7\% $\mathrm{mAP@50}$ dan 83,7\% \textit{F1 Macro} \textit{Teacher v3}) sambil memangkas parameter 66,12$\times$ ($172{,}25\text{M}\to 2{,}61\text{M}$). Ukuran berkas turun 125,39$\times$ ($689{,}85\to 5{,}50$~MB; sebagian dipengaruhi perbedaan \texttt{FP32} vs \texttt{FP16}).
+    \item \textbf{Temuan Kuantitatif \& Batas Klaim:} Dari 9.148 lintasan valid (\textit{stride} $= 1$), estimasi detektor mentah \texttt{TidakStandar} mencapai 35,20\% (gabungan silau, warna menyimpang, dan redup/mati; \textbf{bukan angka pelanggaran resmi}). Uji \textit{Mann-Whitney U} terkoreksi Holm--Bonferroni tidak menemukan bukti perbedaan signifikan pada kecepatan ($p_{\mathrm{Holm}} = 0{,}63\text{--}0{,}74$), percepatan ($1{,}00$), maupun \textit{tortuosity} ($1{,}00$).
+    \item \textbf{Rekomendasi Lintas OPD:} Seluruh empat uji sensitivitas peringkat (\textit{MM-3}, \textit{MM-no-rate}, \textit{Z-Avg}, \textit{Borda}) konsisten menempatkan \textbf{Simpang Pemda~2} di peringkat \#1 sebagai prioritas survei awal (evaluasi PJU, verifikasi \textit{glare}, dan fotometri lapangan oleh Dishub/Satlantas). Diskominfo berperan sebagai Walidata skrining analitika.
+\end{enumerate}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\DaftarIsi\raggedbottom
+\DaftarGambar
+\DaftarTabel
+
+\DaftarSimbol
+{
+\begin{flushleft}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{3.0cm}@{\;:\;}L{7.0cm}@{}}
+$\mathbf{I},\,\mathbf{G}$ & Citra RGB dan matriks skala abu-abu $8 \times 9$ untuk \textit{dHash}\\
+$\mathcal{P}_{\mathrm{ROI}},\,H_{\mathrm{ROI}}$ & Poligon \textit{Region of Interest} dan tinggi \textit{crop} ROI\\
+$d_H,\,\mathrm{SSIM}$ & Jarak Hamming \textit{dHash} dan kemiripan struktural\\
+$\mathrm{IoU},\,\tau_{\mathrm{conf}}$ & Rasio tumpang tindih kotak dan ambang kepercayaan\\
+$n,\,\hat{p}$ & Banyaknya lintasan valid dan proporsi \texttt{TidakStandar}\\
+$\chi^2,\,V,\,z_{\mathrm{adj}}$ & Statistik \textit{Chi-Square}, \textit{Cram\'{e}r's V}, dan residual disesuaikan\\
+$U,\,r,\,p_{\mathrm{Holm}}$ & Statistik \textit{Mann-Whitney U}, efek \textit{rank-biserial}, dan $p$ Holm\\
+$\bar{E},\,\tilde{E},\,E_{P_{90}}$ & Rata-rata, median, dan persentil ke-90 jumlah kendaraan lain di ROI\\
+$v_{\mathrm{full}},\,v_{\mathrm{gate}}$ & Kecepatan relatif penuh dan pada \textit{virtual gate}\\
+$\mathrm{CV}_v,\,|\bar{a}|$ & Koefisien variasi laju dan rata-rata magnitudo percepatan\\
+$\rho_{\mathrm{lat}},\,\tau_{\mathrm{path}}$ & Rasio gerak menyamping dan \textit{tortuosity} lintasan\\
+$\alpha$ & Taraf signifikansi pengujian hipotesis ($0{,}05$)\\
+\end{tabular}
+\end{flushleft}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Bagian Inti  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\BagianInti
+\makeatletter
+\def\cleardoublepage{\clearpage%
+	\if@twoside
+	\ifodd\c@page\else
+	\vspace*{\fill}
+	\begin{center}
+		\textit{Halaman Ini Sengaja Dikosongkan}
+	\end{center}
+	\vspace{\fill}
+	\thispagestyle{empty}
+	\newpage
+	\if@twocolumn\hbox{}\newpage\fi
+	\fi
+	\fi
+}
+\makeatother
+
+\input{bab1_endtoend}
+\input{bab2}
+\input{bab3_endtoend}
+\input{bab4_endtoend}
+\input{bab5_endtoend}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Daftar Pustaka  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{DAFTAR PUSTAKA}
+\bibliographystyle{files/itsbib}
+\bibliography{files/daftarPustaka_Dataset}
+\cleardoublepage
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Lampiran  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\input{lampiran_dataset}
+
+%%%%%%%%%%%%%%%%%%%%%%%%  Biodata  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\input{biodata_jeremia}
+
+\end{document}

@@ -1,0 +1,60 @@
+\input{bab3_dataset}
+
+\section{Distilasi Pengetahuan Luring dan Pelacakan ByteTrack}
+\subsection{Ide Dasar \textit{Knowledge Distillation}}
+Model fondasi besar seperti Grounding DINO-\textit{tiny} (\textit{Teacher v3}) akurat mengenali objek lampu malam hari, tetapi memiliki 172.250.626 parameter dan memerlukan pustaka transformer berat sehingga lambat dijalankan pada perangkat lapangan. Sebaliknya, YOLO11n \cite{jocher2024yolo11} hanya memuat 2.605.126 parameter dan mampu memproses video di atas 25~\textit{fps}. \textit{Knowledge Distillation} \cite{hinton2015distilling} bekerja seperti proses bimbingan belajar: model kecil (\textit{Student}) dilatih agar tidak hanya menebak label visual dengan benar, tetapi juga meniru pola fitur dan distribusi keyakinan milik model besar (\textit{Teacher}).
+
+Empat konfigurasi pelatihan \textit{Student} dibandingkan pada pemisahan kamera yang sama:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{\textit{Student Baseline}}, dilatih murni memakai label visual tanpa sinyal \textit{Teacher};
+    \item \textbf{\textit{Response-Only KD}}, meniru skor keluaran (\textit{logit/response}) milik \textit{Teacher v3};
+    \item \textbf{\textit{Feature-Only KD}}, meniru \textit{feature map} lapisan menengah milik \textit{Teacher v3}; dan
+    \item \textbf{\textit{Hybrid Feature+Response KD}}, menggabungkan kedua sinyal tersebut secara bersamaan.
+\end{enumerate}
+
+\subsection{Pelacakan Multi-Objek ByteTrack dan Ekstraksi Kecepatan Relatif}
+Satu kendaraan muncul pada puluhan \textit{frame} berurutan di dalam video 25~\textit{fps}. Tanpa pelacakan, kendaraan yang sama akan terhitung berulang kali. ByteTrack \cite{zhang2022bytetrack} menyambungkan \textit{bounding box} antar-\textit{frame} menjadi satu identitas lintasan unik (\texttt{track\_id}). Pelacakan dijalankan pada seluruh 67.789 \textit{frame} terdekode (selisih satu \textit{frame} dari jumlah \textit{metadata} awal 67.790 akibat batas akhir berkas video) memakai konfigurasi yang disamakan dengan \texttt{bytetrack\_nb06.yaml}, yaitu \textit{track\_high\_thresh} $= 0{,}05$, \textit{track\_low\_thresh} $= 0{,}02$, \textit{new\_track\_thresh} $= 0{,}05$, \textit{track\_buffer} $= 30$, \textit{match\_thresh} $= 0{,}80$, \textit{fuse\_score} $= \texttt{True}$, dan \textit{stride} $= 1$. Penyaringan akhir tetap memakai ambang kepercayaan kelas $0{,}25$ dan \textit{min\_track\_hits} minimal tiga \textit{frame}.
+
+Dari urutan koordinat titik pusat $(x_t, y_t)$ setiap \texttt{track\_id}, sistem memang menghitung estimasi \textbf{kecepatan gerak kendaraan}. Namun, karena kamera CCTV belum dikalibrasi secara metrik ke satuan meter/km per jam, kecepatan dihitung secara relatif terhadap tinggi ROI ($H_{\mathrm{ROI}}$):
+\begin{equation}
+\label{eq:speed_rel}
+v_{\mathrm{full}} = \frac{\sqrt{(\Delta x)^2 + (\Delta y)^2}}{H_{\mathrm{ROI}} \cdot \Delta t}, \qquad v_{\mathrm{gate}} = \frac{|\Delta y_{\mathrm{gate}}|}{H_{\mathrm{ROI}} \cdot \Delta t_{\mathrm{gate}}},
+\end{equation}
+dengan $v_{\mathrm{gate}}$ diukur khusus saat kendaraan melintasi \textit{virtual gate} $[0{,}35H_{\mathrm{ROI}},\,0{,}70H_{\mathrm{ROI}}]$ agar perbandingan antar-kamera lebih bebas bias perspektif.
+
+\section{Analisis Kuantitatif, Uji Perilaku, dan Evaluasi Keterbatasan Klaim}
+Seluruh pengujian kuantitatif dijalankan menggunakan model \textit{Student} terbaik (\textit{Hybrid Feature+Response KD}) pada \textit{stride} $= 1$ untuk kelima titik CCTV dengan taraf signifikansi $\alpha = 0{,}05$.
+
+\subsection{Interval Kepercayaan Wilson 95\%}
+Persentase teramati dari sampel memiliki rentang ketidakpastian. Interval kepercayaan Wilson \cite{wilson1927probable} memberikan rentang estimasi yang akurat bagi proporsi kendaraan berkelas \texttt{TidakStandar}:
+\begin{equation}
+\label{eq:wilson}
+\mathrm{CI}_{\mathrm{Wilson}} = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}},
+\end{equation}
+dengan $\hat{p} = x/n$, $n$ banyaknya lintasan valid, dan $z = 1{,}96$ untuk tingkat kepercayaan 95\%.
+
+\subsection{Uji \textit{Chi-Square} Independensi, \textit{Cram\'{e}r's V}, dan \textit{Post-Hoc}}
+Uji \textit{Chi-Square} menguji apakah proporsi lampu \texttt{TidakStandar} seragam di kelima simpang ($H_0$) atau minimal satu titik berbeda ($H_1$):
+\begin{equation}
+\label{eq:chisq}
+\chi^2 = \sum_{i=1}^{5}\sum_{j=1}^{2}\frac{(O_{ij}-E_{ij})^2}{E_{ij}}, \qquad V = \sqrt{\frac{\chi^2}{n \cdot \min(r-1, c-1)}},
+\end{equation}
+dengan $O_{ij}$ frekuensi teramati, $E_{ij}$ frekuensi harapan (valid jika $E_{\min} \ge 5$), dan $V$ koefisien \textit{Cram\'{e}r's V} \cite{cramer1946mathematical}. Residual terstandardisasi disesuaikan ($z_{\mathrm{adj}}$) menandai lokasi di atas ekspektasi ($z_{\mathrm{adj}} > +1{,}96$) atau di bawah ekspektasi ($z_{\mathrm{adj}} < -1{,}96$), diikuti uji-$z$ dua proporsi pada sepuluh pasangan kamera ($m = 10$).
+
+\subsection{Metrik Paparan dan Perilaku Berkendara}
+Setiap lintasan valid dihitung pada delapan indikator terukur yang dirumuskan dalam notasi matematis berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Paparan terhadap pengendara lain} ($\bar{E}_i$ per lintasan serta median agregat $\tilde{E}$ dan $E_{P_{90}}$), yaitu jumlah kendaraan lain yang aktif bersamaan di dalam ROI searah saat kendaraan target melintas;
+    \item \textbf{Kecepatan relatif} ($v_{\mathrm{full}}$ dan $v_{\mathrm{gate}}$) sesuai \ref{eq:speed_rel};
+    \item \textbf{Kestabilan kecepatan} ($\mathrm{CV}_v = \sigma_v / \mu_v$ dan rata-rata magnitudo percepatan $|\bar{a}|$), untuk melihat fluktuasi laju atau pengereman mendadak; dan
+    \item \textbf{Kestabilan arah gerak} ($\rho_{\mathrm{lat}} = |\Delta x|/|\Delta y|$ dan \textit{tortuosity} $\tau_{\mathrm{path}} = L_{\mathrm{path}} / d_{\mathrm{net}}$), untuk mengukur kecenderungan gerak menyamping atau \textit{zig-zag}.
+\end{enumerate}
+
+Perbandingan kelas \texttt{TidakStandar} terhadap \texttt{Standar} memakai uji nonparametrik \textit{Mann-Whitney U} \cite{mann1947test} dengan ukuran efek \textit{rank-biserial} $r = \frac{2U}{n_1 n_2} - 1$. Nilai-$p$ seluruh delapan uji perilaku ($m = 8$) dan sepuluh pasangan kamera ($m = 10$) dikoreksi memakai prosedur Holm--Bonferroni \cite{holm1979simple}:
+\begin{equation}
+\label{eq:holm}
+p_{\mathrm{Holm},(k)} = \max_{j \le k}\min\left\{1,\; (m - j + 1)\,p_{(j)}\right\}.
+\end{equation}
+
+\subsection{Skor Prioritas Survei Lintas OPD}
+Skor prioritas survei lapangan lintas OPD (Diskominfo sebagai Walidata skrining; Dishub/Satlantas sebagai pelaksana teknis) dihitung sebagai rata-rata tiga indikator yang dinormalisasi \textit{min--max} ke rentang $[0,1]$: proporsi \texttt{TidakStandar}, laju kedatangan kendaraan \texttt{TidakStandar} per menit, dan rata-rata kepadatan kendaraan ($\bar{E}$).

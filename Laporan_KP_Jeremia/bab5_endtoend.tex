@@ -1,0 +1,23 @@
+%%%%%%%%%%%%%%%%%%%%%%%%  Bab V  %%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{PENUTUP}
+
+\section{Kesimpulan}
+Berdasarkan seluruh rangkaian penyusunan dataset, distilasi pengetahuan, pelacakan multi-objek, dan analisis kuantitatif pada rekaman CCTV ATCS Dishub Kabupaten Bogor, kesimpulan yang diperoleh adalah sebagai berikut:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item Penyaringan poligon ROI, deduplikasi \textit{dHash}--SSIM, dan anotasi tiga gelombang HITL mengubah 67.790 \textit{frame} mentah menjadi dataset dua kelas berbasis pengamatan visual sebanyak 1.790 \textit{frame} (16.894 \textit{bounding box}; reduksi 97,4\%) dengan pemisahan berbasis kamera yang menjaga partisi \textit{test} tetap murni.
+    \item Distilasi pengetahuan luring dengan skema \textit{Hybrid Feature+Response KD} (YOLO11n) menghasilkan kinerja terbaik di data uji murni ($\mathrm{mAP@50} = 0{,}4232$, naik 5,86 poin persen dari \textit{Baseline}, memulihkan 93,7\% $\mathrm{mAP@50}$ dan 83,7\% \textit{F1 Macro} \textit{Teacher v3}) sembari memangkas parameter 66,12 kali (172,25 juta menjadi 2,61 juta). Rasio ukuran berkas 125,39 kali (689,85~MB menjadi 5,50~MB) sebagian turut dipengaruhi perbedaan presisi penyimpanan bobot (\texttt{FP32} vs \texttt{FP16} plus metadata).
+    \item Pada konfigurasi ByteTrack yang disamakan dengan \texttt{bytetrack\_nb06.yaml} (\textit{stride} $= 1$, 67.789 \textit{frame}), \textit{Hybrid KD} mencatat $\mathrm{F1\ Temporal} = 0{,}7577$ (433/595 cocok, hanya $+0{,}0001$ di atas \textit{Baseline}), sedangkan \textit{Baseline} unggul pada \textit{MAE} hitung (33,6 vs 40,2) dan FPS (66,40 vs 49,16). Metrik ini dimaknai ketat sebagai \textit{fidelity} terhadap \textit{Teacher} dan bukan akurasi absolut.
+    \item Analisis kuantitatif memakai model terbaik \textit{Hybrid KD} (\textit{stride} = 1, $n = 9.148$ lintasan valid) menemukan proporsi \texttt{TidakStandar} sebesar 35,20\% (Wilson 95\% CI: $[34{,}23\%,\,36{,}18\%]$) atau 71,20 kendaraan per menit. Uji \textit{Chi-Square} menolak keseragaman antar-lokasi ($\chi^2 = 87{,}68$, $p = 4{,}09 \times 10^{-18}$) dengan besar efek kecil (\textit{Cram\'{e}r's V} = 0,0979); uji \textit{post-hoc} Holm--Bonferroni memisahkan klaster tinggi (Pemda~2, Bappenda~2, Bappenda~1) dari klaster rendah (Bappenda~3, PDAM~2).
+    \item Pengujian \textit{Mann-Whitney U} terkoreksi Holm--Bonferroni ($m = 8$) tidak menemukan bukti perbedaan signifikan pada kecepatan relatif (\textit{speed\_gate}: $p_{\mathrm{Holm}} = 0{,}7439$), percepatan ($p_{\mathrm{Holm}} = 1{,}0000$), maupun \textit{tortuosity} ($p_{\mathrm{Holm}} = 1{,}0000$). Potensi dampak visual utama terletak pada skala arus ketika \textbf{median} 13,80 kendaraan lain berada bersamaan di zona ROI searah (estimasi mentah gabungan seluruh anomali visual, belum dikalibrasi).
+    \item Peringkat prioritas komposit menempatkan Simpang Pemda~2 sebagai lokasi utama rekomendasi survei (skor 1,0000), diikuti Bappenda~2 (0,4759) dan Bappenda~3 (0,4219).
+\end{enumerate}
+
+\section{Saran}
+Pengembangan lanjutan yang disarankan untuk memperkuat rekomendasi kebijakan meliputi:
+\begin{enumerate}[leftmargin=0.8cm]
+    \item \textbf{Audit log deduplikasi dan konsistensi antar-anotator}: menyimpan nilai jarak Hamming, skor SSIM, dan alasan penolakan setiap kandidat secara permanen, serta melibatkan minimal dua anotator independen untuk mengukur reliabilitas label (misalnya Cohen's $\kappa$).
+    \item \textbf{Audit manual pelintasan garis dan \textit{ID switching}}: melakukan penghitungan manual pada potongan pendek kamera uji (misalnya 2 menit pada Simpang Bappenda~2 dan PDAM~2) guna memperoleh tolok ukur akurasi hitung dan \textit{IDF1/IDSW} yang sesungguhnya.
+    \item \textbf{Pemecahan sub-kelas dan anonimisasi data terbuka}: memisahkan sub-kondisi \textit{glare}, warna menyimpang, dan redup/mati sebelah serta menerapkan pengaburan wajah/pelat nomor sebelum dataset dipublikasikan di Portal Open Data.
+    \item \textbf{Perluasan waktu dan lokasi perekaman}: menggabungkan rekaman dari beberapa malam berbeda serta simpang yang terpisah secara geografis agar variasi waktu dan wilayah dapat diuji lebih kuat.
+    \item \textbf{Pengukuran fotometri lapangan}: melengkapi hasil skrining visual berbasis CCTV dengan alat ukur intensitas cahaya (lux atau candela) di lapangan jika temuan hendak ditindaklanjuti untuk keperluan evaluasi regulasi teknis.
+\end{enumerate}
